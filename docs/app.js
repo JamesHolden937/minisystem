@@ -8,19 +8,26 @@ const fmtT = d => d < 10 ? d.toFixed(1) : d < 1000 ? Math.round(d) + '' : d < 10
 const ST = [[44, 96, 196], [40, 160, 90], [240, 210, 50], [240, 130, 40], [200, 50, 50]];
 const ramp = t => { const x = Math.min(.9999, Math.max(0, t)) * 4, i = Math.floor(x), u = x - i; return ST[i].map((v, k) => Math.round(v + (ST[i + 1][k] - v) * u)); };
 const capOf = v => Math.pow(150, v / 100);
-function build(cap) {
-  const adj = {}; o.forEach(n => adj[n] = []);
-  for (const k in legs.mo) { const [a, b] = k.split('|'), e = legs.mo[k]; adj[a].push([b, e[0], e[1], 0]); adj[b].push([a, e[0], e[1], 0]); }
-  for (const k in legs.pl) { const [a, b] = k.split('|'); let e = legs.pl[k][0]; for (const x of legs.pl[k]) if (x[0] <= cap + 1e-9) e = x; const bi = e[0] > 1 ? 1 : 0; adj[a].push([b, e[1], e[2], bi]); adj[b].push([a, e[1], e[2], bi]); }
+const anc = n => { const r = [n]; while (S[r[r.length - 1]].parent !== 'Sun') r.push(S[r[r.length - 1]].parent); return r; };
+function build(cap, ga) {
+  const E = [];                                              // [a, b, dv, days, bi-elliptic?, label]
+  for (const k in legs.mo) { const [a, b] = k.split('|'), e = legs.mo[k]; E.push([a, b, e[0], e[1], 0, '']); }
+  for (const k in legs.pl) { const [a, b] = k.split('|'); let e = legs.pl[k][0]; for (const x of legs.pl[k]) if (x[0] <= cap + 1e-9) e = x;
+    let c = [a, b, e[1], e[2], e[0] > 1 ? 1 : 0, '']; const g = ga && legs.ga[k];
+    if (g) for (const x in g) if (g[x][0] < c[2]) c = [a, b, g[x][0], g[x][1], 0, x]; E.push(c); }
   const R = {};
-  o.forEach(s => { const d = {}, t = {}, p = {}, bi = {}, done = {}; o.forEach(n => d[n] = 1e18); d[s] = 0; t[s] = 0; bi[s] = 0;
-    for (let i = 0; i < o.length; i++) { let u = null; o.forEach(n => { if (!done[n] && (u === null || d[n] < d[u])) u = n; }); done[u] = 1;
-      adj[u].forEach(([v, w, tm, b]) => { if (d[u] + w < d[v]) { d[v] = d[u] + w; t[v] = t[u] + tm; p[v] = u; bi[v] = bi[u] || b; } }); }
-    o.forEach(n => { const path = [n]; while (path[0] !== s) path.unshift(p[path[0]]); R[s + '|' + n] = [d[n], t[n], path.join(' > '), bi[n]]; }); });
+  o.forEach(s => o.forEach(t => {                            // a route may stop only in low orbits of the two ends' own parent chains, never at a sibling
+    const ok = new Set([...anc(s), ...anc(t)]), adj = {}; ok.forEach(n => adj[n] = []);
+    E.forEach(([a, b, w, tm, bi, lb]) => { if (ok.has(a) && ok.has(b)) { adj[a].push([b, w, tm, bi, lb]); adj[b].push([a, w, tm, bi, lb]); } });
+    const d = {}, tt = {}, p = {}, bi = {}, lb = {}, done = {}; ok.forEach(n => d[n] = 1e18); d[s] = 0; tt[s] = 0; bi[s] = 0;
+    for (let i = 0; i < ok.size; i++) { let u = null; ok.forEach(n => { if (!done[n] && (u === null || d[n] < d[u])) u = n; }); if (d[u] >= 1e18) break; done[u] = 1;
+      adj[u].forEach(([v, w, tm, b, l]) => { if (d[u] + w < d[v]) { d[v] = d[u] + w; tt[v] = tt[u] + tm; p[v] = u; bi[v] = bi[u] || b; lb[v] = l; } }); }
+    let path = t, cur = t; const parts = [t]; while (cur !== s) { const pr = p[cur]; parts.unshift(pr, lb[cur] ? `(${lb[cur]} flyby)` : ''); cur = pr; }
+    R[s + '|' + t] = [d[t], tt[t], parts.filter(Boolean).join(' > '), bi[t]]; }));
   return R;
 }
 function draw() {
-  const cap = capOf(+$('cap').value), R = build(cap);
+  const cap = capOf(+$('cap').value), R = build(cap, $('ga').checked);
   $('capo').textContent = cap < 1.05 ? '1.0x, direct only' : cap.toFixed(1) + 'x outer orbit';
   const dv = [], ts = []; o.forEach(a => o.forEach(b => { if (a != b) { dv.push(R[a + '|' + b][0]); ts.push(Math.log10(1 + R[a + '|' + b][1])); } }));
   const dl = Math.min(...dv), dh = Math.max(...dv), tl = Math.min(...ts), th = Math.max(...ts);
@@ -30,11 +37,11 @@ function draw() {
   o.forEach((a, i) => { s += `<tr><th class="r ${isMoon(a) ? 'moon' : ''}">${nm(a)}</th>`;
     o.forEach((b, j) => { if (i == j) { s += '<td style="background:var(--neu)"></td>'; return; }
       const r = R[a + '|' + b], up = j > i, t = up ? (Math.log10(1 + r[1]) - tl) / (th - tl || 1) : (r[0] - dl) / (dh - dl || 1), c = ramp(t), lum = c[0] * .3 + c[1] * .6 + c[2] * .1;
-      s += `<td title="${a} to ${b}\n${Math.round(r[0])} m/s, ${Math.round(r[1])} Kerbin days\n${r[2]}${r[3] ? '\n(bi-elliptic leg used)' : ''}" style="background:rgb(${c});color:${lum < 125 ? '#fff' : '#1f1f1f'};${r[3] ? 'text-decoration:underline;' : ''}">${up ? fmtT(r[1]) : (r[0] / 1000).toFixed(1)}</td>`; });
+      s += `<td title="${a} to ${b}\n${Math.round(r[0])} m/s, ${Math.round(r[1])} Kerbin days\n${r[2]}${r[3] ? '\n(bi-elliptic leg used)' : ''}${r[2].includes('flyby') ? '\n(gravity assist used)' : ''}" style="background:rgb(${c});color:${lum < 125 ? '#fff' : '#1f1f1f'};${r[3] ? 'text-decoration:underline;' : ''}${r[2].includes('flyby') ? 'font-style:italic;font-weight:600;' : ''}">${up ? fmtT(r[1]) : (r[0] / 1000).toFixed(1)}</td>`; });
     s += '</tr>'; });
   $('mx').innerHTML = s + '</table>';
 }
-$('cap').oninput = draw; draw();
+$('cap').oninput = draw; $('ga').onchange = draw; draw();
 
 // ---- inspector --------------------------------------------------------------------------------------------------------------
 const pairs = []; o.forEach(a => o.forEach(b => { if (a !== b && S[a].parent === S[b].parent) pairs.push([a, b]); }));
@@ -57,3 +64,9 @@ $('bi').onclick = () => run(() => {
   $('out').innerHTML = `${A.name} to ${B.name} bi-elliptic, apoapsis cap ${cc.toFixed(1)}x: <b>${Math.round(r.dv)} m/s</b>, apoapsis ${r.ratio.toFixed(1)}x the outer orbit, flight ${(r.tof / DAY).toFixed(0)} days, phasing relaxed (${Math.round(performance.now() - t)} ms).`;
 });
 $('go').click();
+
+$('assist').onclick = () => run(() => {
+  const A = S[$('from').value], B = S[$('to').value]; if (A.parent !== 'Sun' || B.parent !== 'Sun') { $('out').textContent = 'Gravity assists are modelled between planets only.'; return; }
+  const t = performance.now(), rows = Object.keys(S).filter(n => S[n].parent === 'Sun' && n !== A.name && n !== B.name).map(n => [n, X.gaSearch(A, B, S[n], { m: 36 })]).filter(r => r[1]).sort((a, b) => a[1].dv - b[1].dv);
+  $('out').innerHTML = `${A.name} to ${B.name}, one powered flyby: ` + rows.map(([n, r]) => `${n} <b>${Math.round(r.dv)} m/s</b> (${(r.tof / DAY).toFixed(0)} d)`).join(', ') + ` (${Math.round(performance.now() - t)} ms).`;
+});

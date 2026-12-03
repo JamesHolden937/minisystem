@@ -123,3 +123,36 @@ export function parentMoon(P, Mo, raMax) {
         if (!best || tot < best.dv) { const cosE = (1 - r / a) / e, E = Math.acos(Math.max(-1, Math.min(1, cosE))), Ee = sg > 0 ? E : TAU - E, tf = Math.sqrt(a ** 3 / mu) * (Ee - e * Math.sin(Ee)); best = { dv: tot, tof: tf, ra, phase: k, vinf }; } } } }
   return best;
 }
+
+// ---- gravity assist: A -> flyby of X -> B, powered flyby at periapsis -------------------------------------------------------
+// vi, vo: excess velocity vectors relative to X before and after.  The turn is made by one hyperbola in, one out, sharing a periapsis rp >= X.low.
+// Cost: the periapsis burn that evens the two speeds; if even the minimum periapsis cannot turn enough, the rest is paid as a vector burn at the SOI edge.
+export function flyby(X, vi, vo) {
+  const a = norm(vi), b = norm(vo), mu = X.GM; let c = dot(vi, vo) / (a * b); c = Math.max(-1, Math.min(1, c)); const al = Math.acos(c);
+  const turn = rp => Math.asin(1 / (1 + rp * a * a / mu)) + Math.asin(1 / (1 + rp * b * b / mu)), burn = rp => Math.abs(Math.sqrt(b * b + 2 * mu / rp) - Math.sqrt(a * a + 2 * mu / rp));
+  if (turn(X.low) < al) { const be = al - turn(X.low); return { dv: burn(X.low) + Math.sqrt(a * a + b * b - 2 * a * b * Math.cos(be)), rp: X.low, short: be }; }
+  let lo = X.low, hi = X.soi; if (turn(hi) > al) return { dv: burn(hi), rp: hi, short: 0 };
+  for (let k = 0; k < 50; k++) { const m = (lo + hi) / 2; if (turn(m) > al) lo = m; else hi = m; }
+  const rp = (lo + hi) / 2; return { dv: burn(rp), rp, short: 0 };
+}
+function gaCost(A, B, X, t1, tof1, tof2) {
+  const mu = A.mu, sx = state(X, t1), sa = state(A, t1 - tof1), sb = state(B, t1 + tof2); let best = 1e12;
+  for (const d1 of [1, -1]) { const L1 = lambert(sa.r, sx.r, tof1, mu, d1); if (!L1) continue; const c1 = esc(A, norm(sub(L1.v1, sa.v))), vi = sub(L1.v2, sx.v);
+    for (const d2 of [1, -1]) { const L2 = lambert(sx.r, sb.r, tof2, mu, d2); if (!L2) continue; const c = c1 + flyby(X, vi, sub(L2.v1, sx.v)).dv + esc(B, norm(sub(L2.v2, sb.v))); if (c < best) best = c; } }
+  return best;
+}
+export function gaSearch(A, B, X, opt = {}) {
+  const mu = A.mu, H = 1.05 * Math.max(A.period, B.period, X.period), m = opt.m ?? 30, n1 = Math.min(1500, Math.max(80, Math.ceil(H / (Math.min(A.period, B.period, X.period) / 8))));
+  const th = (P, Q) => hohmannTime(P, Q), tA = th(A, X), tB = th(X, B), fr = (T, k) => T * (0.2 + 3.3 * k / (m - 1)); const cands = [];
+  for (let i = 0; i < n1; i++) { const t1 = H * i / n1, sx = state(X, t1), ins = [], outs = [];
+    for (let k = 0; k < m; k++) { const tof = fr(tA, k), sa = state(A, t1 - tof);
+      for (const d of [1, -1]) { const L = lambert(sa.r, sx.r, tof, mu, d); if (L) ins.push({ k, c: esc(A, norm(sub(L.v1, sa.v))), vi: sub(L.v2, sx.v) }); } }
+    for (let k = 0; k < m; k++) { const tof = fr(tB, k), sb = state(B, t1 + tof);
+      for (const d of [1, -1]) { const L = lambert(sx.r, sb.r, tof, mu, d); if (L) outs.push({ k, c: esc(B, norm(sub(L.v2, sb.v))), vo: sub(L.v1, sx.v) }); } }
+    let bi = null; for (const p of ins) for (const q of outs) { const c = p.c + q.c; if (bi && c > bi[0] + 3000) continue; const tot = c + flyby(X, p.vi, q.vo).dv; if (!bi || tot < bi[0]) bi = [tot, t1, fr(tA, p.k), fr(tB, q.k)]; }
+    if (bi) cands.push(bi); }
+  cands.sort((a, b) => a[0] - b[0]); let best = null;
+  for (const [, t1, f1, f2] of cands.slice(0, 10)) { const [x, v] = nelder(p => (p[1] > 0 && p[2] > 0) ? gaCost(A, B, X, p[0], p[1], p[2]) : 1e12, [t1, f1, f2], [H / n1, f1 * 0.05, f2 * 0.05], 120);
+    if (v < 1e11 && (!best || v < best.dv)) best = { dv: v, t1: x[0], tof1: x[1], tof2: x[2], tof: x[1] + x[2] }; }
+  return best;
+}
