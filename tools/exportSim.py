@@ -1,0 +1,27 @@
+"""Write docs/bodies.json: the patched system's orbital elements for the browser simulator (docs/engine.js).
+Same numbers genPatch.py writes into the cfg (config.py + layout.py on data/live/bodies.json)."""
+import json, os, sys
+from math import pi
+sys.path.insert(0, os.path.dirname(__file__))
+import config as C, layout
+ROOT = os.path.join(os.path.dirname(__file__), '..')
+B = json.load(open(os.path.join(ROOT, 'data', 'live', 'bodies.json')))
+PK = layout.PEAKS
+G = C.F * C.SUN_BOOST
+M = layout.moons(B, C.F, G, C.H)
+def low(n): return B[n]['radius'] + (max(B[n]['atmosphere'], PK.get(n, 0)) + 5e3)
+out = {'F': C.F, 'G': G, 'bodies': {}}
+out['bodies']['Sun'] = dict(name='Sun', parent=None, GM=B['Sun']['GM'] * G, radius=B['Sun']['radius'] * C.SUN_RADIUS)
+for n, b in B.items():
+    if b['parent'] != 'Sun': continue
+    o = layout.oriented(b, C.EELOO_MA if n == 'Eeloo' else None)
+    out['bodies'][n] = dict(name=n, parent='Sun', GM=b['GM'], radius=b['radius'], low=(80e3 + b['radius']) if n == 'Kerbin' else low(n),
+        soi=layout.planet_soi(b, C.F, G), sma=b['sma'] * C.F, ecc=b['ecc'], inc=o['inc_deg'], lan=o['lan_deg'], argpe=o['argpe_deg'],
+        m0=o['mean_anomaly_epoch'] % (2*pi), retro=n in C.RETRO_PLANETS)
+for n, m in M.items():
+    b = B[n]
+    out['bodies'][n] = dict(name=n, parent=m['parent'], GM=b['GM'], radius=b['radius'], low=low(n), soi=m['soi'], sma=m['sma'], ecc=m['ecc'],
+        inc=m['inc'], lan=m.get('lan', b['lan_deg']), argpe=m.get('argpe', b['argpe_deg']), m0=m.get('ma', b['mean_anomaly_epoch']) % (2*pi),
+        retro=n in C.RETRO_MOONS or (n == 'Mun' and C.MUN_RETROGRADE))
+json.dump(out, open(os.path.join(ROOT, 'docs', 'bodies.json'), 'w'), indent=1)
+print(len(out['bodies']), 'bodies')

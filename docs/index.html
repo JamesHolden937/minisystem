@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Minisystem delta-v map</title>
+<style>
+:root{color-scheme:light dark;--fg:#1f1f1f;--mut:#6b6a66;--bg:#fcfcfb;--bd:#d9d8d2;--neu:#ececE8}
+@media(prefers-color-scheme:dark){:root{--fg:#f0efec;--mut:#a9a8a0;--bg:#151515;--bd:#383835;--neu:#2a2a28}}
+body{font:15px/1.55 system-ui,sans-serif;color:var(--fg);background:var(--bg);max-width:980px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:22px;font-weight:500;margin:0 0 4px}h2{font-size:17px;font-weight:500;margin:32px 0 8px}
+p,li{color:var(--fg)}.mut{color:var(--mut);font-size:13px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0}
+select,button{font:inherit;padding:5px 10px;border:1px solid var(--bd);background:transparent;color:var(--fg);border-radius:6px}button{cursor:pointer}
+table.m{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:1px;font-size:11px}
+table.m td,table.m th{padding:5px 0;text-align:center;font-variant-numeric:tabular-nums}table.m th{font-weight:500;font-size:10px;word-break:break-all}
+table.m th.r{text-align:right;padding-right:4px;white-space:nowrap;font-size:11px}.moon{font-weight:400!important}
+.bar{flex:1;min-width:180px;height:8px;border-radius:2px;background:linear-gradient(90deg,#2c60c4,#28a05a,#f0d232,#f08228,#c83232)}
+canvas{width:100%;max-width:700px;height:auto;border:1px solid var(--bd);border-radius:6px}
+code{background:var(--neu);padding:1px 5px;border-radius:4px}
+</style></head><body>
+<h1>Minisystem delta-v map</h1>
+<div class="mut">Low orbit to low orbit between every planet and moon of the shrunken Kerbol system (KSP, Kopernicus patch), no aerobraking. Computed on the real 3D orbits with a Lambert solver.</div>
+
+<h2>Everywhere to everywhere</h2>
+<div class="row"><label for="cap">Max apoapsis (bi-elliptic)</label><input type="range" id="cap" min="0" max="100" value="0" style="flex:1;min-width:160px"><b id="capo" style="min-width:170px"></b></div>
+<div id="mx"></div>
+<div class="row mut"><span style="display:flex;gap:6px;align-items:center;flex:1">Below diagonal: delta-v <span class="bar"></span><span id="dr"></span></span>
+<span style="display:flex;gap:6px;align-items:center;flex:1">Above: Kerbin days <span class="bar"></span><span id="tr"></span></span></div>
+<p class="mut">Km/s below the diagonal, days (21,300 s) above. Underlined = route uses a bi-elliptic leg. Moon-to-moon apoapsis is also capped at 95% of the parent's SOI. &#8634; = retrograde orbit. Hover a cell for the route. Time shading is logarithmic.</p>
+
+<h2>Inspect one transfer</h2>
+<div class="row"><select id="from"></select> to <select id="to"></select><button id="go">Compute porkchop</button><button id="bi">Optimize bi-elliptic at the slider cap</button></div>
+<div id="out" class="mut"></div>
+<canvas id="pc" width="700" height="360"></canvas>
+<div class="mut">Porkchop: departure day (x) against flight time in days (y). Blue is cheap, red is expensive. White dot is the best found.</div>
+
+<h2>What is modelled</h2>
+<ul>
+<li>All bodies on their patched Keplerian orbits with the real eccentricity, inclination (including the planet tilts and every retrograde orbit), node, periapsis and epoch phase. Every number comes from <code>tools/config.py</code> via <code>tools/exportSim.py</code>.</li>
+<li>Planet to planet, and moon to moon around one parent: a zero-revolution Lambert transfer between the actual positions of the two bodies, scanned over departure time (over one full period of the slower body) and flight time, then refined. Launch windows and plane geometry come out of the search, nothing is assumed coplanar.</li>
+<li>Low orbits are circular and free in plane and direction (it costs nothing to choose them), so only the burns are counted: leave the low orbit onto a hyperbola measured to the SOI edge, and capture the same way at the far end.</li>
+<li>Parent low orbit to moon: tangent burn onto an ellipse that crosses the moon's orbit; the moon is met at the best point of its inclined, eccentric orbit. The moon's tilt costs nothing because the parking plane is free.</li>
+<li>Bi-elliptic: two Lambert arcs through a deep-space burn at the far point (a free 3D point out to the slider's cap). Phasing is relaxed: it assumes you can wait at either end, and tune the last arc by less than one period of the target. So its dv is a lower bound, and the direct leg's dv includes real launch-window phasing.</li>
+<li>Routes are the cheapest chain of those legs through intermediate low orbits (Dijkstra on delta-v). Time is the sum of flight times, without waiting for windows.</li>
+<li>Not modelled: gravity assists, aerobraking, finite burns, multi-revolution transfers, the perturbation of a moon's orbit by anything but its parent, and waiting time between legs.</li>
+</ul>
+<script type="module" src="app.js"></script>
+</body></html>

@@ -1,0 +1,14 @@
+# Recipe for mini0 (replaces mkfarm.sh): the krpcLab farm's base/ (which already carries MiniSystem and a working
+# Kopernicus, krpcLab testInstances/miniSystem.sh) with the patch linked in from this repo, krpcLab's reference saves,
+# kRPC on 50200. Create it once:
+#   kspfarm create mini0 --recipe tools/farm/mini0.toml --group minisystem --port 50200 --prefix-from ~/kspfarm/minisystem/prefix0
+# live0 (a hand-made copy of the live game, sharing port 50200) is registered by hand and is not rebuilt.
+from = "~/kspfarm/base"
+res = "160x100"
+agent = true                                        # FarmAgent: `kspfarm do`, `script`, `start --load`
+# base/ ships an old Kopernicus (1.0.247) without its KSPTextureLoader dependency, so Kopernicus never loads there and
+# the game runs the stock system: use the live install's copies.
+add_mod = ["~/KSP-Retooled/GameData/Kopernicus", "~/KSP-Retooled/GameData/KSPTextureLoader",
+           "~/KSP-Retooled/GameData/BurstPQS"]
+saves = "~/krpcLab/saves"
+step = ['rm -rf GameData/MiniSystem && ln -sfn "$HOME/minisystem/GameData/MiniSystem" GameData/MiniSystem']
