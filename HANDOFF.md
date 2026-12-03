@@ -1,5 +1,11 @@
 # HANDOFF — read this first, rewrite it last
 
+## 2026-12-03 newest: bigger tilts (user: Eeloo ~45 deg as a Pluto analogue, everything else reads flat) -- check.py ALL OK, patch + docs regenerated, NOT verified on mini0, NOT installed
+- `tools/tiltPlanes.py 10 Moho=30 Eve=25 Dres=15 Duna=12 Jool=10 Eeloo=45` (per-planet caps now accepted) -> `data/tilt.json`. Previous 10 deg file: `git show HEAD:data/tilt.json`.
+  Relative inclination inside groups now min 15 deg, mean 36. Tightest new row: Dres-Jool 2.59 SOI sums (limit 2).
+- `docs/` has an unpatched-TPR comparison (`bodies-stock.json`, `legs-stock.json`, `tools/exportStock.py`, `sim/compare.mjs`, selector on the matrix). `sim/precompute*.mjs` take `bodies legs` file args.
+  Routed dv, direct + assists: Kerbin-Duna 7500 (stock 1660), Duna-Eeloo 3440, Duna-Jool 4530, Dres-Moho 7770 (4930). Next: `kspfarm rebuild mini0`, dump, `BASE=data/live/bodies.json tools/verify.py`, install.
+
 ## 2026-12-02 newest: planet tilts (user: within-group transfers harder, <= 10 deg) -- verified on mini0 (0 mismatches, TPR block), INSTALLED in the live game, not looked at in game
 - `PLANET_TILT` in config.py (from `data/tilt.json`, `tools/tiltPlanes.py 10`), applied in `layout.oriented()`; LAN + argpe kept. genPatch writes angles for tilted planets too (it first wrote them only for retrograde ones; verify caught Moho/Dres).
   Moho, Dres, Eve, Duna, Jool, Eeloo at 10 deg, spread LANs, Kerbin 0. Mean within-group relative inclination 4.9 -> 15.1 deg, min 10 (groups: Moho/Kerbin/Dres, Eve/Duna/Jool/Eeloo).

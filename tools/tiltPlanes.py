@@ -3,7 +3,8 @@ Groups: prograde (Moho Kerbin Dres), retrograde (Eve Duna Jool Eeloo).  Cost of 
 (best case, at the nodes; tools/README in HANDOFF).  Prints the best arrangement and the pair table."""
 import json, itertools, sys
 import numpy as np
-IMAX = float(sys.argv[1]) if len(sys.argv) > 1 else 10.0
+IMAX = float(sys.argv[1]) if len(sys.argv) > 1 and '=' not in sys.argv[1] else 10.0
+CAP = {kv.split('=')[0]: float(kv.split('=')[1]) for kv in sys.argv[1:] if '=' in kv}   # per-planet caps, e.g. Moho=30 Eeloo=45
 B = json.load(open('data/live/bodies.json'))
 G_SUN = 1.0  # speeds only matter as ratios
 groups = [['Moho', 'Kerbin', 'Dres'], ['Eve', 'Duna', 'Jool', 'Eeloo']]
@@ -24,11 +25,11 @@ free = [n for n in sma if n != 'Kerbin']
 rng = np.random.default_rng(1); best = None
 for _ in range(60):
     S = dict(cur); S['Kerbin'] = (0, 0)
-    for n in free: S[n] = (rng.uniform(0, IMAX), rng.uniform(0, 360))
+    for n in free: S[n] = (rng.uniform(0, CAP.get(n, IMAX)), rng.uniform(0, 360))
     sc = score(S)[0]; step = 5.0
     for it in range(3000):
         T = dict(S); n = free[rng.integers(len(free))]
-        T[n] = (float(np.clip(S[n][0] + rng.normal(0, step), 0, IMAX)), (S[n][1] + rng.normal(0, step*4)) % 360)
+        T[n] = (float(np.clip(S[n][0] + rng.normal(0, step), 0, CAP.get(n, IMAX))), (S[n][1] + rng.normal(0, step*4)) % 360)
         s2 = score(T)[0]
         if s2 > sc: S, sc = T, s2
         if it % 500 == 499: step *= 0.6
