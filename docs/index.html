@@ -20,11 +20,11 @@ code{background:var(--neu);padding:1px 5px;border-radius:4px}
 <div class="mut">Low orbit to low orbit between every planet and moon of the shrunken Kerbol system (KSP, Kopernicus patch), no aerobraking. Computed on the real 3D orbits with a Lambert solver.</div>
 
 <h2>Everywhere to everywhere</h2>
-<div class="row"><label for="cap">Max apoapsis (bi-elliptic)</label><input type="range" id="cap" min="0" max="100" value="0" style="flex:1;min-width:160px"><b id="capo" style="min-width:170px"></b><label><input type="checkbox" id="ga" checked> gravity assists</label></div>
+<div class="row"><label for="cap">Max apoapsis (bi-elliptic)</label><input type="range" id="cap" min="0" max="100" value="0" style="flex:1;min-width:160px"><b id="capo" style="min-width:170px"></b><label><input type="checkbox" id="ga" checked> gravity assists</label><select id="mode"><option value="patched">Patched (current)</option><option value="stock">Unpatched TPR</option><option value="diff">Difference (patched − unpatched)</option></select></div>
 <div id="mx"></div>
 <div class="row mut"><span style="display:flex;gap:6px;align-items:center;flex:1">Below diagonal: delta-v <span class="bar"></span><span id="dr"></span></span>
 <span style="display:flex;gap:6px;align-items:center;flex:1">Above: Kerbin days <span class="bar"></span><span id="tr"></span></span></div>
-<p class="mut">Km/s below the diagonal, days (21,300 s) above. Underlined = bi-elliptic leg, bold italic = gravity assist. Moon-to-moon apoapsis is also capped at 95% of the parent's SOI. &#8634; = retrograde orbit. Hover a cell for the route. Time shading is logarithmic.</p>
+<p class="mut">Km/s below the diagonal, days (21,300 s) above. Difference view: blue = patched cheaper (km/s below, time ratio above). Underlined = bi-elliptic leg, bold italic = gravity assist. Moon-to-moon apoapsis is also capped at 95% of the parent's SOI. &#8634; = retrograde orbit. Hover a cell for the route. Time shading is logarithmic.</p>
 
 <h2>Inspect one transfer</h2>
 <div class="row"><select id="from"></select> to <select id="to"></select><button id="go">Compute porkchop</button><button id="assist">Search gravity assists</button><button id="bi">Optimize bi-elliptic at the slider cap</button></div>

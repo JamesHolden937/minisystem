@@ -1,6 +1,7 @@
 import * as X from './engine.js';
-const [bodies, legs] = await Promise.all([fetch('bodies.json').then(r => r.json()), fetch('legs.json').then(r => r.json())]);
-const S = X.makeSystem(bodies), DAY = X.DAY, $ = id => document.getElementById(id);
+const J = f => fetch(f).then(r => r.ok ? r.json() : null).catch(() => null);
+const [bodies, legs, bodiesStock, legsStock] = await Promise.all([J('bodies.json'), J('legs.json'), J('bodies-stock.json'), J('legs-stock.json')]);
+const S = X.makeSystem(bodies), SS = bodiesStock && X.makeSystem(bodiesStock), DAY = X.DAY, $ = id => document.getElementById(id);
 const planetsOrder = ['Moho', 'Eve', 'Kerbin', 'Duna', 'Dres', 'Jool', 'Eeloo'];
 const o = []; planetsOrder.forEach(p => { o.push(p); Object.keys(S).filter(n => S[n].parent === p).forEach(m => { o.push(m); Object.keys(S).filter(k => S[k].parent === m).forEach(mm => o.push(mm)); }); });
 const isMoon = n => S[n].parent !== 'Sun', retro = n => S[n].spin < 0;
@@ -8,8 +9,9 @@ const fmtT = d => d < 10 ? d.toFixed(1) : d < 1000 ? Math.round(d) + '' : d < 10
 const ST = [[44, 96, 196], [40, 160, 90], [240, 210, 50], [240, 130, 40], [200, 50, 50]];
 const ramp = t => { const x = Math.min(.9999, Math.max(0, t)) * 4, i = Math.floor(x), u = x - i; return ST[i].map((v, k) => Math.round(v + (ST[i + 1][k] - v) * u)); };
 const capOf = v => Math.pow(150, v / 100);
-const anc = n => { const r = [n]; while (S[r[r.length - 1]].parent !== 'Sun') r.push(S[r[r.length - 1]].parent); return r; };
-function build(cap, ga) {
+const ancIn = (SY, n) => { const r = [n]; while (SY[r[r.length - 1]].parent !== 'Sun') r.push(SY[r[r.length - 1]].parent); return r; };
+function build(cap, ga, legs, SY) {
+  const anc = n => ancIn(SY, n);
   const E = [];                                              // [a, b, dv, days, bi-elliptic?, label]
   for (const k in legs.mo) { const [a, b] = k.split('|'), e = legs.mo[k]; E.push([a, b, e[0], e[1], 0, '']); }
   for (const k in legs.pl) { const [a, b] = k.split('|'); let e = legs.pl[k][0]; for (const x of legs.pl[k]) if (x[0] <= cap + 1e-9) e = x;
@@ -26,8 +28,12 @@ function build(cap, ga) {
     R[s + '|' + t] = [d[t], tt[t], parts.filter(Boolean).join(' > '), bi[t]]; }));
   return R;
 }
+const DIV = [[40, 90, 200], [235, 235, 232], [210, 60, 50]];            // diverging: blue cheaper, red dearer
+const dramp = t => { const x = Math.min(1, Math.max(0, t)) * 2, i = Math.min(1, Math.floor(x)), u = x - i; return DIV[i].map((v, k) => Math.round(v + (DIV[i + 1][k] - v) * u)); };
 function draw() {
-  const cap = capOf(+$('cap').value), R = build(cap, $('ga').checked);
+  const cap = capOf(+$('cap').value), mode = $('mode').value, ga = $('ga').checked;
+  const RP = build(cap, ga, legs, S), RS = legsStock ? build(cap, ga, legsStock, SS) : null, diff = mode === 'diff' && RS, R = mode === 'stock' && RS ? RS : RP;
+  if (diff) return drawDiff(RP, RS, cap);
   $('capo').textContent = cap < 1.05 ? '1.0x, direct only' : cap.toFixed(1) + 'x outer orbit';
   const dv = [], ts = []; o.forEach(a => o.forEach(b => { if (a != b) { dv.push(R[a + '|' + b][0]); ts.push(Math.log10(1 + R[a + '|' + b][1])); } }));
   const dl = Math.min(...dv), dh = Math.max(...dv), tl = Math.min(...ts), th = Math.max(...ts);
@@ -41,7 +47,22 @@ function draw() {
     s += '</tr>'; });
   $('mx').innerHTML = s + '</table>';
 }
-$('cap').oninput = draw; $('ga').onchange = draw; draw();
+function drawDiff(RP, RS, cap) {
+  $('capo').textContent = cap < 1.05 ? '1.0x, direct only' : cap.toFixed(1) + 'x outer orbit';
+  const nm = x => x + (retro(x) ? ' ↺' : ''); let nc = 0, nd = 0, sp = 0, sd = 0, mx = 1000;
+  o.forEach(a => o.forEach(b => { if (a != b) { const d = RP[a + '|' + b][0] - RS[a + '|' + b][0]; mx = Math.max(mx, Math.abs(d)); } }));
+  let s = '<table class="m"><tr><th style="width:66px"></th>' + o.map(p => `<th class="${isMoon(p) ? 'moon' : ''}">${nm(p)}</th>`).join('') + '</tr>';
+  o.forEach((a, i) => { s += `<tr><th class="r ${isMoon(a) ? 'moon' : ''}">${nm(a)}</th>`;
+    o.forEach((b, j) => { if (i == j) { s += '<td style="background:var(--neu)"></td>'; return; }
+      const p = RP[a + '|' + b], q = RS[a + '|' + b], up = j > i, d = p[0] - q[0], r = p[0] / q[0], tr = p[1] / q[1];
+      if (!up) { nd++; sd += d; if (d < 0) nc++; }
+      const t = up ? 0.5 + Math.log(tr) / Math.log(30) / 2 : 0.5 + d / mx / 2, c = dramp(t), lum = c[0] * .3 + c[1] * .6 + c[2] * .1;
+      s += `<td title="${a} to ${b}\npatched ${Math.round(p[0])} m/s, ${Math.round(p[1])} d\nunpatched ${Math.round(q[0])} m/s, ${Math.round(q[1])} d\n${p[2]}\n(unpatched: ${q[2]})" style="background:rgb(${c});color:${lum < 125 ? '#fff' : '#1f1f1f'}">${up ? (tr >= 10 ? Math.round(tr) : tr.toFixed(1)) + '×' : (d > 0 ? '+' : '') + (d / 1000).toFixed(1)}</td>`; });
+    s += '</tr>'; });
+  $('mx').innerHTML = s + '</table>';
+  $('dr').textContent = `${nc} of ${nd} routes cheaper; mean ${(sd / nd / 1000 >= 0 ? '+' : '')}${(sd / nd / 1000).toFixed(2)} km/s`; $('tr').textContent = 'time ratio patched / unpatched';
+}
+$('cap').oninput = draw; $('ga').onchange = draw; $('mode').onchange = draw; draw();
 
 // ---- inspector --------------------------------------------------------------------------------------------------------------
 const pairs = []; o.forEach(a => o.forEach(b => { if (a !== b && S[a].parent === S[b].parent) pairs.push([a, b]); }));
