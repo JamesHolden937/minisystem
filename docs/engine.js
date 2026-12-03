@@ -156,3 +156,26 @@ export function gaSearch(A, B, X, opt = {}) {
     if (v < 1e11 && (!best || v < best.dv)) best = { dv: v, t1: x[0], tof1: x[1], tof2: x[2], tof: x[1] + x[2] }; }
   return best;
 }
+
+// ---- direct moon exit / intercept (no stop in the parent's low orbit) ---------------------------------------------------------
+// Cost for a ship in low orbit of moon Mo (parent P) to leave on a parent-frame hyperbola whose asymptotic excess velocity is w
+// (sg = +1: leaving, w = velocity after leaving), or, time-reversed, to arrive with excess velocity w (sg = -1).  The moon may be left at any
+// phase (waiting is free) and on any hyperbola orientation: for each phase the flight-path angle is solved so the asymptote is
+// exactly w's direction.  The moon's own (possibly retrograde, inclined) velocity enters through the relative speed at the moon.
+export function moonExit(P, Mo, w, sg, NP = 180, NG = 40) {
+  const wv = sg > 0 ? w : [-w[0], -w[1], -w[2]], vw = norm(wv), s = wv.map(x => x / vw), mu = P.GM; let best = 1e12;
+  for (let k = 0; k < NP; k++) {
+    const st = stateM(Mo, k * TAU / NP), r = norm(st.r), rh = st.r.map(x => x / r), c = dot(rh, s), al = Math.acos(Math.max(-1, Math.min(1, c)));
+    if (al < 1e-5 || al > Math.PI - 1e-5) continue;
+    const tv = s.map((x, i) => x - c * rh[i]), tn = norm(tv), th = tv.map(x => x / tn), vs = Math.sqrt(vw * vw + 2 * mu / r), vmE = st.v.map(x => sg * x);
+    const f = g => { const vr = vs * Math.sin(g), vt = vs * Math.cos(g), h = r * vt, p = h * h / mu, ec = p / r - 1, es = h * vr / mu, e = Math.hypot(ec, es), nu = Math.atan2(es, ec);
+      return [Math.acos(-1 / e) - nu - al, p / (1 + e)]; };
+    let g0 = -1.5, [f0] = f(g0);
+    for (let j = 1; j <= NG; j++) { const g1 = -1.5 + 3 * j / NG, [f1] = f(g1);
+      if (f0 * f1 <= 0) { let a = g0, b = g1, fa = f0; for (let it = 0; it < 30; it++) { const m = (a + b) / 2, [fm] = f(m); if (fa * fm <= 0) b = m; else { a = m; fa = fm; } }
+        const g = (a + b) / 2, [, rp] = f(g);
+        if (rp >= P.low) { const u = [0, 1, 2].map(i => vs * (Math.sin(g) * rh[i] + Math.cos(g) * th[i])), cst = esc(Mo, norm(sub(u, vmE))); if (cst < best) best = cst; } }
+      g0 = g1; f0 = f1; } }
+  return best;
+}
+export const exitPlanet = (A, w) => esc(A, norm(w));

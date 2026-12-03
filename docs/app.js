@@ -1,6 +1,7 @@
 import * as X from './engine.js';
 const J = f => fetch(f).then(r => r.ok ? r.json() : null).catch(() => null);
-const [bodies, legs, bodiesStock, legsStock] = await Promise.all([J('bodies.json'), J('legs.json'), J('bodies-stock.json'), J('legs-stock.json')]);
+const [bodies, legs, bodiesStock, legsStock, mm, mmStock] = await Promise.all([J('bodies.json'), J('legs.json'), J('bodies-stock.json'), J('legs-stock.json'), J('moons.json'), J('moons-stock.json')]);
+legs.mm = mm || {}; if (legsStock) legsStock.mm = mmStock || {};
 const S = X.makeSystem(bodies), SS = bodiesStock && X.makeSystem(bodiesStock), DAY = X.DAY, $ = id => document.getElementById(id);
 const planetsOrder = ['Moho', 'Eve', 'Kerbin', 'Duna', 'Dres', 'Jool', 'Eeloo'];
 const o = []; planetsOrder.forEach(p => { o.push(p); Object.keys(S).filter(n => S[n].parent === p).forEach(m => { o.push(m); Object.keys(S).filter(k => S[k].parent === m).forEach(mm => o.push(mm)); }); });
@@ -14,6 +15,7 @@ function build(cap, ga, legs, SY) {
   const anc = n => ancIn(SY, n);
   const E = [];                                              // [a, b, dv, days, bi-elliptic?, label]
   for (const k in legs.mo) { const [a, b] = k.split('|'), e = legs.mo[k]; E.push([a, b, e[0], e[1], 0, '']); }
+  for (const k in legs.mm) { const [a, b] = k.split('|'), e = legs.mm[k]; E.push([a, b, e[0], e[1], 0, 'direct']); }
   for (const k in legs.pl) { const [a, b] = k.split('|'); let e = legs.pl[k][0]; for (const x of legs.pl[k]) if (x[0] <= cap + 1e-9) e = x;
     let c = [a, b, e[1], e[2], e[0] > 1 ? 1 : 0, '']; const g = ga && legs.ga[k];
     if (g) for (const x in g) if (g[x][0] < c[2]) c = [a, b, g[x][0], g[x][1], 0, x]; E.push(c); }
@@ -24,7 +26,7 @@ function build(cap, ga, legs, SY) {
     const d = {}, tt = {}, p = {}, bi = {}, lb = {}, done = {}; ok.forEach(n => d[n] = 1e18); d[s] = 0; tt[s] = 0; bi[s] = 0;
     for (let i = 0; i < ok.size; i++) { let u = null; ok.forEach(n => { if (!done[n] && (u === null || d[n] < d[u])) u = n; }); if (d[u] >= 1e18) break; done[u] = 1;
       adj[u].forEach(([v, w, tm, b, l]) => { if (d[u] + w < d[v]) { d[v] = d[u] + w; tt[v] = tt[u] + tm; p[v] = u; bi[v] = bi[u] || b; lb[v] = l; } }); }
-    let path = t, cur = t; const parts = [t]; while (cur !== s) { const pr = p[cur]; parts.unshift(pr, lb[cur] ? `(${lb[cur]} flyby)` : ''); cur = pr; }
+    let path = t, cur = t; const parts = [t]; while (cur !== s) { const pr = p[cur]; parts.unshift(pr, lb[cur] === 'direct' ? '(direct moon intercept)' : lb[cur] ? `(${lb[cur]} flyby)` : ''); cur = pr; }
     R[s + '|' + t] = [d[t], tt[t], parts.filter(Boolean).join(' > '), bi[t]]; }));
   return R;
 }

@@ -1,13 +1,14 @@
 // node sim/compare.mjs [capIndex]: routed dv of every pair, patched vs unpatched (same routing as docs/app.js), summary.
 import fs from 'fs'; import * as X from '../docs/engine.js';
 const L = f => JSON.parse(fs.readFileSync(new URL('../docs/' + f, import.meta.url)));
-const sets = { p: [X.makeSystem(L('bodies.json')), L('legs.json')], s: [X.makeSystem(L('bodies-stock.json')), L('legs-stock.json')] };
+const sets = { p: [X.makeSystem(L('bodies.json')), { ...L('legs.json'), mm: L('moons.json') }], s: [X.makeSystem(L('bodies-stock.json')), { ...L('legs-stock.json'), mm: L('moons-stock.json') }] };
 const order = ['Moho','Eve','Kerbin','Duna','Dres','Jool','Eeloo'], cap = +(process.argv[2] || 1);
 const names = [...order]; order.forEach(p => Object.keys(sets.p[0]).filter(n => sets.p[0][n].parent === p).forEach(m => { names.push(m); }));
 function route(S, legs, s, t) {
   const anc = n => { const r = [n]; while (S[r.at(-1)].parent !== 'Sun') r.push(S[r.at(-1)].parent); return r; };
   const ok = new Set([...anc(s), ...anc(t)]), E = [];
   for (const k in legs.mo) { const [a, b] = k.split('|'); E.push([a, b, legs.mo[k][0]]); }
+  for (const k in legs.mm) { const [a, b] = k.split('|'); E.push([a, b, legs.mm[k][0]]); }
   for (const k in legs.pl) { const [a, b] = k.split('|'); let e = legs.pl[k][0]; for (const x of legs.pl[k]) if (x[0] <= cap + 1e-9) e = x; let w = e[1];
     const g = legs.ga[k]; if (g) for (const x in g) w = Math.min(w, g[x][0]); E.push([a, b, w]); }
   const d = {}; ok.forEach(n => d[n] = 1e18); d[s] = 0; const done = {};

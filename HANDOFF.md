@@ -1,6 +1,10 @@
 # HANDOFF — read this first, rewrite it last
 
-## 2026-12-03 newest: bigger tilts (user: Eeloo ~45 deg as a Pluto analogue, everything else reads flat) -- check.py ALL OK, patch + docs regenerated, NOT verified on mini0, NOT installed
+## 2026-12-03 later: direct moon intercept across systems (`X.moonExit`, `sim/precomputeMoons.mjs` -> `docs/moons*.json`; edges "direct" in app.js/compare.mjs)
+- Moon endpoints no longer stop in the parent's low orbit; moon's real (retrograde, inclined) velocity used. Result: only 7 body pairs cheaper than unpatched, all inside one system
+  (Jool-Laythe/Vall/Tylo/Bop, Laythe-Tylo, Kerbin-Mun, Duna-Ike). Same-system parent-moon legs still assume a free parking plane (`parentMoon`). Minmus (orbits Mun) gets no direct leg.
+
+## 2026-12-03 earlier: bigger tilts (user: Eeloo ~45 deg as a Pluto analogue, everything else reads flat) -- check.py ALL OK, patch + docs regenerated, NOT verified on mini0, NOT installed
 - `tools/tiltPlanes.py 10 Moho=30 Eve=25 Dres=15 Duna=12 Jool=10 Eeloo=45` (per-planet caps now accepted) -> `data/tilt.json`. Previous 10 deg file: `git show HEAD:data/tilt.json`.
   Relative inclination inside groups now min 15 deg, mean 36. Tightest new row: Dres-Jool 2.59 SOI sums (limit 2).
 - `docs/` has an unpatched-TPR comparison (`bodies-stock.json`, `legs-stock.json`, `tools/exportStock.py`, `sim/compare.mjs`, selector on the matrix). `sim/precompute*.mjs` take `bodies legs` file args.
