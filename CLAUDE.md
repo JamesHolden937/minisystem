@@ -5,6 +5,7 @@ and transfer dv stay stock.
 
 Read `HANDOFF.md` first; rewrite it last (`~/.claude/docs/handoff.md`). KSP rules: `~/.claude/docs/ksp.md`.
 
+- **2026-12-03: F = 0.02 (boost 1.2), Gilly and Minmus are near bodies (`NEAR`, `layout.near()`: heliocentric, home planet's SMA, tilted near-circular relative orbit, dv tuned to the stock moon's), Mun x0.48, Jool moons tilted (`MOON_TILT`).** Not verified in game. Older F / Gilly / Minmus numbers below are history.
 ## Current design (`tools/config.py`, the one place the factors live; `tools/layout.py` derives every moon's orbit)
 - **2026-11-26: F = 0.0237, Mun at x0.42 (`H_PARENT`), Gilly SOI x0.88 of the floor (`FLOOR_RELAX`)** (user: Mun closer, then
   shrink as far as possible with reasonable SOIs). Kerbin year 178222 s (8.25 d), G = 1.5 F = 0.03555. Verified on mini0.

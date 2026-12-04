@@ -11,9 +11,16 @@ def chk(n, k, want, tol=1e-6, show=False):
     got = P[n][k]; ok = abs(got - want) <= tol * max(abs(want), 1e-9); bad += not ok
     if show or not ok: print(f"{'ok ' if ok else 'BAD'} {n:7} {k:16} {got:.7g} (want {want:.7g})")
 chk('Sun', 'GM', S['Sun']['GM'] * G, show=True); chk('Sun', 'radius', S['Sun']['radius'] * SUN_RADIUS, show=True)
-M = layout.moons(S, F, G, H)
+M = layout.moons(S, F, G, H); N = layout.near(S, F, G)
 for n, b in S.items():
     if not b['parent']: continue
+    if n in N:                                                   # near body: orbits the Sun
+        m = N[n]
+        if P[n]['parent'] != 'Sun': bad += 1; print(f"BAD {n:7} parent {P[n]['parent']} (want Sun)")
+        chk(n, 'sma', m['sma'], show=True); chk(n, 'soi', m['soi'], 1e-4, show=True)
+        for k, v in (('ecc', m['ecc']), ('inc_deg', m['inc']), ('lan_deg', m['lan']), ('argpe_deg', m['argpe']), ('mean_anomaly_epoch', m['ma'])): chk(n, k, v, 1e-6, show=True)
+        for k in ('GM', 'radius', 'atmosphere'): chk(n, k, b[k], 1e-6)
+        continue
     pl = b['parent'] == 'Sun'
     sub = not pl and n not in M                                 # moon of a moon: left as it was
     if sub:

@@ -43,6 +43,7 @@ def run(F, G=None, H=None, eeloo_ma='cfg', B=None, quiet=False, deep=True):
     M = layout.moons(B, F, G, H)
     soi = {p['name']: layout.planet_soi(p, F, G) for p in planets}
     soi.update({n: m['soi'] for n, m in M.items()})
+    N = layout.near(B, F, G); soi.update({n: m['soi'] for n, m in N.items()})
     rows = []
     def add(group, label, value, limit, upper):   # upper: value must stay <= limit, else >= limit
         slack = limit / value if upper else value / limit
@@ -79,6 +80,15 @@ def run(F, G=None, H=None, eeloo_ma='cfg', B=None, quiet=False, deep=True):
             # orbits cross radially (Tylo-Vall resonance): measure in time
             mu = B[M[x]['parent']]['GM']; dt = closest_in_time(p, q, mu, h, orbits=200)
             add('moon SOIs in time (resonant orbits cross)', f"{x}-{y}", dt / (soi[x] + soi[y]), 1.5, False)
+    for n, m in N.items():       # near bodies (heliocentric, beside their home planet): clear of every planet's SOI, all year
+        nb = dict(name=n, sma=m['sma'] / F, ecc=m['ecc'], argpe_deg=m['argpe'], lan_deg=m['lan'], inc_deg=m['inc'], mean_anomaly_epoch=m['ma'], epoch=0.0)
+        home = next(p for p in planets if p['name'] == m['home'])
+        t = np.linspace(0, 2*pi*sqrt((home['sma']*F)**3 / (SUN*G)), 4000)
+        d = np.linalg.norm(xyz(nb, t, F, SUN*G) - xyz(home, t, F, SUN*G), axis=0)
+        add('near body vs its home planet over a year (SOI sums, needs 1.5)', f"{n} - {m['home']}", d.min() / (soi[n] + soi[m['home']]), 1.5, False)
+        for q in planets:
+            if q['name'] != m['home']:
+                add('near body orbit vs other planets (MOID in SOI sums, needs 2)', f"{n} - {q['name']}", moid(nb, q, F, F) / (soi[n] + soi[q['name']]), 2.0, False)
     rs = B['Sun']['radius'] * F * C.SUN_FACTOR      # Kerbol radius (F x SUN_FACTOR)
     add('Moho periapsis in Sun radii (needs 8)', 'Moho', B['Moho']['peri']*F/rs, 8.0, False)
     return rows

@@ -1,5 +1,12 @@
 # HANDOFF — read this first, rewrite it last
 
+## 2026-12-03 newest: F=0.02, Gilly + Minmus are NEAR BODIES (Sun orbit at Eve's / Kerbin's SMA), Mun x0.48 (user) -- check ALL OK, patch + docs regenerated, NOT verified on mini0, NOT installed
+- `NEAR` in config.py -> `layout.near()`: Gilly e .073, tilt 6.3 deg, 25-27 Mm round Eve, dv 1425 from Eve's low orbit (stock moon 1476); Minmus e .065, tilt 6.3, 34-36 Mm round Kerbin, dv 1085 (stock 1079).
+  Relative orbit is a near-circle (tilt ~ 1.5 e rad). `sim/nearTune.mjs HOME KID e,e,..` redoes the search. genPatch writes `%referenceBody = Sun` + elements; SOI comes from the game (Gilly 30.3 km vs floor 28.9, so it needs F >= ~0.019).
+  check.py got near-body rows (distance to home planet over a year, MOID to other planets); verify.py checks them; exportSim leaves them out of docs/bodies.json (the browser tool does not show Gilly/Minmus).
+- Mun x0.48 (5.76 Mm, reach slack 1.03): LKO->Mun 1040 aligned (stock 1134), 1547 with the full plane change, ~1370 westward launch (estimate). Minmus no longer orbits it. eclipses.py not re-run for the closer Mun.
+- Routed planet pairs: closest Duna-Jool +74 m/s over unpatched, Eve-Jool +658; no planet pair cheaper. F 0.02 (was 0.02042), boost 1.2. Jool moon tilts from the entry below are included.
+
 ## 2026-12-03 latest: Jool moon tilts (`MOON_TILT`, user: moon-to-moon hops dearer, moons stay at H=0.5) -- check ALL OK, patch + docs regenerated, NOT verified on mini0, NOT installed
 - Laythe 28/158, Vall 18/207, Tylo 28/321, Pol 33/64 (prograde-frame inc/LAN; retro moons flipped in layout.py), Bop stock. Every Jool-moon hop now >= 1.15x stock (best multi-burn; Laythe-Tylo was 0.88 direct).
   Jool->moon arrival unchanged (no surface plane). Found by random search on engine.js direct costs. `sim/precomputeMoonPairs.mjs` recomputes only the moon-pair legs (keeps planet legs and 'ga'); then `precomputeMoons.mjs`, `compare.mjs`.

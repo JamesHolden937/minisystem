@@ -45,8 +45,23 @@ def moons(B, F, G, H):
     def sized(name, parent):       # (sma, soi) that put the moon's SOI at the floor
         b = B[name]; soi = soi_floor(b) * C.SOI_HEADROOM
         return soi / (b['GM'] / B[parent]['GM'])**0.4, soi
-    a, soi = sized('Minmus', C.MINMUS_PARENT); q = C.MINMUS_PERI; Q = 2*a - q
-    out['Minmus'] = dict(parent=C.MINMUS_PARENT, sma=a, ecc=(Q - q)/(Q + q), inc=C.MINMUS_INC, peri=q, apo=Q, soi=soi)
-    a, soi = sized('Gilly', 'Eve')
-    out['Gilly'] = dict(parent='Eve', sma=a, ecc=0.0, inc=C.GILLY_INC, peri=a, apo=a, soi=soi)
+    if 'Minmus' not in C.NEAR:
+        a, soi = sized('Minmus', C.MINMUS_PARENT); q = C.MINMUS_PERI; Q = 2*a - q
+        out['Minmus'] = dict(parent=C.MINMUS_PARENT, sma=a, ecc=(Q - q)/(Q + q), inc=C.MINMUS_INC, peri=q, apo=Q, soi=soi)
+    if 'Gilly' not in C.NEAR:
+        a, soi = sized('Gilly', 'Eve')
+        out['Gilly'] = dict(parent='Eve', sma=a, ecc=0.0, inc=C.GILLY_INC, peri=a, apo=a, soi=soi)
+    for n in C.NEAR: out.pop(n, None)       # near bodies are not moons: see near()
+    return out
+
+def near(B, F, G):
+    """{name: dict(parent='Sun', home, sma, ecc, inc, lan, argpe, ma, soi, peri, apo, near=True)}: bodies that orbit the Sun with their home planet's SMA, a little
+    eccentric and tilted so they loop around it.  Elements are the home planet's as written in the game (retro / tilt applied) plus the offsets in config.NEAR."""
+    out = {}
+    mu = B['Sun']['GM'] * G
+    for n, s in C.NEAR.items():
+        o = oriented(B[s['home']]); a = B[s['home']]['sma'] * F * s.get('ratio', 1.0)
+        out[n] = dict(parent='Sun', home=s['home'], sma=a, ecc=s['ecc'], inc=o['inc_deg'] + s['di'], lan=(o['lan_deg'] + s['dl']) % 360,
+                      argpe=(o['argpe_deg'] + s['dw']) % 360, ma=(o['mean_anomaly_epoch'] + s['dM']) % (2*pi), soi=a * (B[n]['GM'] / mu)**0.4,
+                      peri=a*(1 - s['ecc']), apo=a*(1 + s['ecc']), near=True)
     return out

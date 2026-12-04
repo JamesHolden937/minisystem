@@ -1,11 +1,11 @@
 """The one place the scale factors live.  layout.py, genPatch.py, check.py and verify.py read this."""
-F = 0.02042   # planet semi-major axes (heliocentric); with SUN_BOOST 1.2 the planet SOIs stay at the F=0.0237/boost 1.5 size (user, 2026-12-03)
+F = 0.02   # planet semi-major axes (heliocentric) (user, 2026-12-03: 'F = 0.02 is small enough'); was 0.02042, from 0.0237/boost 1.5
 SUN_BOOST = 1.2      # Kerbol GM relative to F (user, 2026-12-03: lowest value that keeps every planet pair dearer than unpatched; was 1.5)
 G = F * SUN_BOOST    # Kerbol gravitational parameter
 H = 0.5      # moon semi-major axes (moons of planets)
 SUN_FACTOR = 2.0   # the Sun's apparent size relative to stock (user, 2026-11-25: twice as large)
 SUN_RADIUS = F * SUN_FACTOR   # Kerbol radius scale; F alone would keep the apparent size stock
-H_PARENT = {'Kerbin': 0.42}   # per-planet moon scale overriding H.  Mun closer (user, 2026-11-26); Jool's moons stay at H (user, 2026-11-25)
+H_PARENT = {'Kerbin': 0.48}   # per-planet moon scale overriding H.  Mun closer (user, 2026-11-26); Jool's moons stay at H (user, 2026-11-25)
 MOON_MARGIN = 0.95 # a moon's apoapsis + SOI must stay within this fraction of its parent's SOI
 
 # Rearranged moons.  Everything else about them (LAN, argument of periapsis, mean anomaly) stays stock.
@@ -35,3 +35,9 @@ MOON_TILT = {'Laythe': (28.0, 158.0), 'Vall': (18.0, 207.0), 'Tylo': (28.0, 321.
 # inclination inside the prograde (Moho, Kerbin, Dres) and retrograde (Eve, Duna, Jool, Eeloo) groups 4.9 -> 15.1 deg, minimum 1.3 -> 10.0.
 # Longitude of periapsis (LAN + argpe) is kept, so each ellipse points where it did.  Kerbin stays at 0.  None disables.
 PLANET_TILT = {n: (v['inc'], v['lan']) for n, v in __import__('json').load(open(__import__('os').path.join(__import__('os').path.dirname(__file__), '..', 'data', 'tilt.json'))).items() if n != 'Kerbin'}
+
+# User, 2026-12-03: Gilly and Minmus are not moons: they orbit the Sun with their home planet's SMA and loop around it (tilted relative orbit, about a circle in the
+# planet's frame).  Their cost from the home planet's low orbit is tuned to the stock moon's (tools/nearTune.mjs).  Offsets from the planet's written elements:
+# ecc absolute, di/dw/dl degrees, dM radians, ratio = SMA ratio.  Empty dict = the old moon design (MINMUS_*, GILLY_*).
+NEAR = {'Gilly': dict(home='Eve', ecc=0.073, di=6.28, dw=35.4, dM=-0.501, dl=7.1),        # relative orbit 25.1-27.5 Mm from Eve; dv 1425 from Eve's low orbit (stock moon 1476)
+        'Minmus': dict(home='Kerbin', ecc=0.065, di=6.31, dw=89.9, dM=1.248, dl=198.6)}   # 33.9-35.6 Mm from Kerbin; dv 1085 (stock 1079)
