@@ -1,6 +1,7 @@
 # HANDOFF — read this first, rewrite it last
 
-## 2026-12-03 newest: F=0.02, Gilly + Minmus are NEAR BODIES (Sun orbit at Eve's / Kerbin's SMA), Mun x0.48 (user) -- check ALL OK, patch + docs regenerated, NOT verified on mini0, NOT installed
+## 2026-12-03 newest: F=0.02, Gilly + Minmus are NEAR BODIES (Sun orbit at Eve's / Kerbin's SMA), Mun x0.48 (user) -- check ALL OK both datasets, INSTALLED in the live game 2026-12-03 (cfgs copied, saves/default DSNModifier 0.02), NOT verified on mini0, not looked at in game
+- Backup of the previous live install + save: `backups/before-near-install-2026-12-03/`. mini0 boots failed 4x: NVIDIA kernel module 620.73.04 loaded vs userspace 620.85 (kernel 7.3.6 running, 7.3.7 installed): REBOOT, then `kspfarm run mini0 --shared -- bash <script>` (dump + `BASE=data/live/bodies.json tools/verify.py`). The live game will not start either until the reboot.
 - `NEAR` in config.py -> `layout.near()`: Gilly e .073, tilt 6.3 deg, 25-27 Mm round Eve, dv 1425 from Eve's low orbit (stock moon 1476); Minmus e .065, tilt 6.3, 34-36 Mm round Kerbin, dv 1085 (stock 1079).
   Relative orbit is a near-circle (tilt ~ 1.5 e rad). `sim/nearTune.mjs HOME KID e,e,..` redoes the search. genPatch writes `%referenceBody = Sun` + elements; SOI comes from the game (Gilly 30.3 km vs floor 28.9, so it needs F >= ~0.019).
   check.py got near-body rows (distance to home planet over a year, MOID to other planets); verify.py checks them; exportSim leaves them out of docs/bodies.json (the browser tool does not show Gilly/Minmus).

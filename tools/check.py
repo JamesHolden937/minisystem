@@ -89,6 +89,10 @@ def run(F, G=None, H=None, eeloo_ma='cfg', B=None, quiet=False, deep=True):
         for q in planets:
             if q['name'] != m['home']:
                 add('near body orbit vs other planets (MOID in SOI sums, needs 2)', f"{n} - {q['name']}", moid(nb, q, F, F) / (soi[n] + soi[q['name']]), 2.0, False)
+    nbs = {n: dict(name=n, sma=m['sma'] / F, ecc=m['ecc'], argpe_deg=m['argpe'], lan_deg=m['lan'], inc_deg=m['inc'], mean_anomaly_epoch=m['ma'], epoch=0.0) for n, m in N.items()}
+    for x, y in itertools.combinations(nbs, 2):
+        r = moid(nbs[x], nbs[y], F, F) / (soi[x] + soi[y])
+        add('near bodies vs each other (MOID in SOI sums, needs 2)', f"{x} - {y}", r, 2.0, False)
     rs = B['Sun']['radius'] * F * C.SUN_FACTOR      # Kerbol radius (F x SUN_FACTOR)
     add('Moho periapsis in Sun radii (needs 8)', 'Moho', B['Moho']['peri']*F/rs, 8.0, False)
     return rows
