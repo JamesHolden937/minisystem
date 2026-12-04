@@ -5,11 +5,18 @@ from math import pi
 sys.path.insert(0, os.path.dirname(__file__))
 import config as C
 boost = float(sys.argv[1]); F0, B0 = C.F, C.SUN_BOOST
-F = float(sys.argv[2]) if len(sys.argv) > 2 else F0 * (boost / B0) ** (2/3)
+F = float(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2] != '-' else F0 * (boost / B0) ** (2/3)
+P = float(sys.argv[3]) if len(sys.argv) > 3 else 1.0   # spread: a -> a_Eeloo*(a/a_Eeloo)^P (Eeloo fixed), SOI and apsides scale with it
 C.F, C.SUN_BOOST = F, boost
 import layout
 ROOT = os.path.join(os.path.dirname(__file__), '..')
-B = json.load(open(os.path.join(ROOT, 'data', 'live', 'bodies.json'))); PK = layout.PEAKS; G = F * boost
+B = json.load(open(os.path.join(ROOT, 'data', 'live', 'bodies.json')))
+aE = B['Eeloo']['sma']
+for n, b in B.items():
+    if b['parent'] == 'Sun':
+        k = (b['sma'] / aE) ** (P - 1)
+        for key in ('sma', 'soi', 'peri', 'apo'): b[key] *= k
+PK = layout.PEAKS; G = F * boost
 M = layout.moons(B, F, G, C.H)
 def low(n): return B[n]['radius'] + (max(B[n]['atmosphere'], PK.get(n, 0)) + 5e3)
 out = {'F': F, 'G': G, 'bodies': {}}
@@ -23,4 +30,5 @@ for n, m in M.items():
     b = B[n]
     out['bodies'][n] = dict(name=n, parent=m['parent'], GM=b['GM'], radius=b['radius'], low=low(n), soi=m['soi'], sma=m['sma'], ecc=m['ecc'], inc=m['inc'],
         lan=m.get('lan', b['lan_deg']), argpe=m.get('argpe', b['argpe_deg']), m0=m.get('ma', b['mean_anomaly_epoch']) % (2*pi), retro=n in C.RETRO_MOONS or (n == 'Mun' and C.MUN_RETROGRADE))
-json.dump(out, open(os.path.join(ROOT, 'docs', 'bodies-try.json'), 'w'), indent=1); print('F', F, 'boost', boost, 'G', G)
+json.dump(out, open(os.path.join(ROOT, 'docs', 'bodies-try.json'), 'w'), indent=1); json.dump(B, open(os.path.join(ROOT, 'data', 'try-bodies.json'), 'w'))
+print('F', F, 'boost', boost, 'G', G)
