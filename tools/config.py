@@ -1,6 +1,6 @@
 """The one place the scale factors live.  layout.py, genPatch.py, check.py and verify.py read this."""
-F = 0.0237   # planet semi-major axes (heliocentric); the lowest that passes check.py, Gilly in Eve binds (user, 2026-11-26)
-SUN_BOOST = 1.5      # Kerbol GM relative to F (user, 2026-11-25: harder transfers; heliocentric speeds x sqrt(1.5))
+F = 0.02042   # planet semi-major axes (heliocentric); with SUN_BOOST 1.2 the planet SOIs stay at the F=0.0237/boost 1.5 size (user, 2026-12-03)
+SUN_BOOST = 1.2      # Kerbol GM relative to F (user, 2026-12-03: lowest value that keeps every planet pair dearer than unpatched; was 1.5)
 G = F * SUN_BOOST    # Kerbol gravitational parameter
 H = 0.5      # moon semi-major axes (moons of planets)
 SUN_FACTOR = 2.0   # the Sun's apparent size relative to stock (user, 2026-11-25: twice as large)

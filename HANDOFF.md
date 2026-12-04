@@ -1,5 +1,11 @@
 # HANDOFF — read this first, rewrite it last
 
+## 2026-12-03 newest: F=0.02042, SUN_BOOST=1.2 (user: lower orbital speeds, then shrink back to the old SOI size) -- check ALL OK, regenerated, NOT verified on mini0, NOT installed
+- Planet SOI ~ F^0.6 * BOOST^-0.4 kept at the F=0.0237/1.5 value (F = F0*(BOOST/1.5)^(2/3)); BOOST 1.2 is the value where every planet pair stays above unpatched
+  (direct + flyby; closest Duna-Jool +76 m/s, Eve-Jool +662). Heliocentric speeds x1.10 of stock (were x1.22), year ~3.7 % shorter (~171.7 ks), orbits 14 % smaller.
+  Binding rows unchanged (Gilly in Eve 1.001). `tools/scaleTry.py BOOST [F]` + `sim/directGap.mjs` rebuild/probe a try system. Needs: DSNModifier = F on install (`tools/setDsn.py`), mini0 verify, old-save check.
+  CLAUDE.md "Current design" numbers (F=0.0237, G=1.5F) are history until rewritten.
+
 ## 2026-12-03 later: direct moon intercept across systems (`X.moonExit`, `sim/precomputeMoons.mjs` -> `docs/moons*.json`; edges "direct" in app.js/compare.mjs)
 - Moon endpoints no longer stop in the parent's low orbit; moon's real (retrograde, inclined) velocity used. Result: only 7 body pairs cheaper than unpatched, all inside one system
   (Jool-Laythe/Vall/Tylo/Bop, Laythe-Tylo, Kerbin-Mun, Duna-Ike). Same-system parent-moon legs still assume a free parking plane (`parentMoon`). Minmus (orbits Mun) gets no direct leg.
