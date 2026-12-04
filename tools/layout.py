@@ -35,9 +35,10 @@ def moons(B, F, G, H):
         b = B['Mun']          # epoch, so the stock initialRotation keeps the same face towards Kerbin.
         assert b['ecc'] == 0 and b['argpe_deg'] == 0
         out['Mun'].update(inc=180 - C.MUN_INC, lan=(b['lan_deg'] + 180) % 360, ma=(pi - b['mean_anomaly_epoch']) % (2*pi), retro=True)
+    for n, (i, l) in C.MOON_TILT.items(): out[n].update(inc=i, lan=l)     # prograde-frame tilt; a retrograde moon is flipped below
     for n in C.RETRO_MOONS:          # same ellipse and epoch position, flown backwards (as oriented() does for planets)
         b = B[n]
-        out[n].update(inc=180 - out[n]['inc'], lan=(b['lan_deg'] + 180) % 360, argpe=(180 - b['argpe_deg']) % 360,
+        out[n].update(inc=180 - out[n]['inc'], lan=(out[n].get('lan', b['lan_deg']) + 180) % 360, argpe=(180 - b['argpe_deg']) % 360,
                       ma=(-b['mean_anomaly_epoch']) % (2*pi), retro=True)
     out['Ike']['inc'] = C.IKE_INC
     mun = out['Mun']; mun_soi = mun['soi']

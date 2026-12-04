@@ -20,6 +20,7 @@ Read `HANDOFF.md` first; rewrite it last (`~/.claude/docs/handoff.md`). KSP rule
   retrograde planet from Kerbin: ~21 km/s from LKO plus a similar capture (estimate); between retrograde planets cheap.
 - **Planet tilts** (`PLANET_TILT`, user, 2026-12-02: harder within-group transfers, each <= 10 deg): Moho, Dres, Eve, Duna, Jool, Eeloo at 10 deg, LANs from `tools/tiltPlanes.py`; Kerbin 0.
   Mean relative inclination inside the groups 4.9 -> 15.1 deg (min 10). check.py ALL OK, verified on mini0 (0 mismatches), installed live 2026-12-02, not looked at in game.
+- **Jool moon tilts** (`MOON_TILT`, user, 2026-12-03): Laythe 28, Vall 18, Tylo 28, Pol 33 deg (Bop stock), each its own LAN; all Jool-moon hops >= 1.15x stock (`sim/precomputeMoonPairs.mjs`). Not verified in game.
 - **Retrograde moons** (`RETRO_MOONS` = Laythe, Tylo, Pol; user, 2026-12-02): Jool's moons alternate inner to outer. Closest approaches unchanged (check.py ALL OK). Same-lane hops
   (Laythe-Tylo, Vall-Bop) cheap; neighbours ~8 km/s (estimate). Not verified in game.
 - Dv to low orbit and the notes below were written at **F = 0.03**: planet SMA x F, Kerbol GM x G.

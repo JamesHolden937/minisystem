@@ -1,5 +1,11 @@
 # HANDOFF — read this first, rewrite it last
 
+## 2026-12-03 latest: Jool moon tilts (`MOON_TILT`, user: moon-to-moon hops dearer, moons stay at H=0.5) -- check ALL OK, patch + docs regenerated, NOT verified on mini0, NOT installed
+- Laythe 28/158, Vall 18/207, Tylo 28/321, Pol 33/64 (prograde-frame inc/LAN; retro moons flipped in layout.py), Bop stock. Every Jool-moon hop now >= 1.15x stock (best multi-burn; Laythe-Tylo was 0.88 direct).
+  Jool->moon arrival unchanged (no surface plane). Found by random search on engine.js direct costs. `sim/precomputeMoonPairs.mjs` recomputes only the moon-pair legs (keeps planet legs and 'ga'); then `precomputeMoons.mjs`, `compare.mjs`.
+- Discussed, NOT applied (F=0.02042, boost 1.2 still current): boost 1.3 + F 0.0115 + Mun x0.3 would pass check.py if Gilly and Minmus become heliocentric near-parent objects (same SMA, e~0.06, 4-8 deg tilt to parent: dv ~1200-1330, loop 9-33 Mm); Moho can move inward (x0.7-0.8, 1.6-2x flux);
+  Jool inner moons at full stock SMA would restore stock Jool->moon dv but Bop/Pol cannot (reach). Mun at x0.3 costs ~911 m/s coplanar (stock 1134, today 1010).
+
 ## 2026-12-03 newest: F=0.02042, SUN_BOOST=1.2 (user: lower orbital speeds, then shrink back to the old SOI size) -- check ALL OK, regenerated, NOT verified on mini0, NOT installed
 - Planet SOI ~ F^0.6 * BOOST^-0.4 kept at the F=0.0237/1.5 value (F = F0*(BOOST/1.5)^(2/3)); BOOST 1.2 is the value where every planet pair stays above unpatched
   (direct + flyby; closest Duna-Jool +76 m/s, Eve-Jool +662). Heliocentric speeds x1.10 of stock (were x1.22), year ~3.7 % shorter (~171.7 ks), orbits 14 % smaller.

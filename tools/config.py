@@ -27,6 +27,9 @@ RETRO_PLANETS = {'Eve', 'Duna', 'Jool', 'Eeloo'}   # user, 2026-12-02: every oth
                           # Eeloo goes with Jool: a retrograde Jool alone sweeps through Eeloo's SOI.  EELOO_MA is the prograde-frame phase; layout.oriented() flips it.
 RETRO_MOONS = {'Laythe', 'Tylo', 'Pol'}    # user, 2026-12-02: Jool's moons alternate, inner to outer (Laythe, Vall, Tylo, Bop, Pol): neighbours fly opposite ways.
                           # Mun's retrograde orbit is MUN_RETROGRADE above.  Closest approaches don't change (coplanar/circular geometry is direction-blind).
+# User, 2026-12-03: Jool's moon-to-moon hops dearer (Laythe-Tylo was 0.88 of stock).  Prograde-frame (inclination, LAN) in degrees, found by a random search on
+# docs/engine.js direct costs (every Jool-moon pair >= 1.38 x stock); Bop keeps its stock 15 deg / 10 deg.  Jool has no surface, so arrival costs are unchanged.
+MOON_TILT = {'Laythe': (28.0, 158.0), 'Vall': (18.0, 207.0), 'Tylo': (28.0, 321.0), 'Pol': (33.0, 64.0)}
 
 # User, 2026-12-02: within-group transfers harder (<= 10 deg each).  Prograde-frame inclination and LAN, from tools/tiltPlanes.py: mean relative
 # inclination inside the prograde (Moho, Kerbin, Dres) and retrograde (Eve, Duna, Jool, Eeloo) groups 4.9 -> 15.1 deg, minimum 1.3 -> 10.0.
