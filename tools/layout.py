@@ -4,6 +4,9 @@ import json, os
 from math import pi
 import config as C
 PEAKS = json.load(open(os.path.join(os.path.dirname(__file__), '..', 'data', 'live', 'peaks.json')))   # TPR terrain
+SIZED = {'Moho', 'Mun', 'Minmus', 'Ike', 'Dres', 'Vall', 'Tylo', 'Eeloo', 'Gilly', 'Bop', 'Pol'}   # terrain heights x SIZE (TPR does Gilly/Bop/Pol; tools/terrainScale.py the rest); atmosphere bodies keep stock peaks
+for _n in PEAKS:
+    if _n in SIZED: PEAKS[_n] *= C.SIZE
 
 def soi_floor(b): return (2*b['radius'] + PEAKS[b['name']]) * C.FLOOR_RELAX.get(b['name'], 1.0)
 
