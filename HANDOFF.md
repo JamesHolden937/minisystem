@@ -27,9 +27,9 @@
 - **NEXT PRIORITIES (user, 2026-12-19), in order**:
   1. **Clouds**: DECIDED, stock maps stretched (see entry above); nothing to do. (Old text:) StockVolumetricClouds `Clouds/clouds.cfg` (Eve-clouds1 ~l.1648, Eve-clouds2 ~l.1766) and SPVE `Planets/Eve.cfg` (Eve-global-storm etc.): global coverage/type maps wrap the 2.5x sphere so structures come out super wide; no tiling key
      found (only absolute-metre `baseNoiseTiling`, painterTiles `size`, SDF maps). Needs orbit screenshots (orbit saves: `tools/mkOrbitSaves.py`, `kspfarm do NAME screenshot`; the probe dialog "crashed into Kerbin" is harmless).
-  2. **Scatterer**: review atmosphere configs (`StockScattererConfigs/Planets/*/atmo.cfg`); TPR Quarter already scales load/unload distances for Eve, Kerbin, Duna, Jool, Laythe; atmosphere depths are stock-sized.
+  2. **Scatterer**: CHECKED 2026-12-20, nothing to change. The atmo/ocean cfgs (TPR's own `TPR/Configs/Scatterer.cfg` overrides) hold no absolute radius or height keys (Scatterer reads radius and atmosphere depth from the body; HR/HM are scale heights of the unscaled 70 km atmosphere, which is proportionally thinner on the 2.5x planet, user: fine); TPR Quarter already x2.5s load/unload distances for Eve, Kerbin, Duna, Jool, Laythe. Ocean `alphaRadius`/wave altitude are local-scale.
   3. **DSN / CommNet**: re-check at 2.5x (`MiniSystemComms.cfg` generated from F/H; DSN levels via `tools/setDsn.py SAVE_DIR`, DSNModifier = F, game closed; never measured in flight).
-- **Also open**: Laythe/Duna slope3k tuning, Kerbin Mun-shadow EVE entry lost with BoulderCo, dvAll/eclipses/docs not regenerated for 2.5x, krpcLab farm still F=0.2.
+- **Also open**: Laythe/Duna slope3k tuning, dvAll/eclipses/docs not regenerated for 2.5x, krpcLab farm still F=0.2.
 - Farm: kspfarm's GPU reserve lowered 2 -> 1 GB (kspfarm-cli commit 6d5424b); its unit tests hang here (not investigated).
 
 ## 2026-12-03 newest: F=0.02, Gilly + Minmus are NEAR BODIES (Sun orbit at Eve's / Kerbin's SMA), Mun x0.48 (user) -- check ALL OK both datasets, INSTALLED in the live game 2026-12-03 (cfgs copied, saves/default DSNModifier 0.02), NOT verified on mini0, not looked at in game
