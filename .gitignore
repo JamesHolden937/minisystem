@@ -3,3 +3,4 @@ logs/
 __pycache__/
 *.pyc
 test/shots/
+GameData/MiniSystem/PluginData/Cloud*/
