@@ -100,4 +100,4 @@ def structure2(w, h, stock, seed=5, T=None, steps=None, kappa=None, reals=None, 
     gy, gx = cp.gradient(_blur_wrap(c0, 5))
     cl = cp.maximum(cp.cos(lat), 0.06)
     cv = cp.hypot(gx / cl, gy)
-    return dict(c=c0, c2=c2, speed=sp, vort=zt, conv=cv, shear=sh)
+    return dict(c=c0, c2=c2, speed=sp, vort=zt, conv=cv, shear=sh), Vg

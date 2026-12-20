@@ -157,12 +157,40 @@ def body_of(name):
             return b
 
 
-def weather_field(body, kind, key, w, h, seed):
+CASCADE_T = (0.55, 0.25, 0.10)      # flow back-tracing time for the cell-field, cell and puff levels
+QC = {}
+
+
+def cascade_field(body, kind, key, w, h, seed, **kw):
+    """Scale-nested weather texture (cloudCascade): the flow latent as the coarsest level, cells / puffs / fray conditional on it."""
+    import cloudCascade as CC
+    g = weather_field(body, kind, key, w, h, seed, latent_only=True)
+    st = STRUCT[body]
+    if body not in QC:
+        QC[body] = [G.trace(st['V'], 2048, 1024, T, 48, 0.0, 1).reshape(3, 1024, 2048) for T in CASCADE_T]
+    out = CC.run(g, *QC[body], seed, **kw)
+    return out
+
+
+def cascade_map(body, kind, key, w, h, seed):
+    """Field (cupy, to be quantile-mapped by ZonalRef) from the scale-nested cascade for the coverage / type kinds."""
+    out = cascade_field(body, kind, key, w, h, seed + (17 if kind == 'wx_top' else 0))
+    D, Wc, Wp, Ws = out[0], out[1], out[2], out[3]
+    if kind != 'wx_type':
+        return D + 1e-4 * Wc       # (tiny tie-breaker so clamped plateaus keep a deterministic order)
+    ut = weather_field(body, 'wx_type', key, w, h, seed, latent_only=True)
+    return 0.5 * ut + 1.0 * Wc + 1.2 * Wp - 0.8 * Ws + 0.6 * (D - 0.5)
+
+
+def weather_field(body, kind, key, w, h, seed, latent_only=False):
     """Flow structure (procWeather) resized to w x h + calibrated fine detail, as one field (cupy)."""
+    if not latent_only and kind in ('wx_cov', 'wxpng', 'wx_top', 'wx_type') and os.environ.get('CASCADE', '1') != '0':
+        return cascade_map(body, kind, key, w, h, seed)
     import procWeather as W
     zs = lambda a: cp.clip((a - cp.median(a)) / (1.4826 * cp.median(cp.abs(a - cp.median(a))) + 1e-9), -3, 3)
     if body not in STRUCT:
-        STRUCT[body] = {k: zs(v) for k, v in W.structure2(4096, 2048, key, seed=SEED + sum(map(ord, body))).items()}
+        _st, _V = W.structure2(4096, 2048, key, seed=SEED + sum(map(ord, body)))
+        STRUCT[body] = {k: zs(v) for k, v in _st.items()}; STRUCT[body]['V'] = _V
     st = STRUCT[body]
     H, H2, SP, Z, F, SH = (st[k] for k in ('c', 'c2', 'speed', 'vort', 'conv', 'shear'))
     if kind in ('wx_cov', 'wxpng'):          # low / base cloud: moist air, helped by lifting
@@ -188,6 +216,8 @@ def weather_field(body, kind, key, w, h, seed):
     g = (g - g.mean()) / g.std()
     up = G.resize_wrap(g, w, h)
     del g
+    if latent_only:
+        return up
     # fine detail: per-octave noise so each band of the final field carries the stock map's share of the variance
     rows = strip_rows(h); win = cp.asarray(np.hanning(w).astype(np.float32))
     Ps = strip_power(up[rows[0]:rows[-1] + 1], w, nb, win)
