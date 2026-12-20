@@ -5,3 +5,5 @@ __pycache__/
 test/shots/
 GameData/MiniSystem/PluginData/Cloud*/
 .venv/
+GameData/MiniSystem/PluginData/
+tools/bake/MiniBake/MiniBake.dll
