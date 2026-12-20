@@ -2,7 +2,7 @@
 """Raw MiniBake output (PluginData/MiniBake/<Body>.{h32,rgba,json}) -> Parallax scaled-space DDS maps + MiniSystemParallax.cfg.
 
 Formats mirror TPR's maps: Color DXT1 (DXT5 when the body has an ocean), Height L8 (L16 for Kerbin/Laythe),
-Bump DXT5 (R=255, G=slopeY, B=z, A=slopeX; Kittopia's BumpToNormalMap, strength 1). Row 0 of the raw data is the south pole
+Bump DXT5 (R=255, G=ny, B=nz, A=nx; physical normals, see normals()). Row 0 of the raw data is the south pole
 (Kittopia order), DDS stores the north first, so everything is flipped. Height v = (alt - min)/(max - min), min/max written to the cfg.
 
   .venv/bin/python tools/bake/convert.py RAWDIR [Body ...]      -> GameData/MiniSystem/PluginData/Parallax/ + MiniSystemParallax.cfg
@@ -20,7 +20,7 @@ OUT = os.path.join(ROOT, "GameData", "MiniSystem", "PluginData", "Parallax")
 CFG = os.path.join(ROOT, "GameData", "MiniSystem", "MiniSystemParallax.cfg")
 HEIGHT16 = {"Kerbin", "Laythe"}
 BODIES = ["Moho", "Eve", "Gilly", "Kerbin", "Mun", "Minmus", "Duna", "Ike", "Dres", "Laythe", "Vall", "Tylo", "Bop", "Pol", "Eeloo"]
-HAS_BUMP = {b for b in BODIES if b not in ("Moho", "Tylo")}  # TPR ships no bump for these; keep it that way
+HAS_BUMP = set(BODIES)
 FOURCC = {"DXT1": 827611204, "DXT5": 894720068}
 
 
@@ -82,45 +82,31 @@ def write_dds(path, a, kind):
                 f.write(np.clip(m[..., 0] + 0.5, 0, 65535).astype("<u2").tobytes())
 
 
-TPR_MAPS = os.path.expanduser("~/KSP-Retooled/GameData/TPR/Configs/NewParallaxConfigs/Plugindata")
-
-
-def tpr_slope_rms(body):
-    """RMS slope (G and A, 0..1 of full tilt) of TPR's own bump map, or None. TPR's strength differs per body (0.27-0.63 of
-    Kittopia's default), so each new map is scaled to the same RMS slope as the TPR map it replaces."""
-    f = f"{TPR_MAPS}/{body}_Bump.dds"
-    if not os.path.exists(f):
-        return None
-    from PIL import Image
-    a = np.asarray(Image.open(f)).astype(np.float32)
-    return float(np.sqrt((((a[..., 1] - 127.5) / 127.5) ** 2 + ((a[..., 3] - 127.5) / 127.5) ** 2).mean() / 2))
-
-
-def normals(hm, radius, ocean_h, has_ocean, target=None):
-    """Kittopia's BumpToNormalMap with heights in metres (hm: (h, w) float32). Returns (h, w, 4) 0..255 as R,G,B,A."""
+def normals(hm, radius, ocean_h, has_ocean):
+    """Physical tangent-space normals from heights in metres (hm: (h, w) float32), packed R=255, G=ny, B=nz, A=nx.
+    Slope = central difference over its true ground distance: 2 * (2 pi R / w) * cos(lat) east-west (the pixel width shrinks
+    towards the poles), 2 * (pi R / h) north-south; n = (sx, sy, 1) / |.|. Signs follow Kittopia's convention (h[-1] - h[+1]).
+    Unlike Kittopia (which divides by one pixel, not two, and ignores cos(lat)) this is the real surface normal, so the
+    shading is right for _PlanetBumpScale = 1 whatever the body's size or relief."""
     h, w = hm.shape
-    dS = radius * 2 * np.pi / w
-    dX = np.roll(hm, 1, axis=1) - np.roll(hm, -1, axis=1)
-    dY = np.zeros_like(hm)
-    dY[1:-1] = hm[:-2] - hm[2:]
-    sx = dX / np.sqrt(dX * dX + dS * dS)
-    sy = dY / np.sqrt(dY * dY + dS * dS)
+    ds = radius * 2 * np.pi / w
+    lat = np.radians(90 - 180 * (np.arange(h) + 0.5) / h)
+    cosl = np.maximum(np.cos(lat), 0.02)[:, None].astype(np.float32)
+    sx = (np.roll(hm, 1, axis=1) - np.roll(hm, -1, axis=1)) / (2 * ds * cosl)
+    sy = np.zeros_like(hm)
+    sy[1:-1] = (hm[:-2] - hm[2:]) / (2 * ds)
     flat = np.zeros_like(hm, dtype=bool)
     flat[0] = flat[-1] = True
     flat |= hm <= (ocean_h if has_ocean else -1e30)
     sx[flat] = 0
     sy[flat] = 0
-    if target:
-        k = target / float(np.sqrt((sx * sx + sy * sy).mean() / 2))
-        sx = np.clip(sx * k, -1, 1)
-        sy = np.clip(sy * k, -1, 1)
-        print("   normal strength x%.3f vs Kittopia default" % k)
-    nz = np.sqrt(np.clip(1 - sx * sx - sy * sy, 0, 1))
+    inv = 1 / np.sqrt(1 + sx * sx + sy * sy)
     out = np.empty((h, w, 4), np.float32)
     out[..., 0] = 255
-    out[..., 1] = (1 + sy) / 2 * 255
-    out[..., 2] = nz * 255
-    out[..., 3] = (1 + sx) / 2 * 255
+    out[..., 1] = (1 + sy * inv) / 2 * 255
+    out[..., 2] = inv * 255
+    out[..., 3] = (1 + sx * inv) / 2 * 255
+    print("   rms slope %.4f" % float(np.sqrt((sx * sx + sy * sy).mean() / 2)))
     return out
 
 
@@ -157,7 +143,7 @@ def convert(raw, body):
         write_dds(f"{OUT}/{body}_Height.dds", flip(v)[..., None] * 255, "L8")
     write_dds(f"{OUT}/{body}_Color.dds", flip(col), "DXT5" if ocean else "DXT1")
     if body in HAS_BUMP:
-        write_dds(f"{OUT}/{body}_Bump.dds", flip(normals(hs, meta["radius"], oh, ocean, tpr_slope_rms(body))), "BUMP")
+        write_dds(f"{OUT}/{body}_Bump.dds", flip(normals(hs, meta["radius"], oh, ocean)), "BUMP")
     return lo, hi, ocean
 
 
