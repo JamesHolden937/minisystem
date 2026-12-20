@@ -10,8 +10,12 @@
   highlands a bit large. More amplitude on Duna overshoots slope300 and barely moves slope3k; Laythe barely reacts (its detail layer only acts on land).
 - **Firefly**: `MiniSystemFirefly.cfg` scales `strength_base` and each body's `particle_threshold` by sqrt(2.5). Semantics not decompiled; not seen in game.
 - **Install state**: `GameData/MiniSystem` (copy of repo folder), `DisabledMods/{KerbinScale2Test,MiniSystem.f002.old,BoulderCo}`; backup of saves + old Settings: `backups/pre-2p5-20261219/`. Existing saves with vessels in flight will be wrong (SMA x2.5); KSC start is fine.
-- **NOT DONE**: cloud widths (Eve, all planets: StockVolumetricClouds `Clouds/clouds.cfg`, SPVE `Planets/Eve.cfg`: global coverage maps wrap the bigger sphere, no tiling key found), Scatterer review, Laythe/Duna slope3k tuning, Kerbin Mun-shadow EVE entry lost with BoulderCo,
-  CommNet/DSN not re-checked at 2.5x, dvAll/eclipses/docs not regenerated for 2.5x, krpcLab farm still F=0.2.
+- **NEXT PRIORITIES (user, 2026-12-19), in order**:
+  1. **Clouds**: Eve first, then every atmosphere planet. StockVolumetricClouds `Clouds/clouds.cfg` (Eve-clouds1 ~l.1648, Eve-clouds2 ~l.1766) and SPVE `Planets/Eve.cfg` (Eve-global-storm etc.): global coverage/type maps wrap the 2.5x sphere so structures come out super wide; no tiling key
+     found (only absolute-metre `baseNoiseTiling`, painterTiles `size`, SDF maps). Needs orbit screenshots (orbit saves: `tools/mkOrbitSaves.py`, `kspfarm do NAME screenshot`; the probe dialog "crashed into Kerbin" is harmless).
+  2. **Scatterer**: review atmosphere configs (`StockScattererConfigs/Planets/*/atmo.cfg`); TPR Quarter already scales load/unload distances for Eve, Kerbin, Duna, Jool, Laythe; atmosphere depths are stock-sized.
+  3. **DSN / CommNet**: re-check at 2.5x (`MiniSystemComms.cfg` generated from F/H; DSN levels via `tools/setDsn.py SAVE_DIR`, DSNModifier = F, game closed; never measured in flight).
+- **Also open**: Laythe/Duna slope3k tuning, Kerbin Mun-shadow EVE entry lost with BoulderCo, dvAll/eclipses/docs not regenerated for 2.5x, krpcLab farm still F=0.2.
 - Farm: kspfarm's GPU reserve lowered 2 -> 1 GB (kspfarm-cli commit 6d5424b); its unit tests hang here (not investigated).
 
 ## 2026-12-03 newest: F=0.02, Gilly + Minmus are NEAR BODIES (Sun orbit at Eve's / Kerbin's SMA), Mun x0.48 (user) -- check ALL OK both datasets, INSTALLED in the live game 2026-12-03 (cfgs copied, saves/default DSNModifier 0.02), NOT verified on mini0, not looked at in game
