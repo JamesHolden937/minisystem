@@ -200,11 +200,18 @@ def cascade_map(body, kind, key, w, h, seed, name=''):
         return out[3].copy()
     if kind == 'wx_cell':                     # isolated storm cells (coverage and type alike)
         return out[5 if 'Weather2' in name else 4].copy()
+    z = lambda a: (a - a.mean()) / a.std()
     if kind == 'wx_type':
-        if 'Top' in name:                     # cumulonimbus type rises with storm intensity
-            return out[3] + 0.3 * out[1]
-        return out[1] + 0.3 * (out[2] - 0.5) + 0.18 * out[0]
-    return out[0].copy()
+        if 'Top' in name:                     # storm core type: storm intensity plus base cover, so most top cloud stays low type (stock)
+            return z(out[3]) + 1.5 * z(out[0])
+        return out[1] + 0.3 * (out[2] - 0.5) + 0.06 * out[0]   # 0.18 made every puff a tower (in-cloud type 2x stock)
+    # base cover + its 4 km and 20 km blurs: neighbouring puffs join into clusters and clear sky into coherent areas,
+    # instead of isolated puffs on black (stock blob-size shares of cloud and of clear sky)
+    from cupyx.scipy.ndimage import gaussian_filter1d
+    def blur(a, km):
+        s = km / (2 * np.pi * 600.0 * SIZE / w)
+        return gaussian_filter1d(gaussian_filter1d(a, s, axis=1, mode='wrap'), s, axis=0, mode='reflect')
+    return out[0] + blur(out[0], 4.0) + 0.7 * blur(out[0], 20.0)
 
 
 def weather_field(body, kind, key, w, h, seed, latent_only=False, name=''):

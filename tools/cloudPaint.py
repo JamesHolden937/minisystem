@@ -162,8 +162,8 @@ def tiles():
 
 
 def params(**kw):
-    p = dict(meso_a=0.3, meso_scale=sc(0.10), slope=0.12,
-             deck0=0.55, deck1=0.63, deck_n=0.45, deck_scale=sc(0.25),
+    p = dict(meso_a=0.3, meso_scale=sc(0.10), slope=0.09,
+             deck0=0.6, deck1=0.7, deck_n=0.45, deck_scale=sc(0.25),
              cel_w=0.25, cel_scale=sc(0.12), cel_D=0.6, clo0=0.35, clo1=0.55, lin_scale=sc(0.10), var_scale=sc(0.12),
              mix_scale=sc(0.05), R=R_M, beta=0.0, top_n=0.8, top_scale=sc(0.18), top_v=0.12, cell_top=0.35, cell_scale=sc(0.08))
     p.update(kw)
