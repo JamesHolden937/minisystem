@@ -69,7 +69,7 @@ extern "C" __global__ void cascade(float* out, const float* up, int w, int h, co
     float p1[3], p2[3], p3[3];
     warp(Q1, wq, hq, px, py, pz, p1); warp(Q2, wq, hq, px, py, pz, p2); warp(Q3, wq, hq, px, py, pz, p3);
     // level 0->1: the synoptic latent plus mesoscale structure that follows the flow
-    float M = up[idx] + P[0] * fbm(p1[0], p1[1], p1[2], P[1], 3, 0.5f, seed + 4);
+    float M = up[idx] + P[0] * fbm(p1[0], p1[1], p1[2], P[1], 2, 0.5f, seed + 4);
     float D0 = clamp01(0.5f + P[2] * M);
     float part = 4.f * D0 * (1.f - D0);                                            // 1 at half coverage
     // regimes (smooth): cellular convection, scattered cumulus, cell size, open/closed
@@ -116,9 +116,9 @@ def params(**kw):
     p = dict(meso_a=0.45, meso_scale=sc(0.10), slope=0.30,
              reg_scale=sc(0.22), size_scale=sc(0.35), open_scale=sc(0.4), cu_scale=sc(0.18),
              wc0=-0.05, wc1=0.30, wc_part=0.35, wc_M=0.15, wk0=0.0, wk1=0.35,
-             cell_a=sc(0.017), cell_b=sc(0.0098), cell_c=sc(0.0056),
-             clump_scale=sc(0.035), puff_a=sc(0.0075), puff_b=sc(0.0035), fray=sc(0.009),
-             a_cell=1.6, a_puff=1.3, a_fray=0.3, ws0=0.62, ws1=0.86)
+             cell_a=sc(0.16), cell_b=sc(0.10), cell_c=sc(0.06),
+             clump_scale=sc(0.035), puff_a=sc(0.05), puff_b=sc(0.025), fray=sc(0.05),
+             a_cell=0.0, a_puff=0.25, a_fray=0.05, ws0=0.62, ws1=0.86)
     p.update(kw)
     order = ['meso_a', 'meso_scale', 'slope', 'reg_scale', 'size_scale', 'open_scale', 'cu_scale', 'wc0', 'wc1', 'wc_part', 'wc_M', 'wk0', 'wk1',
              'cell_a', 'cell_b', 'cell_c', 'clump_scale', 'puff_a', 'puff_b', 'fray', 'a_cell', 'a_puff', 'a_fray', 'ws0', 'ws1']
