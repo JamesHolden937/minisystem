@@ -42,13 +42,13 @@ MAPS = dict([
     m('LaytheBaseCoverage', SVC + 'Laythe/base/coverage.dds', BIG, 'wx_cov', ['Laythe']),
     m('LaytheBaseType', SVC + 'Laythe/base/type.dds', BIG, 'wx_type', ['Laythe']),
     m('LaytheBaseScaled', SVC + 'Laythe/base/scaled.dds', COL, 'wxpng', ['Laythe']),
-    m('LaythePyroCoverage', SVC + 'Laythe/pyro/coverage.dds', BIG, 'wx_top', ['Laythe']),
-    m('LaythePyroType', SVC + 'Laythe/pyro/type.dds', BIG, 'wx_top', ['Laythe']),
-    m('LaythePyroScaled', SVC + 'Laythe/pyro/scaled.dds', COL, 'wxpng', ['Laythe']),
-    m('LaytheWeather1Coverage', SVC + 'Laythe/Weather1Coverage.dds', SML, 'bc4', ['Laythe']),
-    m('LaytheWeather1Type', SVC + 'Laythe/Weather1Type.dds', SML, 'bc4', ['Laythe']),
-    m('LaytheWeather2Coverage', SVC + 'Laythe/Weather2Coverage.dds', SML, 'bc4', ['Laythe']),
-    m('LaytheWeather2Type', SVC + 'Laythe/Weather2Type.dds', SML, 'bc4', ['Laythe']),
+    m('LaythePyroCoverage', SVC + 'Laythe/pyro/coverage.dds', BIG, 'wx_pyro', ['Laythe']),
+    m('LaythePyroType', SVC + 'Laythe/pyro/type.dds', BIG, 'wx_pyro', ['Laythe']),
+    m('LaythePyroScaled', SVC + 'Laythe/pyro/scaled.dds', COL, 'wx_pyro', ['Laythe']),
+    m('LaytheWeather1Coverage', SVC + 'Laythe/Weather1Coverage.dds', SML, 'wx_cell', ['Laythe']),
+    m('LaytheWeather1Type', SVC + 'Laythe/Weather1Type.dds', SML, 'wx_cell', ['Laythe']),
+    m('LaytheWeather2Coverage', SVC + 'Laythe/Weather2Coverage.dds', SML, 'wx_cell', ['Laythe']),
+    m('LaytheWeather2Type', SVC + 'Laythe/Weather2Type.dds', SML, 'wx_cell', ['Laythe']),
     # SPVE storm layers (the reason Laythe is stormy): rain cells / fog / dust haze, global maps
     m('LaytheRain3', 'SPVE/PluginData/Laythe_Rain3.dds', BIG, 'wx_storm', ['Laythe']),
     m('LaytheRain3Type', 'SPVE/PluginData/Laythe_Rain3_Type.dds', SML, 'wx_storm', ['Laythe']),
@@ -58,6 +58,9 @@ MAPS = dict([
 # Eve's TPR colour maps are named differently from the suffix rule
 MAPS['EveClouds1']['suffix'] = 'Eve_Clouds1'; MAPS['EveClouds2']['suffix'] = 'Eve_Clouds2'; MAPS['EveClouds2C']['suffix'] = 'Eve_Clouds2C'
 MAPS['LaytheRain3']['suffix'] = 'PluginData/Laythe_Rain3'; MAPS['LaytheRain3Type']['suffix'] = 'PluginData/Laythe_Rain3_Type'
+# SPVE layers without painter tiles: patchwork of the stock map at its km scale (cloudBomb); rain type rides on the rain patches
+MAPS['LaytheRain3']['bomb'] = dict(spacing=350); MAPS['LaytheRain3Type']['bomb'] = dict(spacing=350, steer='LaytheRain3')
+MAPS['LaytheFog']['bomb'] = dict(spacing=350)
 MAPS['LaytheFog']['suffix'] = 'PluginData/Laythe_Fog'; MAPS['DunaDust']['suffix'] = 'PluginData/Duna_Dust'
 MAPS['EveNoise']['suffix'] = 'PluginData/Noise'; MAPS['EveNoise2']['suffix'] = 'PluginData/Noise2'
 for k in ('KerbinBaseCoverage', 'KerbinBaseType', 'KerbinBaseScaled', 'KerbinTopCoverage', 'KerbinTopType', 'KerbinTopScaled'):

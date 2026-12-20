@@ -161,15 +161,26 @@ def tiles():
     return _TEX
 
 
+SCALE_KEYS = ('meso_scale', 'deck_scale', 'cel_scale', 'lin_scale', 'var_scale', 'mix_scale', 'top_scale', 'cell_scale')
+
+
+def body_kw(radius_m):
+    """Overrides for a body of stock radius radius_m: tiles at their metres (R) and every noise at the same km as on Kerbin."""
+    p = dict(zip(ORDER, params())); k = radius_m / 600000.0
+    return dict({key: p[key] * k for key in SCALE_KEYS}, R=radius_m * SIZE)
+
+
 def params(**kw):
     p = dict(meso_a=0.3, meso_scale=sc(0.10), slope=0.09,
              deck0=0.6, deck1=0.7, deck_n=0.45, deck_scale=sc(0.25),
              cel_w=0.25, cel_scale=sc(0.12), cel_D=0.6, clo0=0.35, clo1=0.55, lin_scale=sc(0.10), var_scale=sc(0.12),
              mix_scale=sc(0.05), R=R_M, beta=0.0, top_n=0.8, top_scale=sc(0.18), top_v=0.12, cell_top=0.35, cell_scale=sc(0.08))
     p.update(kw)
-    order = ['meso_a', 'meso_scale', 'slope', 'deck0', 'deck1', 'deck_n', 'deck_scale', 'cel_w', 'cel_scale', 'cel_D', 'clo0', 'clo1',
-             'lin_scale', 'var_scale', 'mix_scale', 'R', 'beta', 'top_n', 'top_scale', 'top_v', 'cell_top', 'cell_scale']
-    return np.array([p[k] for k in order], np.float32)
+    return np.array([p[k] for k in ORDER], np.float32)
+
+
+ORDER = ['meso_a', 'meso_scale', 'slope', 'deck0', 'deck1', 'deck_n', 'deck_scale', 'cel_w', 'cel_scale', 'cel_D', 'clo0', 'clo1',
+         'lin_scale', 'var_scale', 'mix_scale', 'R', 'beta', 'top_n', 'top_scale', 'top_v', 'cell_top', 'cell_scale']
 
 
 def run(up, Q1, Q2, seed, **kw):

@@ -151,6 +151,12 @@ STRUCT = {}
 INTERMITTENCY = float(os.environ.get('INTERMITTENCY', 1.1))
 
 
+# per-body painting (tuned to that body's stock map: blob-size shares and per-scale contrast, see HANDOFF)
+PAINT_BODY = dict(Laythe=dict(deck0=0.63, deck1=0.75))
+BLUR20 = dict(Kerbin=0.7, Laythe=0.3)
+R_STOCK = dict(Kerbin=600000.0, Laythe=500000.0, Duna=320000.0, Eve=700000.0, Jool=6000000.0)   # stock radii, m
+
+
 def body_of(name):
     for b in ('Kerbin', 'Laythe', 'Duna', 'Eve', 'Jool'):
         if name.startswith(b):
@@ -188,7 +194,7 @@ def paint_field(body, key, w, h):
         st = STRUCT[body]
         if body not in QC:
             QC[body] = [G.trace(st['V'], 2048, 1024, T, 48, 0.0, 1).reshape(3, 1024, 2048) for T in CASCADE_T]
-        PAINT[k] = CP.run(up, QC[body][0], QC[body][1], SEED + sum(map(ord, body)))
+        PAINT[k] = CP.run(up, QC[body][0], QC[body][1], SEED + sum(map(ord, body)), **CP.body_kw(R_STOCK[body]), **PAINT_BODY.get(body, {}))
         del up
     return PAINT[k]
 
@@ -209,9 +215,9 @@ def cascade_map(body, kind, key, w, h, seed, name=''):
     # instead of isolated puffs on black (stock blob-size shares of cloud and of clear sky)
     from cupyx.scipy.ndimage import gaussian_filter1d
     def blur(a, km):
-        s = km / (2 * np.pi * 600.0 * SIZE / w)
+        s = km / (2 * np.pi * R_STOCK[body] / 1000.0 * SIZE / w)
         return gaussian_filter1d(gaussian_filter1d(a, s, axis=1, mode='wrap'), s, axis=0, mode='reflect')
-    return out[0] + blur(out[0], 4.0) + 0.7 * blur(out[0], 20.0)
+    return out[0] + blur(out[0], 4.0) + BLUR20.get(body, 0.7) * blur(out[0], 20.0)
 
 
 def weather_field(body, kind, key, w, h, seed, latent_only=False, name=''):
@@ -297,9 +303,71 @@ def preview(img, w=4096):
     return img[:img.shape[0] // k * k, :img.shape[1] // k * k].reshape(img.shape[0] // k, k, img.shape[1] // k, k).mean((1, 3))
 
 
+def bomb_map(name, src, size):
+    """Patchwork of the stock map itself at its km scale (cloudBomb), steered by the body's flow latent; maps that share a
+    `steer` map get the same patches (coverage and type line up)."""
+    import cloudBomb as B
+    from cloudMaps import MAPS
+    w, h = size; mp = MAPS[name]; body = body_of(name); R = R_STOCK[body]
+    steer = mp['bomb'].get('steer', name)
+    skey = load_gray(MAPS[steer]['src'])
+    latent = weather_field(body, MAPS[steer]['kind'], skey, 2048, 1024, SEED, latent_only=True)
+    E = load_gray(src)
+    L = B.lowpass(skey, R, 0.5 * mp['bomb']['spacing'])
+    return B.run(E, w, h, R * SIZE, R, mp['bomb']['spacing'], SEED + 7 * sum(map(ord, steer)), latent=latent, L=L)
+
+
+def pyro_stamp(name, src, size):
+    """Isolated plumes (Laythe's pyrocumulus): each one stays where stock has it and shrinks to its stock km size."""
+    from cloudMaps import MAPS
+    from cupyx.scipy import ndimage as cnd
+    w, h = size; body = body_of(name)
+    sm = lambda a: np.asarray(Image.fromarray(np.ascontiguousarray(a).astype(np.float32)).resize((2048, 1024), Image.BOX))
+    cov = load_gray(MAPS[body + 'PyroCoverage']['src'])
+    # plume windows from the coverage map, with a margin of clear air; the far-view map's black boxes around them are
+    # transparent (alpha 0), so the same windows serve all three maps and keep them aligned
+    m = cp.asnumpy(cnd.binary_dilation(cp.asarray(sm(cov) > 2), iterations=4, brute_force=True))
+    free = np.where(~m.any(0))[0][0]; m = np.roll(m, -free, 1)                 # no plume crosses the map edge now
+    lab, n = cnd.label(cp.asarray(m)); lab = cp.asnumpy(lab)
+    boxes = []
+    for i in range(1, int(n) + 1):
+        rr, cc = np.where(lab == i)
+        boxes.append(((rr.min(), rr.max() + 1), ((cc.min() + free), (cc.max() + 1 + free))))
+    a = load_gray(src, name.endswith('Scaled'))
+    a = a if a.ndim == 3 else a[..., None]
+    hs, ws = a.shape[:2]
+    bg = np.array([np.median(a[..., c][~np.repeat(np.repeat(np.roll(m, free, 1), hs // 1024, 0), ws // 2048, 1)]) for c in range(a.shape[2])], np.float32)
+    out = np.empty((h, w, a.shape[2]), np.float32); out[:] = bg
+    for (r0, r1), (c0, c1) in boxes:
+        lat0, lat1 = 0.5 - r1 / 1024, 0.5 - r0 / 1024                           # in half-turns (lat/pi)
+        lon0, lon1 = c0 / 2048, c1 / 2048                                       # in turns
+        lc, oc = (lat0 + lat1) / 2, (lon0 + lon1) / 2
+        nl0, nl1 = lc + (lat0 - lc) / SIZE, lc + (lat1 - lc) / SIZE
+        no0, no1 = oc + (lon0 - oc) / SIZE, oc + (lon1 - oc) / SIZE
+        R0, R1 = int(np.floor((0.5 - nl1) * h)), int(np.ceil((0.5 - nl0) * h))
+        C0, C1 = int(np.floor(no0 * w)), int(np.ceil(no1 * w))
+        rows = np.arange(R0, R1); cols = np.arange(C0, C1)
+        lat = 0.5 - (rows + 0.5) / h; lon = (cols + 0.5) / w
+        sy = (0.5 - (lc + (lat - lc) * SIZE)) * hs - 0.5; sx = (oc + (lon - oc) * SIZE) * ws - 0.5
+        y0 = np.clip(np.floor(sy).astype(int), 0, hs - 2); fy = np.clip(sy - y0, 0, 1)[:, None, None]
+        x0 = np.floor(sx).astype(int); fx = (sx - x0)[None, :, None]
+        x0 %= ws; x1 = (x0 + 1) % ws
+        v = (a[y0][:, x0] * (1 - fx) + a[y0][:, x1] * fx) * (1 - fy) + (a[y0 + 1][:, x0] * (1 - fx) + a[y0 + 1][:, x1] * fx) * fy
+        out[R0:R1][:, cols % w] = v
+    print('  %s: %d plumes kept in place, shrunk x%.2f' % (name, len(boxes), 1 / SIZE), flush=True)
+    return out
+
+
 def make(name, src, size, kind):
     """src: path in GAME. kind 'bc4' (R channel) or 'png' (RGBA, colour from luminance quantiles)."""
     w, h = size
+    if kind == 'wx_pyro':
+        img = pyro_stamp(name, src, size)
+        if img.shape[2] == 1:
+            write_dds(os.path.join(DIR, name + '.dds'), cp.asarray(img[..., 0]))
+        else:
+            Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), 'RGBA').save(os.path.join(DIR, name + '.png'))
+        print('wrote', name, flush=True); return
     seed = SEED + 101 * (sum(map(ord, name)) % 997)
     a = load_gray(src, kind in ('png', 'wxpng'))
     if a.shape[1] * SIZE > w:       # stock map finer than the output can show: measure it at the output's resolution
@@ -312,7 +380,10 @@ def make(name, src, size, kind):
         key = a[..., 0] * .3 + a[..., 1] * .59 + a[..., 2] * .11
         if a.shape[-1] == 4 and a[..., 3].std() > key.std():
             key = a[..., 3]
-    if kind.startswith('wx'):
+    from cloudMaps import MAPS
+    if MAPS.get(name, {}).get('bomb'):
+        f = bomb_map(name, src, size)
+    elif kind.startswith('wx'):
         f = weather_field(body_of(name), kind, key, w, h, seed, name=name)
     else:
         amps, target, m = calibrate(key, w, h, seed)
