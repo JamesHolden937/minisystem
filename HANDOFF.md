@@ -1,5 +1,11 @@
 # HANDOFF — read this first, rewrite it last
 
+## 2026-12-20: RED HORIZON CLOUDS FIXED (Scatterer extinction), INSTALLED in the live game
+- Cause: TPR's Quarter scale makes R x2.5 but keeps its stock Scatterer scale heights and coefficients. Optical depth along a ground horizon ray goes as beta*sqrt(2 pi R H), so horizon light (and horizon clouds) was attenuated x1.58 more: tan/orange at noon.
+- Fix: `tools/genScatterer.py` -> `GameData/MiniSystem/MiniSystemScatterer.cfg` (`@Scatterer_atmosphere:LAST[MiniSystem]`): HR, HM, ozoneHeight/Falloff x SIZE, m_betaR, BETA_MSca, ozoneAbsorption / SIZE for Kerbin, Duna, Eve, Jool, Laythe (values read from TPR's `Scatterer.cfg`, since MM `*=` fails on vectors). Keeps zenith and horizon optical depth and the limb's angular thickness. `SCAT_K=` env overrides the factor.
+- A/B on farm kscale1 (save `qs_prop_noon`, KSC, free camera, Sun 79 deg, 4 headings): horizon went from warm tan to neutral grey-white. Verified on Kerbin only; limb from orbit, Eve, Duna, Laythe, Jool not looked at. If the sky now looks too grey, try SCAT_K 2.0.
+- Farm tips: `kv` venv with `pip install krpc` (0.9) in the scratchpad; camera via kRPC (`cam.mode=free`); `c.ui.stock_canvas.visible=False` did not hide the HUD.
+
 ## 2026-12-19 latest: PARALLAX ORBIT MAPS RE-BAKED from the current PQS, INSTALLED in the live game (not looked at in game by the user)
 - TPR's Parallax scaled maps (`TPR/Configs/NewParallaxConfigs/Plugindata/<Body>_{Color,Height,Bump}.dds`) were baked from TPR's terrain, so they no longer matched our terrain retune. All 15 bodies re-baked.
 - **Pipeline** (`tools/bake/`): `MiniBake/MiniBake.cs` (KSPAddon, builds with `mcs` against `~/kspfarm/stockref` Managed dlls; copy `MiniBake.dll` + `bake.txt` ("Body res" per line) into an instance's `GameData/MiniBake/`) samples every PQS like Kittopia's PlanetTextureExporter (4096x2048, Kerbin 8192 wide) and writes raw `PluginData/MiniBake/<Body>.{h32,rgba,json}` in the SpaceCentre scene (~50 s/body). **A body's on-demand height maps load only with a vessel at that body**: Duna came out flat from the space centre; rebake it in the Flight scene (`bakeFlight.txt`, load `k_orb_Duna` with `kspfarm do kscale1 load default/k_orb_Duna scene=flight`). Eve, Kerbin, Laythe and the vacuum bodies were fine (Eve identical in both scenes).
