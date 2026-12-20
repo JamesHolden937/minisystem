@@ -172,20 +172,45 @@ def cascade_field(body, kind, key, w, h, seed, **kw):
     return out
 
 
-def cascade_map(body, kind, key, w, h, seed):
-    """Field (cupy, to be quantile-mapped by ZonalRef) from the scale-nested cascade for the coverage / type kinds."""
-    out = cascade_field(body, kind, key, w, h, seed + (17 if kind == 'wx_top' else 0))
-    D, Wc, Wp, Ws = out[0], out[1], out[2], out[3]
-    if kind != 'wx_type':
-        return D + 1e-4 * Wc       # (tiny tie-breaker so clamped plateaus keep a deterministic order)
-    ut = weather_field(body, 'wx_type', key, w, h, seed, latent_only=True)
-    return 0.5 * ut + 1.0 * Wc + 1.2 * Wp - 0.8 * Ws + 0.6 * (D - 0.5)
+PAINT = {}
 
 
-def weather_field(body, kind, key, w, h, seed, latent_only=False):
+def paint_field(body, key, w, h):
+    """Painted fields (cloudPaint) for a body at w x h, shared by its coverage / type / top maps so their textures line up."""
+    import cloudPaint as CP
+    k = (body, w, h)
+    if k not in PAINT:
+        PAINT.clear(); cp.get_default_memory_pool().free_all_blocks()
+        from cloudMaps import MAPS
+        if body + 'BaseCoverage' in MAPS:       # same latent whichever map asks first
+            key = load_gray(MAPS[body + 'BaseCoverage']['src'])
+        up = weather_field(body, 'wx_cov', key, w, h, SEED, latent_only=True)
+        st = STRUCT[body]
+        if body not in QC:
+            QC[body] = [G.trace(st['V'], 2048, 1024, T, 48, 0.0, 1).reshape(3, 1024, 2048) for T in CASCADE_T]
+        PAINT[k] = CP.run(up, QC[body][0], QC[body][1], SEED + sum(map(ord, body)))
+        del up
+    return PAINT[k]
+
+
+def cascade_map(body, kind, key, w, h, seed, name=''):
+    """Ordering field (cupy, to be quantile-mapped by ZonalRef) for the coverage / type / top kinds, from the painted fields."""
+    out = paint_field(body, key, w, h)
+    if kind == 'wx_top':
+        return out[3].copy()
+    if kind == 'wx_cell':                     # isolated storm cells (coverage and type alike)
+        return out[5 if 'Weather2' in name else 4].copy()
+    if kind == 'wx_type':
+        if 'Top' in name:                     # cumulonimbus type rises with storm intensity
+            return out[3] + 0.3 * out[1]
+        return out[1] + 0.3 * (out[2] - 0.5) + 0.18 * out[0]
+    return out[0].copy()
+
+
+def weather_field(body, kind, key, w, h, seed, latent_only=False, name=''):
     """Flow structure (procWeather) resized to w x h + calibrated fine detail, as one field (cupy)."""
-    if not latent_only and kind in ('wx_cov', 'wxpng', 'wx_top', 'wx_type') and os.environ.get('CASCADE', '1') != '0':
-        return cascade_map(body, kind, key, w, h, seed)
+    if not latent_only and kind in ('wx_cov', 'wxpng', 'wx_top', 'wx_type', 'wx_cell') and os.environ.get('CASCADE', '1') != '0':
+        return cascade_map(body, kind, key, w, h, seed, name)
     import procWeather as W
     zs = lambda a: cp.clip((a - cp.median(a)) / (1.4826 * cp.median(cp.abs(a - cp.median(a))) + 1e-9), -3, 3)
     if body not in STRUCT:
@@ -281,12 +306,12 @@ def make(name, src, size, kind):
         if a.shape[-1] == 4 and a[..., 3].std() > key.std():
             key = a[..., 3]
     if kind.startswith('wx'):
-        f = weather_field(body_of(name), kind, key, w, h, seed)
+        f = weather_field(body_of(name), kind, key, w, h, seed, name=name)
     else:
         amps, target, m = calibrate(key, w, h, seed)
         print('  %s amps %s\n   target %s\n   got    %s' % (name, np.round(amps, 2), np.round(target, 3), np.round(m, 3)), flush=True)
         f = field(w, h, amps, seed=seed)
-    if kind in ('bc4', 'wx_cov', 'wx_type', 'wx_top', 'wx_cirrus', 'wx_storm', 'wx_fog'):
+    if kind in ('bc4', 'wx_cov', 'wx_type', 'wx_top', 'wx_cirrus', 'wx_storm', 'wx_fog', 'wx_cell'):
         img = ZonalRef(key)(f) if (kind.startswith('wx') or kind == 'bc4') else quantile_map(f, key.ravel())
         if not bool(cp.isfinite(f).all()) or float(img.std()) < 1.0:
             raise RuntimeError('%s: blank or non-finite map' % name)
