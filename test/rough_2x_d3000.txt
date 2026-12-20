@@ -1,0 +1,12 @@
+R 1200000  grid 258480 in 47s  land 0.469
+  land height p50: 881 m
+  land height p90: 2585 m
+  land height p99: 4015 m
+  land height p99.9: 5544 m
+  coarse max 11696 m; land above 3000 m: 2.53 %, above 5000 m: 0.097 %
+  peaks: 13328 m (50.4,-174.5); 12883 m (41.0,-170.0); 12518 m (63.5,176.4); 11397 m (-11.6,52.9); 11058 m (41.1,139.6); 10797 m (55.5,-174.5)
+  lag    100 m: mean slope 0.390  p90 0.856  frac>0.5: 0.281
+  lag    300 m: mean slope 0.357  p90 0.792  frac>0.5: 0.250
+  lag   1000 m: mean slope 0.276  p90 0.576  frac>0.5: 0.153
+  lag   3000 m: mean slope 0.183  p90 0.382  frac>0.5: 0.024
+  lag  10000 m: mean slope 0.080  p90 0.164  frac>0.5: 0.001

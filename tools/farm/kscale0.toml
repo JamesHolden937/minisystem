@@ -1,0 +1,8 @@
+# Recipe for kscale0: a copy of the user's live game (all mods, Retooled), MiniSystem removed so only the Kerbin 2x test patch
+# (test/KerbinScale2, written by tools/kerbinScale2.py) changes the system; the test mod and the cloud configs are linked from here.
+#   kspfarm create kscale0 --recipe tools/farm/kscale0.toml --group minisystem --port 50210
+from = "ksp"
+res = "1600x900"
+agent = true
+saves = "~/krpcLab/saves"
+step = ['rm -rf GameData/MiniSystem GameData/KerbinScale2 && ln -sfn "$HOME/minisystem/test/KerbinScale2/GameData/KerbinScale2" GameData/KerbinScale2']

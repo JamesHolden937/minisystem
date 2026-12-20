@@ -2,3 +2,4 @@ backups/
 logs/
 __pycache__/
 *.pyc
+test/shots/
