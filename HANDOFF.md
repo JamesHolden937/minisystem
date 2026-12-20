@@ -1,5 +1,14 @@
 # HANDOFF — read this first, rewrite it last
 
+## 2026-12-19 later: EVE CLOUD MAPS RETILED (Eve only), installed in the live game, seen only as renders (no before/after, structure size not judged)
+- `tools/tileEveClouds.py` (run it after any change; reads the live GameData) writes `GameData/MiniSystem/PluginData/EveTiled/*` + `MiniSystemClouds.cfg` (`@EVE_CLOUDS:LAST[MiniSystem]`, re-points TPREve-clouds1/1.5/2/2.5 and SPVE Eve-fog / Eve-explodium-rain).
+  Active Eve layers are TPR's (it deletes stock Eve-clouds1/2) plus SPVE's ambience/fog/storm/rain. Each equirect map is repeated x2.5 in lon (8 % crossfaded seam) and mirror-tiled x2.5 in lat, 4.5 % of source rows at each pole cropped, poles faded to the row mean, so structures keep stock metre size.
+  Maps: EveCoverage, PerlinPillars (10240x5120 BC4 dds, own encoder), Noise, Noise2, Eve_Clouds1/2/2C (png). Left alone: Eve_Flow, Eve_Ocean (geographic), Ambience_Global (flat white), `baseNoiseTiling` (metres, already right).
+  Checked: MM applied it (ConfigCache has the EveTiled paths), game loads Eve from orbit with no texture errors. Mirror folds show faint symmetric noise at +-36 deg lat. Other atmosphere planets (Kerbin, Duna, Laythe, Jool) NOT done: same method, their maps/layers are in TPR `VolumetricClouds.cfg` / SPVE.
+- Scatterer: no change needed (TPR Quarter already scales load/unload distances; atmosphere depth is stock so the limb at 100 km looks right).
+- Testing: use `kscale1` (Quarter, MiniSystem symlinked, agent): `kspfarm do kscale1 load default/k_orb_Eve scene=flight`, then kRPC with a protocol-3 client (`pip install krpc`==0.9 in a venv; `~/krpcLab/.venv` has 0.8 and is refused) for the free camera. live0 is OLD (TPR Scale = Stock): do not use it for 2.5x checks (I copied the cfgs into it by mistake).
+  kscale1's `kspfarm start` never reports ready (kRPC GUI exception spam) but the game is up: use `do kscale1 ...` directly.
+
 ## 2026-12-19 newest: SYSTEM x2.5 (user), INSTALLED in the live game, Not looked at in game by the user yet
 - **How**: TPR `Scale = Quarter` (set in the game's `GameData/TPR/Settings.cfg`, was Stock): radius, GM, every SMA, Kerbol x2.5, SOIs conformal, atmosphere depth NOT scaled. `config.SIZE = 2.5`; F, G, H unchanged (relative to the Quarter
   dump `data/live/bodies_quarter.json`, which `genPatch.py` now uses for the only block; the `!TPR` block is gone). `MINMUS_PERI` and vacuum `layout.PEAKS` x SIZE. `check.py` ALL OK (`BASE=data/live/bodies_quarter.json`), verified on a farm instance, 0 mismatches.
@@ -11,7 +20,7 @@
 - **Firefly**: `MiniSystemFirefly.cfg` scales `strength_base` and each body's `particle_threshold` by sqrt(2.5). Semantics not decompiled; not seen in game.
 - **Install state**: `GameData/MiniSystem` (copy of repo folder), `DisabledMods/{KerbinScale2Test,MiniSystem.f002.old,BoulderCo}`; backup of saves + old Settings: `backups/pre-2p5-20261219/`. Existing saves with vessels in flight will be wrong (SMA x2.5); KSC start is fine.
 - **NEXT PRIORITIES (user, 2026-12-19), in order**:
-  1. **Clouds**: Eve first, then every atmosphere planet. StockVolumetricClouds `Clouds/clouds.cfg` (Eve-clouds1 ~l.1648, Eve-clouds2 ~l.1766) and SPVE `Planets/Eve.cfg` (Eve-global-storm etc.): global coverage/type maps wrap the 2.5x sphere so structures come out super wide; no tiling key
+  1. **Clouds**: Eve DONE (see entry above), now every other atmosphere planet. StockVolumetricClouds `Clouds/clouds.cfg` (Eve-clouds1 ~l.1648, Eve-clouds2 ~l.1766) and SPVE `Planets/Eve.cfg` (Eve-global-storm etc.): global coverage/type maps wrap the 2.5x sphere so structures come out super wide; no tiling key
      found (only absolute-metre `baseNoiseTiling`, painterTiles `size`, SDF maps). Needs orbit screenshots (orbit saves: `tools/mkOrbitSaves.py`, `kspfarm do NAME screenshot`; the probe dialog "crashed into Kerbin" is harmless).
   2. **Scatterer**: review atmosphere configs (`StockScattererConfigs/Planets/*/atmo.cfg`); TPR Quarter already scales load/unload distances for Eve, Kerbin, Duna, Jool, Laythe; atmosphere depths are stock-sized.
   3. **DSN / CommNet**: re-check at 2.5x (`MiniSystemComms.cfg` generated from F/H; DSN levels via `tools/setDsn.py SAVE_DIR`, DSNModifier = F, game closed; never measured in flight).
