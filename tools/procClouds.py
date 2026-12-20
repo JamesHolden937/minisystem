@@ -92,6 +92,44 @@ def quantile_map(f, ref, nbins=4096):
     return cp.interp(f.ravel(), fs, rs).astype(cp.float32).reshape(f.shape)
 
 
+class ZonalRef:
+    """Latitude-dependent quantile map onto a stock map: in each latitude band the value distribution becomes the stock's
+    in that band (so the zonal climatology -- tropics vs poles -- is the stock's); maps are blended linearly in latitude."""
+    NQ = 512
+
+    def __init__(self, key, nbands=48):
+        self.nb = nbands
+        sh = key.shape[0]
+        qs = np.linspace(0, 1, self.NQ)
+        self.rs = []
+        for j in range(nbands):
+            r0 = int(max(0, (j - 0.5) / nbands * sh)); r1 = int(min(sh, (j + 1.5) / nbands * sh))
+            self.rs.append(cp.asarray(np.quantile(key[r0:r1:2, ::3], qs).astype(np.float32)))
+        self.qs = cp.asarray(qs)
+
+    def __call__(self, f):
+        h, w = f.shape
+        out = cp.empty_like(f)
+        fs = []
+        for j in range(self.nb):
+            r0 = int(max(0, (j - 0.5) / self.nb * h)); r1 = int(min(h, (j + 1.5) / self.nb * h))
+            fs.append(cp.quantile(f[r0:r1:2, ::7].ravel(), self.qs))
+        pos = ((cp.arange(h, dtype=cp.float32) + 0.5) / h * self.nb - 0.5)
+        j0 = cp.clip(cp.floor(pos), 0, self.nb - 1).astype(cp.int32).get(); t = cp.clip(pos - cp.floor(pos), 0, 1).get()
+        for j in range(self.nb):
+            rows = np.nonzero(j0 == j)[0]
+            if len(rows) == 0:
+                continue
+            a, b = rows[0], rows[-1] + 1
+            jb = min(j + 1, self.nb - 1)
+            blk = f[a:b].ravel()
+            ya = cp.interp(blk, fs[j], self.rs[j]).reshape(b - a, w)
+            yb = cp.interp(blk, fs[jb], self.rs[jb]).reshape(b - a, w)
+            tt = cp.asarray(t[a:b].astype(np.float32))[:, None]
+            out[a:b] = ya * (1 - tt) + yb * tt
+        return out
+
+
 def write_dds(path, img):
     """img: cupy float (h, w) 0..255 -> BC4U DDS."""
     h, w = img.shape
@@ -130,7 +168,7 @@ def weather_field(body, kind, key, w, h, seed):
     if kind in ('wx_cov', 'wxpng'):          # low / base cloud: moist air, helped by lifting
         g = 0.8 * H + 0.4 * F + 0.3 * Z
     elif kind == 'wx_type':                  # cloud type index rises with convection
-        g = 0.4 * H + 0.7 * F + 0.6 * Z
+        g = 0.15 * H + 0.5 * F + 0.4 * Z + 0.7 * H2
     elif kind == 'wx_top':                   # convective tops: moist and lifted
         g = H + 1.0 * F + 0.9 * Z
     elif kind == 'wx_storm':                 # rain / dust storms along fronts and in cyclones
@@ -165,7 +203,7 @@ def weather_field(body, kind, key, w, h, seed):
         x *= (M.T @ need + 1e-12) / (M.T @ (M @ x) + 1e-12)
     # the stock maps are near-binary, so their fine-scale power is mostly cloud *edges* made by a steep transfer, not noise:
     # fit the detail octaves on the spectrum of the *output* (after the quantile map), a few damped iterations
-    rs = ref_quantiles(key.ravel())
+    zm = ZonalRef(key)
     amps = np.sqrt(x)
     # real cloud texture is intermittent: dense cumulus fields beside smooth sheets and clear air. Each octave group gets a
     # smooth random envelope (lognormal, mean 1) so detail power concentrates in patches instead of being uniform grain.
@@ -184,7 +222,7 @@ def weather_field(body, kind, key, w, h, seed):
             a = np.zeros(nb); a[ks] = amps[ks]
             d += field(w, h, a, seed=seed, mode=1) * e
         f = up + d * (0.35 + 0.65 * cp.clip((up + 1) / 2.5, 0, 1)); del d
-        m = strip_power(quantile_map(f, rs)[rows[0]:rows[-1] + 1], w, nb, win); m = m / max(m.sum(), 1e-30)
+        m = strip_power(zm(f)[rows[0]:rows[-1] + 1], w, nb, win); m = m / max(m.sum(), 1e-30)
         if it < 8 and m.sum() > 0:           # (a sparse layer can leave the measuring strip empty: keep the amplitudes then)
             del f
             amps[K:] *= np.clip(t[K:] / np.maximum(m[K:], 1e-9), 0.05, 4.0) ** 0.6
@@ -219,7 +257,7 @@ def make(name, src, size, kind):
         print('  %s amps %s\n   target %s\n   got    %s' % (name, np.round(amps, 2), np.round(target, 3), np.round(m, 3)), flush=True)
         f = field(w, h, amps, seed=seed)
     if kind in ('bc4', 'wx_cov', 'wx_type', 'wx_top', 'wx_cirrus', 'wx_storm', 'wx_fog'):
-        img = quantile_map(f, key.ravel())
+        img = ZonalRef(key)(f) if (kind.startswith('wx') or kind == 'bc4') else quantile_map(f, key.ravel())
         if not bool(cp.isfinite(f).all()) or float(img.std()) < 1.0:
             raise RuntimeError('%s: blank or non-finite map' % name)
         write_dds(os.path.join(DIR, name + '.dds'), img)
@@ -230,8 +268,13 @@ def make(name, src, size, kind):
         order = np.argsort(key.ravel())
         q = 1024
         lut = cp.asarray(np.stack([np.array([x.mean() for x in np.array_split(a[..., c].ravel()[order], q)]) for c in range(4)], -1).astype(np.float32))
-        fs = cp.quantile(f[::7, ::7].ravel(), cp.linspace(0, 1, 4097))
-        t = cp.clip(cp.searchsorted(fs, f.ravel()) / 4096.0, 0, 1) * (q - 1)
+        if kind == 'wxpng':      # zonal stock distribution, then the colour for that luminance
+            y = ZonalRef(key)(f)
+            ks = cp.asarray(np.sort(key.ravel()[::17]).astype(np.float32))
+            t = cp.searchsorted(ks, y.ravel()) / float(len(ks)) * (q - 1); del y
+        else:
+            fs = cp.quantile(f[::7, ::7].ravel(), cp.linspace(0, 1, 4097))
+            t = cp.clip(cp.searchsorted(fs, f.ravel()) / 4096.0, 0, 1) * (q - 1)
         i0 = cp.floor(t).astype(cp.int32); fr = (t - i0)[:, None]
         img = lut[i0] * (1 - fr) + lut[cp.minimum(i0 + 1, q - 1)] * fr
         Image.fromarray(cp.asnumpy(cp.clip(img, 0, 255).astype(cp.uint8)).reshape(h, w, 4), 'RGBA').save(os.path.join(DIR, name + '.png'))
