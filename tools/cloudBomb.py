@@ -37,7 +37,7 @@ __device__ float sampleLL(const float* A, int wa, int ha, float lat, float lon) 
 }
 extern "C" __global__ void bomb(float* out, const float* E, int we, int he, int w, int h, float Rn, float Rs, float cell,
                                 int seed, float rotj, float latj, float sharp,
-                                const float* L, const float* T, int wl, int hl, int K, float warpA) {
+                                const float* L, const float* T, int wl, int hl, int K, float warpA, int vp) {
     long idx = blockIdx.x * (long)blockDim.x + threadIdx.x;
     if (idx >= (long)w * h) return;
     int r = (int)(idx / w), cc = (int)(idx % w);
@@ -49,7 +49,7 @@ extern "C" __global__ void bomb(float* out, const float* E, int we, int he, int 
     double X = pw[0] / cell, Y = pw[1] / cell, Z = pw[2] / cell;
     int ix = (int)floor(X), iy = (int)floor(Y), iz = (int)floor(Z);
     u32 sm = smix(seed);
-    float s = 0.f, W = 0.f, best = 1e9f, sbest = 0.f;
+    float s = 0.f, W = 0.f, W2 = 0.f, best = 1e9f, sbest = 0.f;
     for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
         int ax = ix + dx, ay = iy + dy, az = iz + dz;
         float j[3]; jit(ax, ay, az, sm, j);
@@ -87,16 +87,29 @@ extern "C" __global__ void bomb(float* out, const float* E, int we, int he, int 
         float val = sampleE(E, we, he, q);
         if (dd < best) { best = dd; sbest = val; }
         float wt = __expf(-sharp * dd);          // soft nearest-patch: never a gap, seams ~cell/sharp wide
-        s += wt * val; W += wt;
+        s += wt * val; W += wt; W2 += wt * wt;
     }
-    out[idx] = W > 1e-12f ? s / W : sbest;
+    out[idx] = W > 1e-12f ? (vp ? s / sqrtf(W2) : s / W) : sbest;   // vp: variance-preserving (zero-mean detail)
 }
 '''
 _bomb = cp.RawModule(code=SRC).get_function('bomb')
 
 
+def blur(E, R_stock, km):
+    """Stock map blurred at ~km (gaussian sigma on the stock sphere; x sigma in km at every latitude), full size."""
+    from cupyx.scipy.ndimage import gaussian_filter1d
+    E = cp.asarray(E, cp.float32); he, we = E.shape
+    s = km * 1000.0 / (2 * np.pi * R_stock / we)
+    out = gaussian_filter1d(E, s, axis=0, mode='reflect')
+    lat = (0.5 - (np.arange(he) + 0.5) / he) * np.pi
+    for k in np.unique(np.minimum(np.round(np.log2(1 / np.maximum(np.cos(lat), 1e-3)) * 4), 40)):
+        rows = np.nonzero(np.minimum(np.round(np.log2(1 / np.maximum(np.cos(lat), 1e-3)) * 4), 40) == k)[0]
+        out[rows] = gaussian_filter1d(out[rows], min(s * 2 ** (k / 4), we / 4), axis=1, mode='wrap')
+    return out
+
+
 def lowpass(E, R_stock, km, wl=1024):
-    """Stock map blurred at ~km (gaussian sigma, on the stock sphere), as a wl x wl/2 lat-lon grid."""
+    """Stock map blurred at ~km (gaussian sigma in texels of the equator), as a wl x wl/2 lat-lon grid (steering only)."""
     from cupyx.scipy.ndimage import gaussian_filter1d
     E = cp.asarray(E, cp.float32); he, we = E.shape
     s = km * 1000.0 / (2 * np.pi * R_stock / we)
@@ -113,7 +126,7 @@ def target(latent, L):
 
 
 def run(E, w, h, R_new, R_stock, spacing_km, seed, latent=None, L=None, lp_km=None, K=24, rot_deg=12.0, lat_jitter_deg=6.0,
-        sharp=10.0, warp=0.35):
+        sharp=10.0, warp=0.35, vp=False):
     """E: stock map (h_e, w_e). latent: large-scale field on the new sphere (lat-lon), steers which stock piece goes where.
     -> (h, w) cupy float32 patchwork at the stock km scale."""
     E = cp.ascontiguousarray(cp.asarray(E, cp.float32))
@@ -128,5 +141,67 @@ def run(E, w, h, R_new, R_stock, spacing_km, seed, latent=None, L=None, lp_km=No
     _bomb(g, b, (out, E, np.int32(we), np.int32(he), np.int32(w), np.int32(h), np.float32(R_new), np.float32(R_stock),
                  np.float32(spacing_km * 1000.0 / R_new), np.int32(seed), np.float32(np.radians(rot_deg)),
                  np.float32(np.radians(lat_jitter_deg)), np.float32(sharp),
-                 cp.ascontiguousarray(L), cp.ascontiguousarray(T), np.int32(L.shape[1]), np.int32(L.shape[0]), np.int32(K), np.float32(warp)))
+                 cp.ascontiguousarray(L), cp.ascontiguousarray(T), np.int32(L.shape[1]), np.int32(L.shape[0]), np.int32(K), np.float32(warp), np.int32(vp)))
     return out
+
+
+_JFA = cp.RawKernel(r'''
+extern "C" __global__ void jfa(const int* src, int* dst, int w, int h, int k) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= w * h) return;
+    int r = i / w, c = i % w;
+    const double PI = 3.141592653589793;
+    double la = (0.5 - (r + 0.5) / h) * PI, lo = (c + 0.5) / w * 2.0 * PI;
+    double p0 = cos(la) * cos(lo), p1 = cos(la) * sin(lo), p2 = sin(la);
+    int best = src[i]; double bd = -2.0;
+    if (best >= 0) { int sr = best / w, sc = best % w; double a = (0.5 - (sr + 0.5) / h) * PI, b = (sc + 0.5) / w * 2.0 * PI;
+                     bd = p0 * cos(a) * cos(b) + p1 * cos(a) * sin(b) + p2 * sin(a); }
+    for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+        int rr = r + dy * k; if (rr < 0 || rr >= h) continue;
+        int cc = ((c + dx * k) % w + w) % w;
+        int s = src[rr * w + cc]; if (s < 0) continue;
+        int sr = s / w, sc = s % w; double a = (0.5 - (sr + 0.5) / h) * PI, b = (sc + 0.5) / w * 2.0 * PI;
+        double d = p0 * cos(a) * cos(b) + p1 * cos(a) * sin(b) + p2 * sin(a);     // cosine of the angle: larger = nearer
+        if (d > bd) { bd = d; best = s; }
+    }
+    dst[i] = best;
+}''', 'jfa')
+
+SDF_K = 83300.0      # stock .sdf value per radian of great-circle distance to the nearest cloud (fit: Laythe pyro r 0.999,
+                     # Duna maps the same constant, so the game multiplies by the body's radius)
+
+
+def sdf(cov, w=2048, h=1024, thr=0.5, safety=0.9, margin=300.0):
+    """Signed-distance file body for a coverage map (cupy (H, W), 0..255): uint16 (h, w), angular distance to the nearest
+    covered texel (coverage > thr after max-pooling, so it never overstates), x SDF_K, shrunk by `safety` and `margin`."""
+    from cupyx.scipy import ndimage as cnd
+    H, W = cov.shape
+    fy, fx = H // h, W // w
+    c = cp.asarray(cov, cp.float32)[:h * fy, :w * fx].reshape(h, fy, w, fx).max((1, 3))
+    c = cnd.maximum_filter(c, size=3, mode=('nearest', 'wrap'))        # one texel of slack against bilinear filtering
+    seed = cp.where(c > thr, cp.arange(w * h, dtype=cp.int32).reshape(h, w), -1).astype(cp.int32).ravel()
+    a, b = seed.copy(), cp.empty_like(seed)
+    k = max(w, h) // 2
+    steps = []
+    while k >= 1:
+        steps.append(k); k //= 2
+    steps += [2, 1]                                                   # JFA+2: removes most of the flood's misses
+    blk = 256; grd = (w * h + blk - 1) // blk
+    for k in steps:
+        _JFA((grd,), (blk,), (a, b, np.int32(w), np.int32(h), np.int32(k))); a, b = b, a
+    idx = a.reshape(h, w)
+    r = cp.arange(h)[:, None]; cc = cp.arange(w)[None, :]
+    la = (0.5 - (r + 0.5) / h) * np.pi; lo = (cc + 0.5) / w * 2 * np.pi
+    sr, sc = idx // w, idx % w
+    a2 = (0.5 - (sr + 0.5) / h) * np.pi; b2 = (sc + 0.5) / w * 2 * np.pi
+    cosd = cp.cos(la) * cp.cos(a2) * cp.cos(lo - b2) + cp.sin(la) * cp.sin(a2)
+    ang = cp.arccos(cp.clip(cosd, -1, 1))
+    ang = cp.where(idx < 0, np.pi, ang)
+    return cp.clip(safety * SDF_K * ang - margin, 0, 65535).astype(cp.uint16)
+
+
+def write_sdf(path, s):
+    h, w = s.shape
+    hdr = np.zeros(10, np.int32); hdr[:2] = (w, h); hdr[4] = 9; hdr[5] = 1     # same header as the stock .sdf (R16, 1 mip)
+    with open(path, 'wb') as fh:
+        fh.write(hdr.tobytes()); fh.write(cp.asnumpy(s).tobytes())

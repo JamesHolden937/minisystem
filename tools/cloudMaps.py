@@ -12,14 +12,17 @@ def m(name, src, size, kind, bodies, suffix=None):
 
 
 MAPS = dict([
-    # Eve
+    # Eve (PerlinPillars is also Jool's underworld type map: a map at 1/SIZE of the stock angular scale suits every body)
     m('EveCoverage', SVC + 'Eve/EveCoverage.dds', MID, 'bc4', ['Eve']),
-    m('PerlinPillars', SVC + 'Eve/PerlinPillars.dds', MID, 'bc4', ['Eve', 'Jool']),
+    m('EvePerlinPillars', SVC + 'Eve/PerlinPillars.dds', MID, 'bc4', ['Eve', 'Jool']),
     m('EveNoise', 'SPVE/PluginData/Noise.dds', SML, 'bc4', ['Eve']),
     m('EveNoise2', 'SPVE/PluginData/Noise2.dds', SML, 'bc4', ['Eve']),
-    m('EveClouds1', 'TPR/PluginData/Eve_Clouds1.png', COL, 'png', ['Eve']),
-    m('EveClouds2', 'TPR/PluginData/Eve_Clouds2.png', COL, 'png', ['Eve']),
-    m('EveClouds2C', 'TPR/PluginData/Eve_Clouds2C.png', COL, 'png', ['Eve']),
+    m('EveClouds1', 'TPR/PluginData/Eve_Clouds1.png', COL, 'bomb', ['Eve']),
+    m('EveClouds2', 'TPR/PluginData/Eve_Clouds2.png', COL, 'bomb', ['Eve']),
+    m('EveFlow', 'TPR/PluginData/Eve_Flow.png', COL, 'bomb', ['Eve']),
+    # Jool: only the cloud-type noise; its colour bands, vortices and flow are planet-scale and stay stock (so does
+    # Jool_Layer1Type, a grey copy of the colour map that must line up with it)
+    m('JoolLayer0Type', SVC + 'Jool/Layer0Type.dds', BIG, 'bc4', ['Jool']),
     # Kerbin (its base maps are also used by the Duna / Laythe cirrus)
     m('KerbinBaseCoverage', SVC + 'Kerbin/base/coverage.dds', BIG, 'wx_cov', ['Kerbin', 'Duna', 'Laythe']),
     m('KerbinBaseType', SVC + 'Kerbin/base/type.dds', BIG, 'wx_type', ['Kerbin', 'Duna']),
@@ -33,11 +36,11 @@ MAPS = dict([
     m('KerbinWeather2Type', SVC + 'Kerbin/Weather2Type.dds', SML, 'wx_cell', ['Kerbin']),
     m('KerbinSnow1Coverage', SVC + 'Kerbin/Snow1Coverage.dds', SML, 'bc4', ['Kerbin']),
     m('KerbinSnow2Coverage', SVC + 'Kerbin/Snow2Coverage.dds', SML, 'bc4', ['Kerbin']),
-    # Duna
+    # Duna (Duna_Dust's equatorial haze belt and the polar fog are planet-scale: stock)
     m('DunaDustScattered', SVC + 'Duna/DustScatteredCoverage.dds', MID, 'bc4', ['Duna']),
-    m('DunaStormCoverage', SVC + 'Duna/DunaDuststormBigCoverage.dds', BIG, 'wx_storm', ['Duna']),
-    m('DunaStormType', SVC + 'Duna/DunaDuststormBigCloudType.dds', BIG, 'wx_storm', ['Duna']),
-    m('DunaCirrus', SVC + 'Duna/DunaCirrus.dds', BIG, 'wx_cirrus', ['Duna']),
+    m('DunaStormCoverage', SVC + 'Duna/DunaDuststormBigCoverage.dds', BIG, 'wx_pyro', ['Duna']),
+    m('DunaStormType', SVC + 'Duna/DunaDuststormBigCloudType.dds', BIG, 'wx_pyro', ['Duna']),
+    m('DunaCirrus', SVC + 'Duna/DunaCirrus.dds', BIG, 'bc4', ['Duna']),
     # Laythe
     m('LaytheBaseCoverage', SVC + 'Laythe/base/coverage.dds', BIG, 'wx_cov', ['Laythe']),
     m('LaytheBaseType', SVC + 'Laythe/base/type.dds', BIG, 'wx_type', ['Laythe']),
@@ -53,20 +56,35 @@ MAPS = dict([
     m('LaytheRain3', 'SPVE/PluginData/Laythe_Rain3.dds', BIG, 'wx_storm', ['Laythe']),
     m('LaytheRain3Type', 'SPVE/PluginData/Laythe_Rain3_Type.dds', SML, 'wx_storm', ['Laythe']),
     m('LaytheFog', 'SPVE/PluginData/Laythe_Fog.dds', MID, 'wx_fog', ['Laythe']),
-    m('DunaDust', 'SPVE/PluginData/Duna_Dust.dds', SML, 'wx_cov', ['Duna']),
 ])
 # Eve's TPR colour maps are named differently from the suffix rule
-MAPS['EveClouds1']['suffix'] = 'Eve_Clouds1'; MAPS['EveClouds2']['suffix'] = 'Eve_Clouds2'; MAPS['EveClouds2C']['suffix'] = 'Eve_Clouds2C'
+MAPS['EveClouds1']['suffix'] = 'Eve_Clouds1'; MAPS['EveClouds2']['suffix'] = 'Eve_Clouds2'
 MAPS['LaytheRain3']['suffix'] = 'PluginData/Laythe_Rain3'; MAPS['LaytheRain3Type']['suffix'] = 'PluginData/Laythe_Rain3_Type'
 # SPVE layers without painter tiles: patchwork of the stock map at its km scale (cloudBomb); rain type rides on the rain patches
 MAPS['LaytheRain3']['bomb'] = dict(spacing=350); MAPS['LaytheRain3Type']['bomb'] = dict(spacing=350, steer='LaytheRain3')
 MAPS['LaytheFog']['bomb'] = dict(spacing=350)
-MAPS['LaytheFog']['suffix'] = 'PluginData/Laythe_Fog'; MAPS['DunaDust']['suffix'] = 'PluginData/Duna_Dust'
+MAPS['LaytheFog']['suffix'] = 'PluginData/Laythe_Fog'
 MAPS['EveNoise']['suffix'] = 'PluginData/Noise'; MAPS['EveNoise2']['suffix'] = 'PluginData/Noise2'
-for k in ('KerbinBaseCoverage', 'KerbinBaseType', 'KerbinBaseScaled', 'KerbinTopCoverage', 'KerbinTopType', 'KerbinTopScaled'):
-    pass
-NODES = ['settings/_MainTex', 'settings/_DetailTex_NOT', 'layerRaymarchedVolumeV5/coverageMap', 'layerRaymarchedVolumeV5/cloudTypeMap', 'layerRaymarchedVolumeV5/cloudColorMap']
-NODES = [n for n in NODES if 'NOT' not in n]
+# Duna, Eve, Jool: spacing ~1/10 of the stock circumference; `self` = steered by the stock map's own stretched large scale
+for k, sp in (('DunaDustScattered', 200), ('DunaCirrus', 250), ('EveCoverage', 440), ('EvePerlinPillars', 440), ('EveNoise', 440),
+              ('EveNoise2', 440), ('JoolLayer0Type', 3770)):
+    MAPS[k]['bomb'] = dict(spacing=sp, self=True)
+# Eve's colour / coverage / flow: the chevron band stays stock-stretched, detail under 150 km is patched at its km size;
+# Clouds2, its coverage and the flow share the patches
+MAPS['EveClouds1']['bomb'] = dict(spacing=600, self=True, detail=150, rgba=True)
+# Clouds2's coverage map (Eve_Clouds2C, R) is solid except planet-scale polar clearings: stock. Colour under them is filled.
+for k in ('EveClouds2', 'EveFlow'):
+    MAPS[k]['bomb'] = dict(spacing=600, self=True, detail=150, rgba=True, steer='EveClouds2')
+MAPS['EveClouds2']['bomb']['fill'] = ('TPR/PluginData/Eve_Clouds2C.png', 128)
+MAPS['EveFlow']['suffix'] = 'Eve_Flow'
+MAPS['JoolLayer0Type']['suffix'] = 'Jool/Layer0Type'
+# Duna's big dust storm (and its small neighbours): kept where stock has it, at its stock km size (like Laythe's pyro)
+MAPS['DunaStormCoverage']['stamp'] = MAPS['DunaStormType']['stamp'] = 'DunaStormCoverage'
+# raymarched with a signed-distance map: a new one is written for the new coverage
+MAPS['DunaDustScattered']['sdf'] = 'DustScatteredSDF'; MAPS['DunaCirrus']['sdf'] = 'DunaCirrusSDF'
+MAPS['DunaStormCoverage']['sdf'] = 'DunaDuststormBigSDF'
+NODES = ['settings/_MainTex', 'layerRaymarchedVolumeV5/coverageMap', 'layerRaymarchedVolumeV5/cloudTypeMap',
+         'layerRaymarchedVolumeV5/cloudColorMap', 'settings/_FlowMap/texture', 'layerRaymarchedVolumeV5/flowMap/texture']
 # layers whose bump map no longer fits the new colour map: bump off
 BUMP_OFF = ['TPRKerbin-base-layer', 'TPRKerbin-cumulonimbus-layer', 'TPRLaythe-base-layer', 'TPRLaythe-pyrocumulus-layer', 'Kerbin-supercell', 'Kerbin-supercell-flank', 'Laythe-rain-layer-1']
 
@@ -82,8 +100,14 @@ def write_cfg(want=(), out=None):
                 continue
             lines += ['\t@OBJECT:HAS[#body[%s]]' % body, '\t{']
             for path in NODES:
-                a, b = path.split('/')
-                lines += ['\t\t@%s' % a, '\t\t{', '\t\t\t@%s:HAS[#value[*%s]]' % (b, mp['suffix']), '\t\t\t{', '\t\t\t\t@value = %s' % new, '\t\t\t}', '\t\t}']
+                parts = path.split('/'); t = '\t\t'
+                for a in parts[:-1]:
+                    lines += [t + '@' + a, t + '{']; t += '\t'
+                lines += [t + '@%s:HAS[#value[*%s]]' % (parts[-1], mp['suffix']), t + '{', t + '\t@value = %s' % new, t + '}']
+                for a in parts[:-1][::-1]:
+                    t = t[:-1]; lines += [t + '}']
+            if mp.get('sdf'):
+                lines += ['\t\t@layerRaymarchedVolumeV5:HAS[#sdfMap[*%s]]' % mp['sdf'], '\t\t{', '\t\t\t@sdfMap = %sSDF' % new, '\t\t}']
             lines += ['\t}']
     for lay in BUMP_OFF:
         if want and not any(lay.replace('TPR', '').startswith(b) for b in want):

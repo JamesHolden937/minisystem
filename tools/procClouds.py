@@ -304,17 +304,44 @@ def preview(img, w=4096):
 
 
 def bomb_map(name, src, size):
-    """Patchwork of the stock map itself at its km scale (cloudBomb), steered by the body's flow latent; maps that share a
-    `steer` map get the same patches (coverage and type line up)."""
+    """Patchwork of the stock map itself at its km scale (cloudBomb). Maps that share a `steer` map get the same patches
+    (coverage, type and colour line up). Steering: the body's flow latent, or with `self` the stock map's own large scale
+    stretched over the new sphere (keeps planet-scale layout such as Eve's chevron band). With `detail` (km) only the
+    stock's detail finer than that is patched; the coarser part is the stock map stretched."""
     import cloudBomb as B
     from cloudMaps import MAPS
-    w, h = size; mp = MAPS[name]; body = body_of(name); R = R_STOCK[body]
-    steer = mp['bomb'].get('steer', name)
+    w, h = size; mp = MAPS[name]; bo = mp['bomb']; body = body_of(name); R = R_STOCK[body]
+    steer = bo.get('steer', name)
     skey = load_gray(MAPS[steer]['src'])
-    latent = weather_field(body, MAPS[steer]['kind'], skey, 2048, 1024, SEED, latent_only=True)
-    E = load_gray(src)
-    L = B.lowpass(skey, R, 0.5 * mp['bomb']['spacing'])
-    return B.run(E, w, h, R * SIZE, R, mp['bomb']['spacing'], SEED + 7 * sum(map(ord, steer)), latent=latent, L=L)
+    L = B.lowpass(skey, R, 0.5 * bo['spacing'])
+    latent = L if bo.get('self') else weather_field(body, MAPS[steer]['kind'], skey, 2048, 1024, SEED, latent_only=True)
+    seed = SEED + 7 * sum(map(ord, steer))
+    E = load_gray(src, rgba=bo.get('rgba', False))
+    run = lambda e, vp=False: B.run(e, w, h, R * SIZE, R, bo['spacing'], seed, latent=latent, L=L,
+                                    lat_jitter_deg=bo.get('latj', 6.0), vp=vp)
+    if E.ndim == 2 and not bo.get('detail'):
+        return run(E)
+    E = E if E.ndim == 3 else E[..., None]
+    if bo.get('fill'):              # colour under a coverage hole is never seen: fill it from around, so it adds no detail
+        fm, thr = bo['fill']
+        m = cp.asarray(load_gray(fm) > thr, cp.float32)
+        mb = B.blur(m, R, bo['detail'])
+        for c in range(min(3, E.shape[2])):
+            e = cp.asarray(E[..., c])
+            E[..., c] = cp.asnumpy(cp.where(m > 0, e, B.blur(e * m, R, bo['detail']) / cp.maximum(mb, 1e-3)))
+    out = []
+    for c in range(E.shape[2]):
+        if bo.get('detail'):
+            # stretched stock below `detail` km + the stock's detail patched at its km size, variance-preserving, its
+            # amplitude set to the stretched stock's local detail amplitude (none where stock is smooth, e.g. past Eve's band)
+            e = cp.asarray(E[..., c]); lp = B.blur(e, R, bo['detail']); hp = e - lp
+            env = cp.sqrt(B.blur(hp * hp, R, bo['detail'])); floor = 0.05 * float(env.mean()) + 1e-3
+            d = run(hp, vp=True) * G.resize_wrap(env, w, h) / cp.maximum(run(env), floor)
+            o = G.resize_wrap(lp, w, h) + d; del d
+        else:
+            o = run(E[..., c])
+        out.append(cp.asnumpy(o)); del o
+    return np.stack(out, -1)
 
 
 def pyro_stamp(name, src, size):
@@ -323,7 +350,7 @@ def pyro_stamp(name, src, size):
     from cupyx.scipy import ndimage as cnd
     w, h = size; body = body_of(name)
     sm = lambda a: np.asarray(Image.fromarray(np.ascontiguousarray(a).astype(np.float32)).resize((2048, 1024), Image.BOX))
-    cov = load_gray(MAPS[body + 'PyroCoverage']['src'])
+    cov = load_gray(MAPS[MAPS[name].get('stamp', body + 'PyroCoverage')]['src'])
     # plume windows from the coverage map, with a margin of clear air; the far-view map's black boxes around them are
     # transparent (alpha 0), so the same windows serve all three maps and keep them aligned
     m = cp.asnumpy(cnd.binary_dilation(cp.asarray(sm(cov) > 2), iterations=4, brute_force=True))
@@ -358,6 +385,14 @@ def pyro_stamp(name, src, size):
     return out
 
 
+def write_sdf_for(name, img):
+    """Layers that raymarch with a signed-distance map need one that fits the new coverage (else new clouds are skipped)."""
+    from cloudMaps import MAPS
+    if MAPS[name].get('sdf'):
+        import cloudBomb as B
+        B.write_sdf(os.path.join(DIR, name + 'SDF.sdf'), B.sdf(img))
+
+
 def make(name, src, size, kind):
     """src: path in GAME. kind 'bc4' (R channel) or 'png' (RGBA, colour from luminance quantiles)."""
     w, h = size
@@ -365,6 +400,7 @@ def make(name, src, size, kind):
         img = pyro_stamp(name, src, size)
         if img.shape[2] == 1:
             write_dds(os.path.join(DIR, name + '.dds'), cp.asarray(img[..., 0]))
+            write_sdf_for(name, cp.asarray(img[..., 0]))
         else:
             Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), 'RGBA').save(os.path.join(DIR, name + '.png'))
         print('wrote', name, flush=True); return
@@ -383,6 +419,10 @@ def make(name, src, size, kind):
     from cloudMaps import MAPS
     if MAPS.get(name, {}).get('bomb'):
         f = bomb_map(name, src, size)
+        if f.ndim == 3:              # colour / flow / multi-channel maps: every channel patched alike, written as they are
+            f = np.clip(np.rint(f), 0, 255).astype(np.uint8)
+            Image.fromarray(f[..., 0] if f.shape[2] == 1 else f, {1: 'L', 3: 'RGB', 4: 'RGBA'}[f.shape[2]]).save(os.path.join(DIR, name + '.png'))
+            print('wrote', name, flush=True); return
     elif kind.startswith('wx'):
         f = weather_field(body_of(name), kind, key, w, h, seed, name=name)
     else:
@@ -394,6 +434,7 @@ def make(name, src, size, kind):
         if not bool(cp.isfinite(f).all()) or float(img.std()) < 1.0:
             raise RuntimeError('%s: blank or non-finite map' % name)
         write_dds(os.path.join(DIR, name + '.dds'), img)
+        write_sdf_for(name, img)
         if os.environ.get('PREVIEW'):
             Image.fromarray(cp.asnumpy(cp.clip(preview(img), 0, 255).astype(cp.uint8))).save(os.path.join(os.environ['PREVIEW'], name + '.png'))
     else:
