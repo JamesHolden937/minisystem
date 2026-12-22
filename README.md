@@ -1,17 +1,50 @@
 # minisystem
 
-A KSP 1.12 Kopernicus / ModuleManager patch that shrinks the stock Kerbol system, plus the tools that design and check it.
+A mod for KSP (built and tested on KSP Retooled 1.13) that makes the Kerbol system compact: every body 2.5x the stock
+radius with stock surface gravity, and planets on 1/20 of their stock orbits. It is a set of Kopernicus and
+TPR patches for ModuleManager, one small plugin, and the tools that design, generate and check them.
 
-**Delta-v map:** an interactive page that computes low-orbit to low-orbit delta-v and travel time between every planet and moon of the patched system, with bi-elliptic transfers (apoapsis slider) and a live porkchop plot. It lives in [`docs/`](docs) and is served by GitHub Pages.
+**Delta-v map:** an interactive page with low-orbit to low-orbit delta-v and travel time between the planets and moons, compared with the
+unpatched system, with bi-elliptic transfers, gravity assists and a live porkchop plot. It lives in [`docs/`](docs) and is served by
+GitHub Pages. Gilly and Minmus orbit the Sun in this design and are not on it.
 
-- `tools/config.py` holds every design factor; `tools/genPatch.py` writes `GameData/MiniSystem/MiniSystem.cfg` from it.
-- `tools/exportSim.py` writes `docs/bodies.json`, the patched orbital elements the page uses.
-- `docs/engine.js` is the transfer engine (Kepler ephemeris, Lambert solver, patched-conic costs). `sim/precompute.mjs` runs it over all pairs and writes `docs/legs.json`.
+## What is in `GameData/MiniSystem`
+
+| File | Does | Written by |
+|---|---|---|
+| `MiniSystem.cfg` | orbits, Sun, rotation | `tools/genPatch.py` |
+| `MiniSystemComms.cfg` | antenna ranges | `tools/genPatch.py` |
+| `MiniSystemAeroFX.cfg` | re-entry effects at the higher speeds | `tools/genPatch.py` |
+| `MiniSystemTerrain.cfg`, `MiniSystemOrbit.cfg` | terrain and orbit-view meshes at the new size | `tools/terrainScale.py` |
+| `MiniSystemParallax.cfg`, `PluginData/Parallax` | orbit-view maps baked from that terrain | `tools/bake/` |
+| `MiniSystemClouds.cfg`, `PluginData/Clouds` | cloud maps at stock kilometre scale | `tools/procClouds.py` |
+| `MiniSystemScatterer.cfg` | atmosphere scattering at the new size | `tools/genScatterer.py` |
+| `MiniSystemCloudHaze.cfg`, `Plugins/MiniSystemCloudHaze.dll` | white, not reddish, horizon clouds on Kerbin | by hand; `tools/cloudHaze/build.sh` |
+| `HDSunflareCompat.cfg` | HD SunFlare next to TPR | by hand |
+
+`PluginData` and `Plugins` are not in git: generate them first.
+
+## Install
+
+Needs TPR with `Scale = Quarter` in `GameData/TPR/Settings.cfg`. Copy `GameData/MiniSystem` into the game's `GameData`, then set the
+save's ground-station range with the game closed: `python3 tools/setDsn.py SAVE_DIR`. Vessels already in flight keep their old orbits.
+
+## Change and check
 
 ```
-python3 tools/exportSim.py     # docs/bodies.json
-node sim/precompute.mjs        # docs/legs.json (a few minutes)
-python3 -m http.server -d docs # open http://localhost:8000
+python3 tools/genPatch.py                                        # every design factor is in tools/config.py
+BASE=data/live/bodies_quarter.json python3 tools/check.py        # exit 0: every constraint holds
 ```
 
-See `CLAUDE.md` and `HANDOFF.md` for the design notes.
+Update the delta-v map (a few minutes):
+
+```
+python3 tools/exportSim.py                                       # docs/bodies.json
+node sim/precompute.mjs && node sim/precomputeGA.mjs             # docs/legs.json
+node sim/precomputeMoons.mjs                                     # docs/moons.json
+node sim/compare.mjs                                             # docs/compare.json
+python3 -m http.server -d docs                                   # http://localhost:8000
+```
+
+Design rules and facts: [`CLAUDE.md`](CLAUDE.md). Clouds, atmosphere, terrain: [`notes/visuals.md`](notes/visuals.md). Current state and
+open items: [`HANDOFF.md`](HANDOFF.md).

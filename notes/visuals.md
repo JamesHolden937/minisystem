@@ -1,0 +1,82 @@
+# Visuals at x2.5: terrain, orbit maps, clouds, atmosphere, effects
+
+How each visual layer is made, and what was learned making it. Read the section you are about to touch. Current state: `HANDOFF.md`.
+
+TPR's `Scale = Quarter` multiplies radii, but terrain heights on some bodies, cloud maps, scattering and effects keep stock values.
+Everything here corrects that. Rule for all of it (user): **judge against the stock maps and against in-game screenshots at the same
+physical scale**, not a map by eye.
+
+## Terrain: `tools/terrainScale.py` -> `MiniSystemTerrain.cfg`, `MiniSystemOrbit.cfg`
+- Vacuum bodies: a similarity transform (heights, offsets, craters, height windows x2.5).
+- Kerbin, Eve, Duna, Laythe: noise frequencies x2.5 plus a small-scale `_MiniDetail` layer (`DETAIL` dict); Kerbin's amplitudes x0.85.
+- Orbit meshes are rebuilt by Kopernicus from the PQS into `TPR/Cache/<Body>_mini.bin`: delete those after a terrain change.
+- Relief measured against stock (max m / slope over 300 m / slope over 3 km):
+
+  | | stock | x2.5 |
+  |---|---|---|
+  | Duna | 5860 / .150 / .091 | 6137 / .158 / .068 |
+  | Eve | 3445 / .060 / .033 | 3450 / .056 / .028 |
+  | Laythe | 3462 / .080 / .041 | 3626 / .061 / .026 |
+
+  More amplitude on Duna overshoots the 300 m slope and barely moves the 3 km one. Laythe barely reacts (its layer acts on land only).
+- kRPC `surface_height` is right only when the active vessel is at that body (height maps load on demand). Use `tools/mkOrbitSaves.py` +
+  `tools/farm/scanAll.py`.
+
+## Orbit-view maps (Parallax): `tools/bake/`
+1. `MiniBake/MiniBake.cs` (build with `mcs` against `~/kspfarm/stockref`) samples every PQS in game. Copy the DLL and a `bake.txt`
+   (`Body resolution` per line) into an instance's `GameData/MiniBake/`; raw files land in `PluginData/MiniBake/` (~50 s per body, at the
+   space centre). Duna comes out flat there: bake it in flight at Duna (`bakeFlight.txt`, save `k_orb_Duna`).
+2. `.venv/bin/python tools/bake/convert.py RAWDIR [Body..]` writes `PluginData/Parallax/*.dds` and `MiniSystemParallax.cfg`.
+- Checked against TPR's own maps on unchanged bodies: height correlation 0.998-1.000. Bump maps are physical tangent-space normals; they are
+  not high-passed against the mesh, so if large features look double-lit, high-pass the heights first.
+- After a terrain change: delete `TPR/Cache/*_mini.bin`, re-bake, convert, reinstall.
+
+## Clouds: `tools/procClouds.py` -> `MiniSystemClouds.cfg`, `PluginData/Clouds`
+EVE stretches lon/lat maps over the sphere, so stock maps give structures 2.5x too wide. New maps keep stock kilometre sizes.
+
+```
+FORCE=1 .venv/bin/python tools/procClouds.py Kerbin Laythe Duna Eve Jool   # always name every installed body: it rewrites the whole cfg
+PARAMS=k=v,.. .venv/bin/python tools/paintTest.py [MAP..]                  # preview at production size
+```
+No farm instance may run meanwhile (GPU memory). Nothing of the mods' textures goes into the repo (licensing): they are read at generation time.
+
+- **Kerbin and Laythe base maps** (`cloudPaint.py`): stock was hand-painted from "painter tiles", cloud photos with a size in metres. A flow field
+  sets the large structure and picks regimes (deck, closed cells, open cells, cumulus, streets); each is filled with its tiles at their metre size.
+  Coverage, type, tops and storm cells come from the same fields, so they line up. Per-body tuning: `procClouds.PAINT_BODY`, `BLUR20`.
+- **Everything without tiles** (`cloudBomb.py`): overlapping patches of the stock map itself at its km scale, chosen to follow the large-scale
+  flow. Eve's colour and flow keep the stretched stock band with km-scale detail on top (`detail=150`).
+- **Kept in place at stock km size**: Laythe's pyrocumulus plumes, Duna's big dust storm (`wx_pyro`).
+- **Stock on purpose**: Duna's haze belt, polar fog and dust devils; `Eve_Clouds2C`; Jool's colour, `Jool_Layer1Type` and flow maps (gas-giant bands
+  scale with the planet). Duna's storm flow map stays stock too (unknown format), so its vortices no longer sit exactly on the storm.
+- **SDF maps**: changed coverage needs a matching `.sdf`, or the game culls new clouds. Format (`cloudBomb.sdf()`): 40-byte header (int32
+  w, h, 0, 0, 9, 1), then uint16 at half resolution = 83300 x angle to the nearest cloud - 100. Ours are slightly low on purpose.
+- **Checks**: total and zonal cover equal stock by construction (`checkZonal.py`); then std of block means at 10-400 km, and the size shares of
+  connected cloud and clear blobs. A type map tied too strongly to coverage turns every puff into a tower.
+- Volumetric clouds fade out above ~200 km (`scaledFadeStartAltitude`) and in map view; `renderGlobe.py` previews a whole planet.
+- Rejected: Voronoi cells (uniform holes), pure noise (soft blobs), round clear holes.
+
+## Atmosphere: `tools/genScatterer.py` -> `MiniSystemScatterer.cfg`
+The ground horizon ray is sqrt(2.5) = 1.58x longer, so stock coefficients over-extinguish. Heights x1.5 and coefficients /1.9 on all five bodies:
+zenith depth x0.79, horizon depth x1.02, limb 0.6x as thick relative to the radius. Clear sky at KSC noon (46,87,145), stock (55,100,157).
+Rejected: heights x2.5 (limb as thick as stock), coefficients /3.2 alone (sky far too dark).
+
+## Horizon clouds: `tools/cloudHaze/` -> `Plugins/MiniSystemCloudHaze.dll`, settings in `MiniSystemCloudHaze.cfg`
+Kerbin's horizon clouds were peach at noon. Scatterer's cloud shader shows `sunlit * T_sun * T_view + skylight * T_view + inscatter`, where T is
+extinction from `betaR`; on the long horizon ray it removes the blue. No config key reaches this for clouds alone, so the plugin (a Harmony postfix on
+`SkyNode.UpdateEVECloudMaterials`) moves `betaR` towards a neutral value on Kerbin's volumetric cloud materials only.
+- It fades out for a low Sun (12-37 deg) and with camera altitude (20-70 km). `nearPath` compensates the cloud colour so near clouds don't shift.
+- Measured with the game paused, off / on / off, KSC noon (red/blue ratio): horizon clouds 1.18 -> 1.00 (view east). Ground, near clouds and craft at
+  noise level. No change at Sun 15 deg, nor from 150 km. Comparison: `logs/shots/cloudHazeNoon.png` (not in git).
+- To tune: `TUNE=1 OUT=... tools/cloudHaze/build.sh` adds the farm command `kspfarm do NAME call CloudHaze.set strength=.. grey=..`. Put that build and a cfg
+  in a separate GameData folder and take the release DLL and cfg out for the test. Never install a TUNE build in the live game.
+- Another body: add a `MINISYSTEM_CLOUD_HAZE` node. Untried: the others' `betaR` is not blue-heavy like Kerbin's, so tune it from scratch.
+- To read a shader: the bundles in `Scatterer/shaders/scatterershaders-opengl` hold plain GLSL (UnityPy + lz4). Scatterer replaces EVE's cloud
+  shaders with its `Scatterer-EVE/*` ones. `~/.dotnet/tools/ilspycmd` decompiles the plugins (`monodis` crashes on them).
+
+## Re-entry effects: `MiniSystemAeroFX.cfg` (from `genPatch.py`)
+Orbital speed is x1.58, so the stock `aeroFX` Mach thresholds are x1.58 (2.5/3.75 -> 3.95/5.93) and the density scalars x 2.5^-1.75. Firefly
+reads stock's effect strength, so it follows; its own `strength_base` changes how strong the plasma is, not when it starts.
+
+## Sun flare: `HDSunflareCompat.cfg`
+HD SunFlare 2.0 (yellow) is installed unmodified in the live game. Never copy its files or config into this repo (licensing). The cfg only removes TPR's
+duplicate Sun material and coronas. The flare needs no scaling: Scatterer keys it on distance in Sun radii.

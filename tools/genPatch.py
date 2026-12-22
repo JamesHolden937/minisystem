@@ -1,11 +1,9 @@
-"""Write GameData/MiniSystem/MiniSystem.cfg from tools/config.py and the measured pre-patch bodies:
-  data/bodies.json       stock system (farm without TPR)        -> block :NEEDS[!TPR]
-  data/live/bodies.json  the live game's system (TPR installed)  -> block :NEEDS[TPR]
-TPR (The Planet Revamp?) deletes the stock bodies and re-adds them in its FOR[Q_TPR] pass, so the patch
+"""Write GameData/MiniSystem/MiniSystem.cfg (one block, :NEEDS[TPR]), MiniSystemComms.cfg and MiniSystemAeroFX.cfg from
+tools/config.py and data/live/bodies_quarter.json, the live game's bodies with TPR `Scale = Quarter` and no MiniSystem.
+TPR deletes the stock bodies and re-adds them in its FOR[Q_TPR] pass, so the patch
 runs in LAST[MiniSystem], after every FOR pass, and writes absolute values measured from that setup.
-Goal (user): everything close to stock except time.
   - planets' SMA x F, Kerbol GM x G (= F x SUN_BOOST: heliocentric speeds x sqrt(SUN_BOOST)), Kerbol radius x
-    SUN_RADIUS (= F: the Sun's apparent size from every planet stock), sunAU x F (lens flare stock).
+    SUN_RADIUS (= F x SUN_FACTOR: the Sun looks SUN_FACTOR times as large as in stock), sunAU x F (lens flare stock).
   - moons (bodies orbiting a planet) SMA x H; tidally locked ones stay locked.  Moons of moons untouched.
   - Kerbin's solar day kept at its measured value: sidereal rotation set explicitly with
     solarRotationPeriod = false (stock stores a solar day, TPR a sidereal period; this works for both)."""

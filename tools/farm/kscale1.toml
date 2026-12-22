@@ -1,8 +1,11 @@
-# Recipe for kscale1: baseline, an unpatched copy of the live game (stock Kerbin 1x, no MiniSystem, no test patch) to measure against kscale0.
-# (test/KerbinScale2, written by tools/kerbinScale2.py) changes the system; the test mod and the cloud configs are linked from here.
+# Recipe for kscale1: the live game (all mods, TPR Scale = Quarter) with MiniSystem linked from this repo. The instance for looking at
+# visuals (clouds, Scatterer, terrain, Parallax). Stock-size reference: TPR `Scale = Stock` + the MiniSystem link moved out, then put back.
 #   kspfarm create kscale1 --recipe tools/farm/kscale1.toml --group minisystem --port 50220
+# A rebuild (also the automatic one after a game update, on the next `kspfarm start`) keeps nothing that is not in this recipe:
+# saves made in the instance go to test/saves (`kspfarm save pull kscale1 NAME --to test/saves`).
 from = "ksp"
 res = "1600x900"
 agent = true
 saves = "~/krpcLab/saves"
-step = ['rm -rf GameData/MiniSystem GameData/KerbinScale2 GameData/KerbinScale2Test']
+step = ['rm -rf GameData/MiniSystem GameData/KerbinScale2 GameData/KerbinScale2Test && ln -sfn "$HOME/minisystem/GameData/MiniSystem" GameData/MiniSystem',
+        'mkdir -p saves/default && cp "$HOME"/minisystem/test/saves/* saves/default/']

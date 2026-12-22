@@ -1,11 +1,11 @@
 """Write docs/bodies.json: the patched system's orbital elements for the browser simulator (docs/engine.js).
-Same numbers genPatch.py writes into the cfg (config.py + layout.py on data/live/bodies.json)."""
+Same numbers genPatch.py writes into the cfg (config.py + layout.py on data/live/bodies_quarter.json, the x SIZE base)."""
 import json, os, sys
 from math import pi
 sys.path.insert(0, os.path.dirname(__file__))
 import config as C, layout
 ROOT = os.path.join(os.path.dirname(__file__), '..')
-B = json.load(open(os.path.join(ROOT, 'data', 'live', 'bodies.json')))
+B = json.load(open(os.path.join(ROOT, 'data', 'live', 'bodies_quarter.json')))
 PK = layout.PEAKS
 G = C.F * C.SUN_BOOST
 M = layout.moons(B, C.F, G, C.H)

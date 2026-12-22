@@ -1,7 +1,7 @@
 // minisystem transfer engine: Kepler ephemeris, universal-variable Lambert, patched-conic leg costs.  SI units, seconds.
 // Runs in the browser and in Node (sim/precompute.mjs).  Low orbits are free circular orbits (any plane, any direction).
 const TAU = 2 * Math.PI, R2 = Math.PI / 180;
-export const DAY = 21300.24;                       // Kerbin solar day in this patch, s
+export const DAY = 21300.24;                       // display unit of every "day" in docs/*.json: the unscaled Kerbin day. The x2.5 Kerbin's own solar day is 32324 s
 
 export function makeSystem(data) {
   const b = data.bodies;

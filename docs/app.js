@@ -45,7 +45,7 @@ function draw() {
   o.forEach((a, i) => { s += `<tr><th class="r ${isMoon(a) ? 'moon' : ''}">${nm(a)}</th>`;
     o.forEach((b, j) => { if (i == j) { s += '<td style="background:var(--neu)"></td>'; return; }
       const r = R[a + '|' + b], up = j > i, t = up ? (Math.log10(1 + r[1]) - tl) / (th - tl || 1) : (r[0] - dl) / (dh - dl || 1), c = ramp(t), lum = c[0] * .3 + c[1] * .6 + c[2] * .1;
-      s += `<td title="${a} to ${b}\n${Math.round(r[0])} m/s, ${Math.round(r[1])} Kerbin days\n${r[2]}${r[3] ? '\n(bi-elliptic leg used)' : ''}${r[2].includes('flyby') ? '\n(gravity assist used)' : ''}" style="background:rgb(${c});color:${lum < 125 ? '#fff' : '#1f1f1f'};${r[3] ? 'text-decoration:underline;' : ''}${r[2].includes('flyby') ? 'font-style:italic;font-weight:600;' : ''}">${up ? fmtT(r[1]) : (r[0] / 1000).toFixed(1)}</td>`; });
+      s += `<td title="${a} to ${b}\n${Math.round(r[0])} m/s, ${Math.round(r[1])} days\n${r[2]}${r[3] ? '\n(bi-elliptic leg used)' : ''}${r[2].includes('flyby') ? '\n(gravity assist used)' : ''}" style="background:rgb(${c});color:${lum < 125 ? '#fff' : '#1f1f1f'};${r[3] ? 'text-decoration:underline;' : ''}${r[2].includes('flyby') ? 'font-style:italic;font-weight:600;' : ''}">${up ? fmtT(r[1]) : (r[0] / 1000).toFixed(1)}</td>`; });
     s += '</tr>'; });
   $('mx').innerHTML = s + '</table>';
 }

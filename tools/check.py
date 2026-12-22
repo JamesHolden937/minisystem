@@ -1,4 +1,4 @@
-"""Check every constraint for the factors in tools/config.py against data/bodies.json (stock, from the game).
+"""Check every constraint for the factors in tools/config.py against the bodies dump in $BASE (use BASE=data/live/bodies_quarter.json; default: stock data/bodies.json).
 Exit 1 if any fails.  run(F, ...) is also used by sweepF.py.
 Each row has a `slack`: margin / limit, >= 1 passes; the smaller, the tighter."""
 import json, os, sys, itertools

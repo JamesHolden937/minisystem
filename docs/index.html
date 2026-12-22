@@ -17,14 +17,14 @@ canvas{width:100%;max-width:700px;height:auto;border:1px solid var(--bd);border-
 code{background:var(--neu);padding:1px 5px;border-radius:4px}
 </style></head><body>
 <h1>Minisystem delta-v map</h1>
-<div class="mut">Low orbit to low orbit between every planet and moon of the shrunken Kerbol system (KSP, Kopernicus patch), no aerobraking. Computed on the real 3D orbits with a Lambert solver.</div>
+<div class="mut">Low orbit to low orbit between the planets and moons of the compact Kerbol system (KSP; bodies x2.5, orbits x1/20), no aerobraking. Computed on the real 3D orbits with a Lambert solver.</div>
 
 <h2>Everywhere to everywhere</h2>
 <div class="row"><label for="cap">Max apoapsis (bi-elliptic)</label><input type="range" id="cap" min="0" max="100" value="0" style="flex:1;min-width:160px"><b id="capo" style="min-width:170px"></b><label><input type="checkbox" id="ga" checked> gravity assists</label><select id="mode"><option value="patched">Patched (current)</option><option value="stock">Unpatched TPR</option><option value="diff">Difference (patched − unpatched)</option></select></div>
 <div id="mx"></div>
 <div class="row mut"><span style="display:flex;gap:6px;align-items:center;flex:1">Below diagonal: delta-v <span class="bar"></span><span id="dr"></span></span>
-<span style="display:flex;gap:6px;align-items:center;flex:1">Above: Kerbin days <span class="bar"></span><span id="tr"></span></span></div>
-<p class="mut">Km/s below the diagonal, days (21,300 s) above. Difference view: blue = patched cheaper (km/s below, time ratio above). Underlined = bi-elliptic leg, bold italic = gravity assist. Moon-to-moon apoapsis is also capped at 95% of the parent's SOI. &#8634; = retrograde orbit. Hover a cell for the route. Time shading is logarithmic.</p>
+<span style="display:flex;gap:6px;align-items:center;flex:1">Above: days <span class="bar"></span><span id="tr"></span></span></div>
+<p class="mut">Km/s below the diagonal, days of 21,300 s above (an unscaled Kerbin day; the x2.5 Kerbin turns once in 32,324 s). Difference view: blue = patched cheaper (km/s below, time ratio above). Underlined = bi-elliptic leg, bold italic = gravity assist. Moon-to-moon apoapsis is also capped at 95% of the parent's SOI. &#8634; = retrograde orbit. Hover a cell for the route. Time shading is logarithmic.</p>
 
 <h2>Inspect one transfer</h2>
 <div class="row"><select id="from"></select> to <select id="to"></select><button id="go">Compute porkchop</button><button id="assist">Search gravity assists</button><button id="bi">Optimize bi-elliptic at the slider cap</button></div>
@@ -40,6 +40,7 @@ code{background:var(--neu);padding:1px 5px;border-radius:4px}
 <li>Parent low orbit to moon: tangent burn onto an ellipse that crosses the moon's orbit; the moon is met at the best point of its inclined, eccentric orbit. The moon's tilt costs nothing because the parking plane is free.</li>
 <li>Bi-elliptic: two Lambert arcs through a deep-space burn at the far point (a free 3D point out to the slider's cap). Phasing is relaxed: it assumes you can wait at either end, and tune the last arc by less than one period of the target. So its dv is a lower bound, and the direct leg's dv includes real launch-window phasing.</li>
 <li>Gravity assist: one powered flyby of another planet. Two Lambert arcs meet at the flyby body; the turn is made on one hyperbola in and one out sharing a periapsis above that body's low orbit, and the periapsis burn evens the two speeds (any turn the body cannot make is paid as a vector burn). All three dates are searched.</li><li>A planet-to-planet entry is the cheapest of the direct, bi-elliptic and single-assist trajectories. Routes never stop at a sibling's low orbit: only at the parking orbits of the two ends' own parent chains (a moon goes up to its planet, across, and down). Time is the sum of flight times, without waiting for windows.</li>
+<li>Not on the map: Gilly and Minmus, which orbit the Sun next to Eve and Kerbin in this design.</li>
 <li>Not modelled: double flybys, assists off moons, aerobraking, finite burns, multi-revolution transfers, the perturbation of a moon's orbit by anything but its parent, and waiting time between legs.</li>
 </ul>
 <script type="module" src="app.js"></script>
