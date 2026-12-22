@@ -14,6 +14,13 @@ moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 - Stock-scale run on kscale1: replace the MiniSystem link by a folder holding a dummy non-cfg file, or `kspfarm` finds no measured profile and refuses
   (guesses 14.8 GB of GPU memory). kRPC on kscale1 answers only after a save is loaded.
 
+## 2026-12-22: horizon clouds, other planets -- Laythe added, installed in the live game (user has not looked yet)
+- User: "Does this work on other planets as well? Make sure it does". The plugin works on any body with a node; Laythe was the only other one with peach
+  horizon clouds and got one. Eve, Duna and Jool match a stock-size game without it and are left out: reasons and numbers in `notes/visuals.md`.
+- Tuned and checked with the TUNE build (horizon, near clouds, Sun at 25 and 10 deg, 150 km, Kerbin noon). The release build was only seen to load both
+  nodes ("CloudHaze installed for Kerbin, Laythe", on mini0 with Scatterer lent to it): kscale1 no longer starts, its measured GPU memory rose to
+  13.3 GB and about 13.1 is free with the desktop running. Close other GPU programs before the next kscale1 run.
+
 ## 2026-12-22: horizon clouds -- white at noon on Kerbin, installed in the live game (user has not looked yet)
 - User: "the clouds look reddish at the horizon at noon on kerbin. fix that, without changing the look of anything else".
 - New plugin `MiniSystemCloudHaze.dll` (`tools/cloudHaze/`) + `MiniSystemCloudHaze.cfg`. Cause, method and numbers: `notes/visuals.md`, "Horizon clouds".

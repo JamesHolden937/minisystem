@@ -65,15 +65,21 @@ zenith depth x0.79, horizon depth x1.02, limb 0.6x as thick relative to the radi
 Rejected: heights x2.5 (limb as thick as stock), coefficients /3.2 alone (sky far too dark).
 
 ## Horizon clouds: `tools/cloudHaze/` -> `Plugins/MiniSystemCloudHaze.dll`, settings in `MiniSystemCloudHaze.cfg`
-Kerbin's horizon clouds were peach at noon. Scatterer's cloud shader shows `sunlit * T_sun * T_view + skylight * T_view + inscatter`, where T is
+Kerbin's and Laythe's horizon clouds were peach at noon. Scatterer's cloud shader shows `sunlit * T_sun * T_view + skylight * T_view + inscatter`, where T is
 extinction from `betaR`; on the long horizon ray it removes the blue. No config key reaches this for clouds alone, so the plugin (a Harmony postfix on
-`SkyNode.UpdateEVECloudMaterials`) moves `betaR` towards a neutral value on Kerbin's volumetric cloud materials only.
+`SkyNode.UpdateEVECloudMaterials`) moves `betaR` towards a neutral value on the volumetric cloud materials of the bodies in the cfg only.
 - It fades out for a low Sun (12-37 deg) and with camera altitude (20-70 km). `nearPath` compensates the cloud colour so near clouds don't shift.
 - Measured with the game paused, off / on / off, KSC noon (red/blue ratio): horizon clouds 1.18 -> 1.00 (view east). Ground, near clouds and craft at
   noise level. No change at Sun 15 deg, nor from 150 km. Comparison: `logs/shots/cloudHazeNoon.png` (not in git).
 - To tune: `TUNE=1 OUT=... tools/cloudHaze/build.sh` adds the farm command `kspfarm do NAME call CloudHaze.set strength=.. grey=..`. Put that build and a cfg
   in a separate GameData folder and take the release DLL and cfg out for the test. Never install a TUNE build in the live game.
-- Another body: add a `MINISYSTEM_CLOUD_HAZE` node. Untried: the others' `betaR` is not blue-heavy like Kerbin's, so tune it from scratch.
+- **Laythe** (strength 0.8, nearPath 2000): same blue-heavy `betaR`, same peach. Horizon clouds 1.05 -> 1.00 from 8 km, 1.02 -> 1.00 from 1.5 km; near
+  clouds 0.991 -> 0.992; Sun at 10 deg and the 150 km view at noise level. Comparison: `logs/shots/cloudHazeLaythe.png` (not in git).
+- **Eve, Duna, Jool: left out on purpose** (2026-12-22, compared with a stock-size game, TPR `Scale = Stock` without MiniSystem). Eve's orange horizon under
+  the clouds is stock's own look (stronger there), and the fix greys its purple clouds. Duna's far dust goes slightly paler, not redder, and the fix makes
+  it more orange; its cirrus does not change at all. Jool's greyish cloud rim is in stock too.
+- Another body: add a `MINISYSTEM_CLOUD_HAZE` node. Test tools in `tools/cloudHaze/`: `mkSaves.py` (a probe hanging at any altitude, `STOCK=1` for a
+  stock-size game; Duna's planet-wide dust: `UT=2000000`), `abShots.py` (off / on / off shots, paused).
 - To read a shader: the bundles in `Scatterer/shaders/scatterershaders-opengl` hold plain GLSL (UnityPy + lz4). Scatterer replaces EVE's cloud
   shaders with its `Scatterer-EVE/*` ones. `~/.dotnet/tools/ilspycmd` decompiles the plugins (`monodis` crashes on them).
 

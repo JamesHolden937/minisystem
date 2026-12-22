@@ -49,6 +49,7 @@ This mod changes the game itself. It is not an autopilot, so the "cheaty" rule d
   - `kspfarm start` first syncs with the live game and may **rebuild** instances: only what the recipe holds survives (old folder once in `~/kspfarm/.prev/`).
   - Wait for `[EVE CloudsManager]: Loading body Kerbin` in `KSP.log` before loading a save, or the game shows no clouds. `kspfarm wait` never
     reports ready on kscale1: poll `kspfarm do kscale1 status`.
+  - Never link a live-game folder into an instance: Scatterer writes its settings and cache through the link (copy the folder instead).
   - For before/after shots, pause the game (kRPC `krpc.paused`) and shoot off / on / off: moving cloud shadows change the ground more than most fixes do.
 
 ## Installed copies

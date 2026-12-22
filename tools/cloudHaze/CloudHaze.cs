@@ -64,9 +64,11 @@ namespace MiniSystem
             {
                 var n = new ConfigNode();
                 foreach (var kv in args) n.AddValue(kv.Key, kv.Value);
-                HazeSettings s = Bodies["Kerbin"];
+                string name = args.ContainsKey("body") ? args["body"] : FlightGlobals.currentMainBody.name;
+                HazeSettings s;
+                if (!Bodies.TryGetValue(name, out s)) Bodies[name] = s = new HazeSettings { strength = 0f };
                 s.Load(n);
-                return string.Format("strength={0} grey={1} sun={2}..{3} alt={4}..{5} near={6} | {7}", s.strength, s.grey, s.sunLow, s.sunHigh, s.altLow, s.altHigh, s.nearPath, CloudHazePatch.Last);
+                return string.Format(name + ": strength={0} grey={1} sun={2}..{3} alt={4}..{5} near={6} | {7}", s.strength, s.grey, s.sunLow, s.sunHigh, s.altLow, s.altHigh, s.nearPath, CloudHazePatch.Last);
             };
 #endif
         }
@@ -112,7 +114,13 @@ namespace MiniSystem
                 Apply(layer.ReflectionProbeRaymarchedVolumetricsMaterial, layer.Altitude, s, w, sinSun);
             }
 #if TUNE
-            Last = string.Format("alt={0:F0} sinSun={1:F3} w={2:F3}", altitude, sinSun, w);
+            if (body == FlightGlobals.currentMainBody)
+            {
+                Last = string.Format("alt={0:F0} sinSun={1:F3} w={2:F3}", altitude, sinSun, w);
+                foreach (Scatterer.EVECloudLayer layer in layers)
+                    if (layer.RaymarchedVolumetricsMaterial != null)
+                        Last += string.Format(" [{0:F0} m betaR {1}]", layer.Altitude, ((Vector3)layer.RaymarchedVolumetricsMaterial.GetVector(BetaR)).ToString("F4"));
+            }
 #endif
         }
 

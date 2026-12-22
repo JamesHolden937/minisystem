@@ -19,7 +19,7 @@ GitHub Pages. Gilly and Minmus orbit the Sun in this design and are not on it.
 | `MiniSystemParallax.cfg`, `PluginData/Parallax` | orbit-view maps baked from that terrain | `tools/bake/` |
 | `MiniSystemClouds.cfg`, `PluginData/Clouds` | cloud maps at stock kilometre scale | `tools/procClouds.py` |
 | `MiniSystemScatterer.cfg` | atmosphere scattering at the new size | `tools/genScatterer.py` |
-| `MiniSystemCloudHaze.cfg`, `Plugins/MiniSystemCloudHaze.dll` | white, not reddish, horizon clouds on Kerbin | by hand; `tools/cloudHaze/build.sh` |
+| `MiniSystemCloudHaze.cfg`, `Plugins/MiniSystemCloudHaze.dll` | white, not reddish, horizon clouds on Kerbin and Laythe | by hand; `tools/cloudHaze/build.sh` |
 | `HDSunflareCompat.cfg` | HD SunFlare next to TPR | by hand |
 
 `PluginData` and `Plugins` are not in git: generate them first.
