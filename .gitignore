@@ -1,9 +1,10 @@
 backups/
 logs/
+test/shots/
+.venv/
 __pycache__/
 *.pyc
-test/shots/
-GameData/MiniSystem/PluginData/Cloud*/
-.venv/
+# built or generated: tools/cloudHaze/build.sh, tools/procClouds.py, tools/bake/
+GameData/MiniSystem/Plugins/
 GameData/MiniSystem/PluginData/
 tools/bake/MiniBake/MiniBake.dll

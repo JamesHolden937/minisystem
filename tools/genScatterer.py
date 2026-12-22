@@ -5,7 +5,8 @@ Optical depth: zenith ~ beta*H, ground horizon ray ~ beta*sqrt(2 pi R H). With R
 Measured on the farm (KSC noon, same view, tools/ notes in HANDOFF.md):
  - clear sky overhead matches stock only if beta*H is kept: stock coefficients give (56,102,158) vs stock-scale (55,100,157); beta/3.2 gives dark navy (20,45,95).
  - heights x2.5 + beta/2.5 (RSS-like, zenith kept, horizon = stock) makes the limb as thick as stock (rejected: should look proportionally thinner).
- - extinctionTint, extinctionThickness, cloudScatteringMultiplier and noonSunlightExtinctionStrength have no visible effect on the horizon clouds.
+ - extinctionTint, extinctionThickness, cloudScatteringMultiplier and noonSunlightExtinctionStrength do nothing to the horizon clouds: the volumetric cloud
+   shader does not read them.  Kerbin's horizon clouds are made neutral by tools/cloudHaze instead.
 Default KH 1.5 / KB 1.9: zenith depth x0.79 (sky ~10 % darker than stock), horizon depth x1.02 of stock, limb 0.6x as thick as stock relative to R.
 env: SCAT_KH (heights), SCAT_KB (all coefficients divisor), SCAT_KM (extra divisor for Mie), SCAT_ET / SCAT_TINT (configPoints multipliers), SCAT_CSM, SCAT_NOON.
 MM's *= does not work on vectors, so absolute values are read from TPR's Scatterer.cfg.
