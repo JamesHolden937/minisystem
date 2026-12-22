@@ -52,6 +52,10 @@ No farm instance may run meanwhile (GPU memory). Nothing of the mods' textures g
   w, h, 0, 0, 9, 1), then uint16 at half resolution = 83300 x angle to the nearest cloud - 100. Ours are slightly low on purpose.
 - **Checks**: total and zonal cover equal stock by construction (`checkZonal.py`); then std of block means at 10-400 km, and the size shares of
   connected cloud and clear blobs. A type map tied too strongly to coverage turns every puff into a tower.
+- **Tall clouds (Kerbin)**: `checkTowers.py` compares count and width of tall clouds with stock. The type map sets cloud height, so fine texture in
+  it makes thin columns ("too vertical"): stock's towers are ~10 km wide, ours were 1.4 km spikes, ten times as many. `TOP_KM`/`TOP_W` (storm
+  layer) and `TYPE_KM` (low clouds) remove peaks narrower than 6 and 4 km. Both layers had it: judge by screenshots, not one layer's numbers.
+  Laythe's base type map uses the same code without this step (`TYPE_KM` has only Kerbin): not measured with this check, not changed.
 - Volumetric clouds fade out above ~200 km (`scaledFadeStartAltitude`) and in map view; `renderGlobe.py` previews a whole planet.
 - Rejected: Voronoi cells (uniform holes), pure noise (soft blobs), round clear holes.
 

@@ -3,6 +3,17 @@
 Design, commands and traps: `CLAUDE.md`. How each visual layer works: `notes/visuals.md`. The long history up to 2026-12-20 (every earlier F, tilt and
 moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
+## 2026-12-22: tall clouds -- fixed in the repo, NOT in the live game (waits for the user's look at the screenshots)
+- User: clouds look more "vertical" than stock; then "fix it so storm towers look like stock".
+- `KerbinTopType.dds` and `KerbinBaseType.dds` regenerated (`procClouds.py`: `TOP_KM`, `TOP_W`, `TYPE_KM`); no other map or cfg changed. New check:
+  `tools/checkTowers.py`. Storm towers per million km2 398 -> 37 (stock 41), median width 1.4 -> 8.5 km (stock 10.7).
+- Seen on kscale1 from 16 km at five daylit equatorial spots, old / new / stock: `logs/shots/stormTowers.png` (not in git). Not looked at: from the
+  ground, high latitudes.
+- To install, game closed: copy both files from `GameData/MiniSystem/PluginData/Clouds/` to the same folder in the live game.
+- Seen in passing: at the equator, lon 61, a straight-edged dark patch on Kerbin's ground, with old and new maps, not on every boot. Not looked into.
+- Stock-scale run on kscale1: replace the MiniSystem link by a folder holding a dummy non-cfg file, or `kspfarm` finds no measured profile and refuses
+  (guesses 14.8 GB of GPU memory). kRPC on kscale1 answers only after a save is loaded.
+
 ## 2026-12-22: horizon clouds -- white at noon on Kerbin, installed in the live game (user has not looked yet)
 - User: "the clouds look reddish at the horizon at noon on kerbin. fix that, without changing the look of anything else".
 - New plugin `MiniSystemCloudHaze.dll` (`tools/cloudHaze/`) + `MiniSystemCloudHaze.cfg`. Cause, method and numbers: `notes/visuals.md`, "Horizon clouds".
@@ -31,7 +42,7 @@ moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 - Only Duna's and Minmus's Parallax maps were looked at in game.
 
 ## Open, in order
-1. User's look at the horizon clouds and the other planets' clouds.
+1. User's look at the tall clouds (then install them), the horizon clouds and the other planets' clouds.
 2. **CommNet: the live `saves/default` has `DSNModifier = 1`; the design wants 0.02**, so ground stations reach 50x too far there. Game closed:
    `python3 tools/setDsn.py ~/KSP-Retooled/saves/default`. Never measured in flight.
 3. krpcLab's farm runs the current x2.5 patch (same `MiniSystem.cfg`), but its notes still describe x0.2: `~/krpcLab/{README,CLAUDE}.md`,

@@ -154,6 +154,8 @@ INTERMITTENCY = float(os.environ.get('INTERMITTENCY', 1.1))
 # per-body painting (tuned to that body's stock map: blob-size shares and per-scale contrast, see HANDOFF)
 PAINT_BODY = dict(Laythe=dict(deck0=0.63, deck1=0.75))
 BLUR20 = dict(Kerbin=0.7, Laythe=0.3)
+TOP_KM, TOP_W = (3.0, 12.0, 6.0), 0.7      # storm core type: smoothing, large-scale cut-off, narrowest core (km); weight of base cover (checkTowers.py)
+TYPE_KM = dict(Kerbin=4.0)                   # base type: tall cloud narrower than this (km) is cut down; bodies not named keep every peak
 R_STOCK = dict(Kerbin=600000.0, Laythe=500000.0, Duna=320000.0, Eve=700000.0, Jool=6000000.0)   # stock radii, m
 
 
@@ -207,16 +209,26 @@ def cascade_map(body, kind, key, w, h, seed, name=''):
     if kind == 'wx_cell':                     # isolated storm cells (coverage and type alike)
         return out[5 if 'Weather2' in name else 4].copy()
     z = lambda a: (a - a.mean()) / a.std()
+    from cupyx.scipy.ndimage import gaussian_filter1d, grey_opening
+    px_km = 2 * np.pi * R_STOCK[body] / 1000.0 * SIZE / w
+    def blur(a, km):
+        s = km / px_km
+        return gaussian_filter1d(gaussian_filter1d(a, s, axis=1, mode='wrap'), s, axis=0, mode='reflect')
+    def opening(a, km):                       # removes peaks narrower than km
+        r = km / 2 / px_km; n = int(r); y, x = np.mgrid[-n:n + 1, -n:n + 1]
+        return grey_opening(a, footprint=cp.asarray(x * x + y * y <= r * r), mode='wrap')
     if kind == 'wx_type':
-        if 'Top' in name:                     # storm core type: storm intensity plus base cover, so most top cloud stays low type (stock)
-            return z(out[3]) + 1.5 * z(out[0])
-        return out[1] + 0.3 * (out[2] - 0.5) + 0.06 * out[0]   # 0.18 made every puff a tower (in-cloud type 2x stock)
+        if 'Top' in name:
+            # storm core type: storm intensity plus the 3-12 km clusters of the base cover. Its puff-scale texture must not get
+            # in: every puff became a 1.4 km wide, 10 km high spike (stock cores: ~10 km wide). The opening drops peaks under 6 km.
+            f = z(blur(out[3], TOP_KM[0])) + TOP_W * z(blur(out[0], TOP_KM[0]) - blur(out[0], TOP_KM[1]))
+            return blur(opening(f, TOP_KM[2]), 1.0)
+        f = out[1] + 0.3 * (out[2] - 0.5) + 0.06 * out[0]      # 0.18 made every puff a tower (in-cloud type 2x stock)
+        if body in TYPE_KM:                   # stock's tall low clouds are broad masses, never thin columns on lone puffs
+            f = cp.minimum(f, blur(opening(f, TYPE_KM[body]), 0.7) + 0.1 * f.std())
+        return f
     # base cover + its 4 km and 20 km blurs: neighbouring puffs join into clusters and clear sky into coherent areas,
     # instead of isolated puffs on black (stock blob-size shares of cloud and of clear sky)
-    from cupyx.scipy.ndimage import gaussian_filter1d
-    def blur(a, km):
-        s = km / (2 * np.pi * R_STOCK[body] / 1000.0 * SIZE / w)
-        return gaussian_filter1d(gaussian_filter1d(a, s, axis=1, mode='wrap'), s, axis=0, mode='reflect')
     return out[0] + blur(out[0], 4.0) + BLUR20.get(body, 0.7) * blur(out[0], 20.0)
 
 
