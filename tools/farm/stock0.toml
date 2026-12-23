@@ -1,0 +1,8 @@
+# Recipe for stock0: the stock system at stock size with Parallax and Scatterer only: no TPR, no clouds (EVE), no MiniSystem. For reference pictures.
+#   kspfarm create stock0 --recipe tools/farm/stock0.toml --group minisystem --port 50230
+from = "ksp"
+keep_mods = ["SquadExpansion", "Retooled", "000_Harmony", "000_KSPBurst", "000_KSPLoadFixes", "Kopernicus", "KSPTextureLoader", "ModularFlightIntegrator", "BurstPQS",
+             "KSPCommunityFixes", "kRPC", "ParallaxContinued", "Parallax_StockPlanetTextures", "Parallax_StockScatterTextures", "Parallax_StockTerrainTextures",
+             "Scatterer", "StockScattererConfigs"]
+res = "1600x900"          # the farm refuses this until a run has measured it (estimate borrowed from the full live game)
+agent = true

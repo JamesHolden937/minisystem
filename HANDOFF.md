@@ -3,6 +3,9 @@
 Design, commands and traps: `CLAUDE.md`. How each visual layer works: `notes/visuals.md`. The long history up to 2026-12-20 (every earlier F, tilt and
 moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
+## 2026-12-23: what each body should be -- under discussion, nothing built
+- Ideas, numbers and stock reference pictures (all 16 bodies): `notes/procPlanets.md`, "Body identities". Next offered: Vall in the standalone renderer.
+
 ## 2026-12-23: erosion-like PQS noise for Kerbin -- offline prototype, user has not judged it
 - User: wants a better noise layer than the PQS's for the planned height maps, cheap, erosion-like, per biome; "use a simple standalone renderer, not Ksp".
 - `tools/erosion/`; method, costs, limits: `notes/procPlanets.md`, last section. Pictures: `logs/erosion/biomes_{view,top}.png`, `compare_*.png`.

@@ -71,3 +71,15 @@ heights; lumpy ones separately. Mun first. No in-game test until the user asks.
 - Needs from the game side: height **and slope** of the map per vertex (cubic B-spline gives both), biome weights per vertex, a plugin PQSMod (Kopernicus
   cannot do this by cfg) with a BurstPQS job.
 - Weak spots: grasslands are gentle, benches in badlands show as short broken cliffs, dune crests have sharp kinks, colours are only for the pictures.
+
+## Body identities (discussion 2026-12-23; ideas, nothing built)
+- User: too many stock bodies look like "gray rocks with holes on them"; every body should be interesting and worth visiting, keeping the stock vibe.
+- User's ideas: Dres gets an equatorial ridge like Iapetus; Tylo an oblate spheroid with 1 g at the equator and about 1.5 g at the poles; Vall a mountainous
+  snowball with cracks and shiny flat ice at their bottom. Not settled: Tylo's exact gravity.
+- Oblate Tylo, computed (KSP: point-mass gravity plus spin; ground level everywhere): equator 1500 km, poles 1366 km, day 4974 s, GM 2.746e13 (x1.55), equator
+  speed 1895 m/s. With today's GM: 0.64 / 0.96 g, day about 6200 s. Untested: altitude readings, warp limits, low-space border, landed ships at that spin.
+- Proposed by Claude, not judged: Minmus as a captured, evaporating comet (terraced shores, pits); craters as the main feature only on Mun and Tylo.
+- Clash seen in the stock pictures: stock Eeloo already is a pale ball with a network of brown cracks, so cracked Vall needs Eeloo to change (or differ clearly).
+- TPR's Ike has an equatorial bulge (`VertexHeightOblate`, 5.6 km, pow 20): same mod could make the Dres ridge; remove it from Ike then.
+- Stock reference pictures: `logs/stockTour/` (not in git): stock size, Parallax + Scatterer, no clouds, no TPR. Remake: `tools/farm/stock0.toml`, `stockTour.py`,
+  `contactSheet.py`. stock0 uses under 4 GB of GPU memory at the space centre; kspfarm refused it until a run had measured it (user: "just run it").
