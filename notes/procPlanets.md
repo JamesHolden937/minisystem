@@ -1,0 +1,50 @@
+# Own procedural planets: findings (2026-12-22/23)
+
+Goal (user): replace TPR's heightmaps (large features look too big at x2.5) with our own, for all round bodies, keeping about the current maximum
+heights; lumpy ones separately. Mun first. No in-game test until the user asks.
+
+## Mun prototype (offline; nothing in game reads it)
+- `tools/procMun.py [--seed N] [--out F]` -> `logs/procMun/mun.npz` (4096x2048, height + colour, 25-35 s, cupy). `tools/renderBody.py Mun F` ->
+  globes beside the current Mun, and close-ups. Renders are Lambert shading only: no Parallax materials.
+- One causal history (`build()`): basins and old craters interleaved, lava, ridges/graben/rilles/domes tied to seas and shores, young craters, one
+  ringed basin, chains and antipode, rays. Heights about 4.1-20.6 km above the radius, like the current x2.5 Mun.
+- User's taste, from feedback: wants big dark seas and much variety; may beat TPR rather than match it. "Incoherent and messy" -> make features aware
+  of each other. No near/far-side split or copied lunar layout. Then, one at a time: richer colour; ray systems looked wrong; seas "don't look
+  great"; rings "concentric and even", highlands "too uniform". All addressed; the last state is not judged yet.
+- Lava: spreads from the basin by connectivity over the terrain, shallow lava see-through, lobed flows on top. Rays: thin broken streaks, albedo only,
+  with secondary crater chains along them. Rings: lopsided wandering broken arcs.
+- Weak spots: a lone basin's sea still reads round; the ringed basin is now a faint landmark and its central sea barely shows (offered: strengthen one
+  arc, darken the centre); rays can look ruled; poles, rilles and low-altitude views not inspected.
+
+## Parallax Continued, orbit to ground
+- The Mun's scaled mode is `FromTerrain`: ground textures, blend and reflectance settings apply from orbit too. Shininess/roughness are per body;
+  per-place variety comes only from colour, height and bump maps (from `ParallaxContinued.dll` and `ScaledShaderBank.cfg`).
+- Plan to make orbit and ground match (proposed, user has not said yes):
+  1. Export height as 16-bit and colour, 8192+ wide.
+  2. Use them as the PQS height and vertex colour maps; remove TPR's `Munheight5`, rilles, `_VC1-3` craters, offset, flattening and large noise
+     (`TPR/KopernicusFiles/03-1_Mun.cfg`; MiniSystemTerrain.cfg multiplies them by 2.5).
+  3. Add only zero-mean noise smaller than a map pixel.
+  4. Rebake Color/Height/Bump from the running game (MiniBake + `tools/bake/convert.py`), which writes the matching min/max altitude.
+  5. New biome map (TPR's names its own seas).
+- Unverified: how much the ground textures shift our colour. Side effects: vessels landed on the Mun get buried or float; TPR's surface sites need
+  new positions.
+
+## Resolution and storage (computed, not measured)
+- Heightmaps still go through PQS; the limit of a custom map is pixel size. Kopernicus `UseOnDemandLoader` is already true: maps load per body.
+- Mun, 16-bit height: 8k = 380 m/px, 64 MB; 16k = 190 m, 256 MB; 32k = 96 m, 1 GB; 64k = 48 m, 4 GB.
+- 15 bodies with surfaces (Jool none; ignore TheMagicBoulder). About 190 m/px: Eve, Kerbin, Tylo 64k; Duna, Vall, Laythe 32k; Moho, Mun, Eeloo 16k;
+  Dres, Ike 8k; Minmus, Bop, Pol 4k; Gilly 1k = about 16 GB. **Capped at 16k: about 2.5 GB** (Kerbin 580 m/px).
+- Narrower rows toward the poles (halve width only, above 60 deg): saves 17 %, many bands up to 36 %. Needs our own map reader; not worth it under 32k.
+- Tiles at 50 m: memory-mapped blocks + read-ahead + coarse copies would likely avoid stutter (untested), but all bodies are about 180 GB, and
+  generating them needs a tiled generator. User: "Is it just me or is 100gb a bit ridiculous". Dropped in favour of 16k + computed detail.
+
+## Direction discussed (no decision yet)
+- Maps capped at 16k, fine detail computed: live crater stamping (plugin PQSMod) on airless bodies, map-steered noise/gully filters on weathered
+  ones, a few sharp local patches for specific places.
+- Fully procedural (user's idea): from a seed, simulate the large structure on a coarse grid on first load and cache it (basins and lava; on Kerbin
+  tectonics, erosion, climate), then add fine detail per point as PQS builds. Tiny download, per-save planets. Noise alone can't make rivers that join
+  or lakes in real hollows. Costs: rewrite in C#/GPU shaders, load time (including baking orbit maps), CPU cost per vertex.
+- **Proposed next test:** stamp small craters live on the Mun and measure frame rate on a fast low pass (farm instance). This decides the route.
+- Kerbin erosion, if done: stream power on a cubed sphere, not on the lon/lat image.
+- Per-save variety with plain Kopernicus: only by picking among pre-made seeds at install.
+- `data/live/peaks.json` says Duna's peak is 461 m; terrain notes say about 6 km. Check before using it.

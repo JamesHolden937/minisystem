@@ -3,30 +3,11 @@
 Design, commands and traps: `CLAUDE.md`. How each visual layer works: `notes/visuals.md`. The long history up to 2026-12-20 (every earlier F, tilt and
 moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
-## 2026-12-22: procedural Mun, fourth iteration (offline only; user has not judged it yet)
-- User wants own heightmaps (TPR's large features look too big at x2.5): all round bodies, keeping about the current maximum heights; irregular ones later.
-  Mun first. No in-game test until the user asks. After iteration 1: "lack the massive dark seas", "much more variety"; need not match TPR, may beat it.
-- `tools/procMun.py [--seed N] [--out F]` -> `logs/procMun/mun.npz` (4096x2048, ~17 s); `tools/renderBody.py Mun F` -> `globes.png`, `close.png` beside
-  the current Mun. Heights about 4030-20630 m above the radius, median 11000, like the current x2.5 Mun.
-- Iteration 4: user said to drop the near side / far side split and get coherence another way, "make different features aware of each other".
-  Now one history (`build()`): basins and old craters interleaved (impacts erase nearby relief, throw bright streaks), lava in the lowest basins (so
-  seas gather where they overlap), ridges/graben ring the seas, rilles/domes/fractured craters on shores, one ringed basin last, crater chains and
-  jumbled antipode tied to basins. Not yet judged. Earlier feedback: near/far side is as close a likeness to the Moon as wanted, no copied layout.
-- Colour (user: "a little plain", use Parallax's orbit PBR): the Mun's orbit mode is `FromTerrain` (ground textures and per-body reflectance already
-  apply from orbit), so per-place variety can only come from the colour map (+ height, bump). Added brown/blue hues by history: sea lavas, deep rock
-  in basins, blue-white fresh ejecta, dark ash on shores. Never seen in game.
-- Rays (user: "fix the ray systems", should they change the height map?): now many thin straight broken streaks, albedo only; their relief is chains of
-  secondary craters placed along the strongest rays.
-- Rings and highlands (user: rings too concentric and even, highlands too uniform): rings are lopsided wandering arcs; highland tone varies by
-  basin ejecta provinces, buried lava patches, elevation and each larger crater's own rock.
-- Seas (user: "don't look great", then "fix them"): flood() now spreads lava by connectivity from the basin over the terrain (no circular mask),
-  shallow lava is see-through, rims ghost through, lobed flows of differing tone on top; basin rings stronger. Lone basins still read round from orbit.
-- Not looked at closely: rilles, ridges, domes, the poles, the view from low altitude since iteration 3.
-- Not done: biome map, export to the game's formats and cfg (8192 wide for the heightmap), `_VC1` crater and noise mods (would sit on top),
-  easter-egg and launch-site positions.
-- Per-save variety (user asked): not possible with Kopernicus alone (maps load at game start). Options: pick one of several pre-made seeds per
-  install; per save would need a plugin swapping maps and rebuilding the PQS and orbit maps on load (not tried).
-- Plan for Kerbin later: stream power erosion on a cubed sphere, not on the lon/lat image. `data/live/peaks.json` has Duna at 461 m (terrain notes: ~6 km).
+## 2026-12-23: procedural planets -- Mun prototype and scaling options, offline only (78f0835)
+- All findings, the user's feedback, numbers and the proposed route: **`notes/procPlanets.md`**. Read it before touching `tools/procMun.py`.
+- No decision yet on: building the export + Mun cfg and testing on a farm instance (asked, unanswered; the user had said not to test in game yet),
+  or first measuring live crater stamping.
+- The user has not judged the latest rings/highlands pass.
 
 ## 2026-12-22: Duna dust storms -- repainted, installed in the live game (user has not looked yet)
 - User: "sure. write the procedural generator and get the maps. be sure to test in game" (replacing the tiny spots with Mars-like storms).
