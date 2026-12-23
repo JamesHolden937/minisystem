@@ -3,13 +3,19 @@
 Design, commands and traps: `CLAUDE.md`. How each visual layer works: `notes/visuals.md`. The long history up to 2026-12-20 (every earlier F, tilt and
 moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
-## 2026-12-22: procedural Mun, first iteration (offline only; user has not judged it yet)
+## 2026-12-22: procedural Mun, second iteration (offline only; user has not judged it yet)
 - User wants own heightmaps (TPR's large features look too big at x2.5): all round bodies, keeping about the current maximum heights; irregular ones later.
-  Mun first. No in-game test until the user asks.
-- `tools/procMun.py` -> `logs/procMun/mun.npz` (4096x2048, ~15 s); `tools/renderBody.py Mun logs/procMun/mun.npz` -> `globes.png`, `close.png` beside the
-  current Mun. Height range matched to the current x2.5 Mun (4030-20630 m above the radius).
-- Weak against the current one: no ridges or radial grooves round basins, basins hardly show, crater floors and rims look alike, mare shores are crisp.
-- Not done: biome map, export to the game's formats and cfg, `_VC1` crater and noise mods (would sit on top), easter-egg and launch-site positions.
+  Mun first. No in-game test until the user asks. After iteration 1: "lack the massive dark seas", "much more variety"; need not match TPR, may beat it.
+- `tools/procMun.py [--seed N] [--out F]` -> `logs/procMun/mun.npz` (4096x2048, ~17 s); `tools/renderBody.py Mun F` -> `globes.png`, `close.png` beside
+  the current Mun (close-ups are only true up to ~600 km). Heights about 4030-20630 m above the radius, median 11000, like the current x2.5 Mun.
+- Has: great sea, smaller seas, a far-side giant basin, a ringed great mare and a bull's-eye basin, ghost/flooded/fractured/oblique/doublet craters,
+  wrinkle ridges, domes, rilles, graben, chains, secondaries, rays, swirls. Seeds 1-3 look clearly different. Lessons: young showcase basins must be
+  stamped after the old craters, and other seas kept out of the bull's-eye, or the rings vanish.
+- Not looked at closely: rilles, ridges, domes, swirls, the poles.
+- Not done: biome map, export to the game's formats and cfg (8192 wide for the heightmap), `_VC1` crater and noise mods (would sit on top),
+  easter-egg and launch-site positions.
+- Per-save variety (user asked): not possible with Kopernicus alone (maps load at game start). Options: pick one of several pre-made seeds per
+  install; per save would need a plugin swapping maps and rebuilding the PQS and orbit maps on load (not tried).
 - Plan for Kerbin later: stream power erosion on a cubed sphere, not on the lon/lat image. `data/live/peaks.json` has Duna at 461 m (terrain notes: ~6 km).
 
 ## 2026-12-22: Duna dust storms -- repainted, installed in the live game (user has not looked yet)
