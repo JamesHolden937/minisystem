@@ -3,14 +3,15 @@
 Design, commands and traps: `CLAUDE.md`. How each visual layer works: `notes/visuals.md`. The long history up to 2026-12-20 (every earlier F, tilt and
 moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
-## 2026-12-22: procedural Mun, third iteration (offline only; user has not judged it yet)
+## 2026-12-22: procedural Mun, fourth iteration (offline only; user has not judged it yet)
 - User wants own heightmaps (TPR's large features look too big at x2.5): all round bodies, keeping about the current maximum heights; irregular ones later.
   Mun first. No in-game test until the user asks. After iteration 1: "lack the massive dark seas", "much more variety"; need not match TPR, may beat it.
 - `tools/procMun.py [--seed N] [--out F]` -> `logs/procMun/mun.npz` (4096x2048, ~17 s); `tools/renderBody.py Mun F` -> `globes.png`, `close.png` beside
   the current Mun (close-ups are only true up to ~600 km). Heights about 4030-20630 m above the radius, median 11000, like the current x2.5 Mun.
-- Iteration 3, after "looks a little incoherent and messy, look at the real moon": seas are one near-side cluster of round basins with even lava, hardly
-  any on the far side; quiet highlands; one main ray system, two lesser; one bull's-eye basin. User: near side / far side is as specific as the
-  likeness to the Moon should get (no copied layout). Not yet judged.
+- Iteration 4: user said to drop the near side / far side split and get coherence another way, "make different features aware of each other".
+  Now one history (`build()`): basins and old craters interleaved (impacts erase nearby relief, throw bright streaks), lava in the lowest basins (so
+  seas gather where they overlap), ridges/graben ring the seas, rilles/domes/fractured craters on shores, one ringed basin last, crater chains and
+  jumbled antipode tied to basins. Not yet judged. Earlier feedback: near/far side is as close a likeness to the Moon as wanted, no copied layout.
 - Not looked at closely: rilles, ridges, domes, the poles, the view from low altitude since iteration 3.
 - Not done: biome map, export to the game's formats and cfg (8192 wide for the heightmap), `_VC1` crater and noise mods (would sit on top),
   easter-egg and launch-site positions.
