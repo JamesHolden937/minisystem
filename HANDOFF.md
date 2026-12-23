@@ -3,6 +3,14 @@
 Design, commands and traps: `CLAUDE.md`. How each visual layer works: `notes/visuals.md`. The long history up to 2026-12-20 (every earlier F, tilt and
 moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
+## 2026-12-22: Duna "tiny spots" and SPVE aurora -- answered, nothing changed
+- User asked if Duna's spotty clouds are intended, and to check the SPVE aurora. Judged from the maps only (no instance fit in GPU memory).
+- Duna: the spots are stock's `DustScattered` layer, kept at stock km size and coverage (6.25x as many), so they look 2.5x smaller on the planet. Offered:
+  put that one map back to stock's. Seen in our map: a few curved cut edges (`cloudBomb` patch seams).
+- Aurora: untouched by MiniSystem; altitudes are metres and atmosphere depth is unchanged. The oval and its streaks come from global maps, so they are
+  2.5x wider in km than stock-size. Left alone unless it looks wrong in game.
+- farmSync fails to rebuild trainer0/viz0 (another project's recipe: `GameData/ContractPacks/GAP` missing).
+
 ## 2026-12-22: tall clouds -- fixed and installed in the live game (user has not looked in game yet)
 - User: clouds look more "vertical" than stock; then "fix it so storm towers look like stock".
 - `KerbinTopType.dds` and `KerbinBaseType.dds` regenerated (`procClouds.py`: `TOP_KM`, `TOP_W`, `TYPE_KM`); no other map or cfg changed. New check:
