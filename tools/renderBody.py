@@ -73,9 +73,12 @@ def globe(h, c, radius, lat0, lon0, S=900):
 
 def closeup(h, c, radius, lat0, lon0, km=300, S=900, elev=25):
     """Square patch km wide (nadir view), low Sun from the west."""
-    ang = km * 1000 / radius
-    la = np.radians(lat0) + np.linspace(ang / 2, -ang / 2, S)[:, None] * np.ones(S)
-    lo = np.radians(lon0) + np.linspace(-ang / 2, ang / 2, S)[None, :] / np.cos(la)
+    half = km * 500 / radius
+    x, y = np.meshgrid(np.linspace(-half, half, S), np.linspace(half, -half, S))     # tangent plane, true at any latitude
+    la0, lo0 = np.radians(lat0), np.radians(lon0)
+    up = np.cos(la0) - y * np.sin(la0)
+    la = np.arctan2(np.sin(la0) + y * np.cos(la0), np.hypot(up, x))
+    lo = lo0 + np.arctan2(x, up)
     e = np.radians(elev)
     img = lit(h, c, la, lo, radius, (-np.cos(e), 0.0, np.sin(e))) * 1.5
     return np.clip(img, 0, 255).astype(np.uint8)

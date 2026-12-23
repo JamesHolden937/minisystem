@@ -211,34 +211,49 @@ class Mun:
             self.T[idx] -= 0.7 * bright * np.exp(-(np.maximum(r - 0.8, 0) / 0.8) ** 2)
             A[idx] += 22 * bright * np.exp(-(np.maximum(r - 0.8, 0) / 0.9) ** 2) * np.clip(1 + 1.2 * n + self.fine[idx], 0.2, 2)
 
-    def rays(self, lat, lon, D, strength=1.0, reach=14, oblique=None):
-        """Bright ray system: uneven in direction and length, broken into blotches; oblique = bearing with no rays (low-angle impact)."""
+    def rays(self, lat, lon, D, strength=1.0, reach=14):
+        """Bright ray system: many thin straight streaks of uneven length, broken up. Returns them as (azimuth, length in crater radii,
+        weight), for secondaries(). Albedo only: the ejecta powder has no relief worth a height map."""
         rng = self.rng
         rad = D * 500 / R
         idx, dist, az = self.g.patch(lat, lon, min(rad * reach, np.pi))
         q = dist / rad
-        wide, thin, long_ = ring_noise(rng, 90, 1), ring_noise(rng, 360, 1), ring_noise(rng, 60, 1)
-        a = az + 0.05 * self.warp2[idx]
-        streak = np.clip(wide(a) * 1.2 + thin(a) * 1.0 - 1.0, 0, 1)
-        length = reach * (0.25 + 0.75 * long_(a) ** 2)
-        v = streak * np.clip(1 - q / length, 0, 1) ** 0.9 * smooth(0.9, 1.8, q)
-        v *= np.clip(0.75 + 0.8 * self.rough[idx] + 0.8 * self.fine[idx], 0, 1.6)
-        halo = 35 * np.exp(-((q - 1.2) / 1.0) ** 2)
-        if oblique is not None:
-            keep = smooth(0.3, 1.0, np.abs(np.angle(np.exp(1j * (az - oblique)))))
-            v, halo = v * keep, halo * (0.4 + 0.6 * keep)
-        self.A[idx] += (165 * v + 0.7 * halo) * strength
-        self.T[idx] -= 0.6 * np.clip(2 * v, 0, 1) * strength
+        na, nq = 2880, 240
+        qs = np.linspace(0, reach, nq, dtype=np.float32)
+        azs = np.linspace(-np.pi, np.pi, na, endpoint=False, dtype=np.float32)
+        table = np.zeros((nq, na), np.float32)
+        px = np.pi / self.g.h
+        lines = []
+        for _ in range(int(rng.integers(55, 85))):
+            a = rng.uniform(-np.pi, np.pi)
+            length = 2 + (reach - 2) * rng.random() ** 2.5              # most are short, a few cross the globe
+            weight = rng.uniform(0.25, 1.0) * (0.5 + 0.5 * length / reach)
+            width = rad * rng.uniform(0.04, 0.16) * (0.6 + 0.05 * qs)    # radians on the ground, widening slowly
+            sigma = np.maximum(width, 1.1 * px) / np.maximum(np.sin(np.minimum(qs * rad, 3.0)), 1e-3)
+            along = weight * np.clip(1 - qs / length, 0, 1) ** 0.7 * smooth(0.9, 2.0, qs)
+            diff = (azs - a + np.pi) % (2 * np.pi) - np.pi
+            table += along[:, None] * np.exp(-(diff[None, :] / sigma[:, None]) ** 2)
+            lines.append((a, length, weight))
+        x = ((az + np.pi) / (2 * np.pi) * na).astype(int) % na
+        y = np.minimum((q / reach * (nq - 1)).astype(int), nq - 1)
+        v = np.minimum(table[y, x], 1.0) * (q < reach)
+        v *= np.clip(0.75 + 0.9 * self.fine[idx] + 0.5 * self.rough[idx], 0.1, 1.7)
+        halo = np.exp(-(np.maximum(q - 1, 0) / 1.3) ** 2) * np.clip(0.8 + 0.7 * self.rough[idx], 0.3, 1.4)
+        self.A[idx] += ((100 * v + 32 * halo) * strength).astype(np.float32)
+        self.T[idx] -= (0.35 * np.clip(v + halo, 0, 1) * strength).astype(np.float32)
+        return lines
 
-    def secondaries(self, lat, lon, D):
-        """Clumps and radial chains of small craters thrown out by a big impact."""
+    def secondaries(self, lat, lon, D, lines):
+        """Short chains of small, stretched craters thrown out along the strongest rays: the only relief rays have."""
         rng = self.rng
         rad = D * 500 / R
-        for _ in range(rng.integers(10, 18)):
-            b, q = rng.uniform(0, 6.3), rng.uniform(1.7, 3.8)
-            for j in range(rng.integers(2, 8)):
-                la, lo = offset(lat, lon, b + rng.normal(0, 0.03), rad * (q + 0.16 * j))
-                self.crater(la, lo, float(max(2.5, D * rng.uniform(0.025, 0.06))), 0.6, ell=rng.uniform(1.2, 2), axis=b)
+        for a, length, _ in sorted(lines, key=lambda l: -l[1] * l[2])[:22]:
+            for _ in range(rng.integers(1, 4)):
+                q = rng.uniform(1.7, max(2.0, min(length, 9)))
+                size = float(max(2.5, D * rng.uniform(0.025, 0.055) * (1.2 - q / 14)))
+                for j in range(rng.integers(2, 7)):
+                    la, lo = offset(lat, lon, a + rng.normal(0, 0.012), rad * q + j * size * 800 / R)
+                    self.crater(la, lo, size * rng.uniform(0.7, 1.2), 0.6, ell=rng.uniform(1.2, 2), axis=a)
 
     # ---- basins and seas ----
     def basin(self, lat, lon, D, age, rings=(1.0,), sculpt=True):
@@ -532,20 +547,19 @@ def build(w=4096, seed=1):
 
     # landmarks: one great ray crater and two lesser ones, well apart, plus a scatter of small faint ones
     rayed = []
-    for d, strength, reach in ((U(85, 105), 1.25, 26), (U(55, 70), 0.85, 11), (U(40, 60), 0.75, 10)):
+    for d, strength, reach in ((U(85, 105), 1.0, 20), (U(55, 70), 0.8, 11), (U(40, 60), 0.7, 10)):
         for _ in range(40):
             p = tuple(float(a[0]) for a in places(rng, 1))
             if all(angle(p, o) > 1.3 for o in rayed):
                 break
         rayed.append(p)
         m.crater(p[0], p[1], d, 1.0)
-        m.secondaries(p[0], p[1], d)
-        m.rays(p[0], p[1], d, strength, reach=reach)
+        m.secondaries(p[0], p[1], d, m.rays(p[0], p[1], d, strength, reach=reach))
     for _ in range(18):
         p = tuple(float(a[0]) for a in places(rng, 1))
         d = U(5, 18)
         m.crater(p[0], p[1], d, 1.0)
-        m.rays(p[0], p[1], d, U(0.15, 0.4), reach=U(4, 7))
+        m.rays(p[0], p[1], d, U(0.2, 0.5), reach=U(4, 8))
     H, A = m.H, m.A
     H += (80 * m.fine + 40 * m.rough) * (1 - 0.85 * m.mare) * (1 - 0.6 * m.smoothing)
     d = H - np.median(H)
