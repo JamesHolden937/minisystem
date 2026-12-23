@@ -229,6 +229,8 @@ class Mun:
             self.mare[idx] *= 1 - inside * 0.8 * (D > 8)
             A[idx] += inside * fresh * 0.6 * (A[idx] < 110) * (125 - A[idx])
         H[idx] = new
+        if D > 18:
+            A[idx] += rng.normal(0, 9) * np.exp(-(r / 1.4) ** 4) * np.clip(1 + n, 0.2, 1.8) * (1 - self.mare[idx])
         bright = max(fresh - 0.8, 0) / 0.2
         if dark_halo:
             A[idx] -= 38 * np.exp(-((r - 1.2) / 0.9) ** 2)
@@ -291,16 +293,31 @@ class Mun:
         prof = -depth * (1 - smooth(0.35, 1.05, r))
         massif = np.clip(0.7 + 1.3 * self.warp2[idx] + 0.6 * self.rough[idx], 0.1, 1.7)
         peaks = 1 - np.abs(self.rough[idx])
-        for i, ring in enumerate(rings):
-            height = 6400 * age * (D / 400) ** 0.3 * (1.0 if ring == 1.0 else 0.65)
-            x = r - ring
-            prof += height * np.exp(-(x / np.where(x < 0, 0.04, 0.13 if ring >= 1 else 0.08)) ** 2) * massif * (0.7 + 0.6 * peaks ** 3)
-            self.A[idx] += (18 * age * np.exp(-((r - ring) / 0.07) ** 2) * massif).astype(np.float32)
+        side = rng.uniform(0, 6.3)                                  # oblique impact: one side stands much higher
+        lean = 1 + 0.55 * np.cos(az - side)
+        for ring in rings:
+            height = 6000 * age * (D / 400) ** 0.3 * (1.0 if ring == 1.0 else 0.6 * rng.uniform(0.7, 1.3))
+            wander, arcs = ring_noise(rng, 11, 1), ring_noise(rng, 17, 1)
+            at_ring = ring * (1 + 0.3 * (wander(az) - 0.5) + 0.07 * self.warp2[idx])
+            arc = smooth(0.22, 0.6, arcs(az + 0.2 * self.warp[idx]) + 0.25 * self.warp2[idx])
+            x = r - at_ring
+            wall = np.exp(-(x / np.where(x < 0, 0.045, 0.16 if ring >= 1 else 0.1)) ** 2)
+            prof += height * wall * arc * lean * massif * (0.5 + peaks ** 3)
+            # loose blocks and short ridges between and beyond the arcs
+            prof += 0.45 * height * np.exp(-(x / 0.2) ** 2) * smooth(0.05, 0.45, self.patchy[idx] + 0.6 * self.warp2[idx]) * peaks ** 2
+            self.A[idx] += (16 * age * wall * arc * massif).astype(np.float32)
         if sculpt:
             furrow = ring_noise(rng, 200, 1)
             f = furrow(az + 0.09 * self.warp2[idx]) - 0.5
             prof += 4200 * age * f * smooth(0.95, 1.2, r) * (1 - smooth(1.4, 2.6, r)) * np.clip(0.6 + self.warp[idx], 0, 1.3)
-        blanket = smooth(0.95, 1.1, r) * (1 - smooth(1.5, 2.5, r))
+        lobes = ring_noise(rng, 23, 1)(az + 0.15 * self.warp[idx])
+        blanket = smooth(0.95, 1.1, r) * (1 - smooth(1.5, 2.5, r / (0.6 + 0.8 * lobes)))
+        # the ejecta is rock from its own depth: each great impact leaves a province of its own tone and hue
+        province = smooth(0.8, 1.1, r) * (1 - smooth(1.3, 2.6, r / (0.5 + lobes) * (1 + 0.2 * self.warp2[idx])))
+        province *= np.clip(0.8 + 1.4 * self.patchy[idx] + 0.5 * self.warp2[idx], 0, 1.3) * (1 - self.mare[idx]) * min(age, 1)
+        tone = rng.choice((-1, 1)) * rng.uniform(14, 30)
+        self.A[idx] += (tone * province).astype(np.float32)
+        self.T[idx] += (rng.choice((-1, 1)) * rng.uniform(0.3, 0.7) * province).astype(np.float32)
         prof += blanket * (500 * age * (D / 400) ** 0.3 + 380 * self.rough[idx] * age)
         erase = 0.85 * min(age, 1) * (1 - smooth(1.0, 2.0, r))
         H[idx] += (erase * (self.base[idx] - H[idx]) + prof).astype(np.float32)
@@ -593,6 +610,12 @@ def build(w=4096, seed=1):
         m.crater(p[0], p[1], d, 1.0)
         m.rays(p[0], p[1], d, U(0.2, 0.5), reach=U(4, 8))
     H, A = m.H, m.A
+    # highlands: high ground is paler, and here and there old lava buried under ejecta shows as dim patches
+    high = 1 - m.mare
+    A += 15 * np.clip((H - np.median(H)) / 4500, -1, 1) * high
+    buried = smooth(0.1, 0.3, m.noise(3.5, 6, 97, 0.65) + 0.05 * m.rough)
+    A -= 24 * buried * high
+    m.T += 0.3 * buried * high
     H += (80 * m.fine + 40 * m.rough) * (1 - 0.85 * m.mare) * (1 - 0.6 * m.smoothing)
     d = H - np.median(H)
     for side, limit in ((d > 0, H_HI - H_MID), (d < 0, H_MID - H_LO)):
