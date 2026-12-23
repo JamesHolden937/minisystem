@@ -17,6 +17,8 @@ moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
   in basins, blue-white fresh ejecta, dark ash on shores. Never seen in game.
 - Rays (user: "fix the ray systems", should they change the height map?): now many thin straight broken streaks, albedo only; their relief is chains of
   secondary craters placed along the strongest rays.
+- Seas (user: "don't look great", then "fix them"): flood() now spreads lava by connectivity from the basin over the terrain (no circular mask),
+  shallow lava is see-through, rims ghost through, lobed flows of differing tone on top; basin rings stronger. Lone basins still read round from orbit.
 - Not looked at closely: rilles, ridges, domes, the poles, the view from low altitude since iteration 3.
 - Not done: biome map, export to the game's formats and cfg (8192 wide for the heightmap), `_VC1` crater and noise mods (would sit on top),
   easter-egg and launch-site positions.

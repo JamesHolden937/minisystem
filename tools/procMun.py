@@ -22,6 +22,7 @@ D_MIN, D_MAX = 2.5, 150.  # km; wider ones are the hand-counted basins below
 BIG = 150                  # extra craters 25-130 km: a pure power law leaves too few landmarks
 H_LO, H_MID, H_HI = 4030., 11000., 20630.   # limits and median, m above the radius: about the current Mun's (x2.5)
 DEEPEN = 1.7               # crater depth and rim over the lunar values, so they read in game
+FILL = 91                  # percentile of the sagged basin floor the lava rises to
 OLD = 0.85                # share of craters formed before the maria
 
 
@@ -90,6 +91,29 @@ class Grid:
         return np.ix_(np.arange(r0, r1), cols), dist, np.arctan2(north, east)
 
 
+def connected(wet, seeds):
+    """The parts of wet joined to a seed pixel (longitude wraps)."""
+    from cupyx.scipy.ndimage import label
+    lab, n = label(cp.asarray(wet))
+    lab = cp.asnumpy(lab)
+    root = list(range(int(n) + 1))
+
+    def find(a):
+        while root[a] != a:
+            root[a] = root[root[a]]
+            a = root[a]
+        return a
+    for a, b in set(zip(lab[:, 0].tolist(), lab[:, -1].tolist())):
+        if a and b:
+            root[find(a)] = find(b)
+    root = np.array([find(a) for a in range(len(root))])
+    ids = root[lab]
+    keep = np.zeros(len(root), bool)
+    keep[ids[seeds & wet]] = True
+    keep[0] = False
+    return keep[ids]
+
+
 def smooth(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)
@@ -133,6 +157,7 @@ class Mun:
         self.A = (150 + 13 * f(2.5, 7, 30, 0.65) + 7 * f(30, 5, 40, 0.7) + 3 * ridge).astype(np.float32)
         self.T = np.clip(f(2.0, 6, 45, 0.65) * 0.9, -0.6, 0.6)      # hue: -1 bluish .. 1 rusty brown
         self.mare = np.zeros_like(self.H)
+        self.patchy = f(4, 5, 95, 0.6)
 
     def noise(self, freq, octaves, seed, gain=0.55):
         return self.g.fbm(freq, octaves, self.seed + seed, gain)
@@ -267,10 +292,10 @@ class Mun:
         massif = np.clip(0.7 + 1.3 * self.warp2[idx] + 0.6 * self.rough[idx], 0.1, 1.7)
         peaks = 1 - np.abs(self.rough[idx])
         for i, ring in enumerate(rings):
-            height = 4600 * age * (D / 400) ** 0.3 * (1.0 if ring == 1.0 else 0.65)
+            height = 6400 * age * (D / 400) ** 0.3 * (1.0 if ring == 1.0 else 0.65)
             x = r - ring
             prof += height * np.exp(-(x / np.where(x < 0, 0.04, 0.13 if ring >= 1 else 0.08)) ** 2) * massif * (0.7 + 0.6 * peaks ** 3)
-            self.A[idx] += (10 * age * np.exp(-((r - ring) / 0.07) ** 2) * massif).astype(np.float32)
+            self.A[idx] += (18 * age * np.exp(-((r - ring) / 0.07) ** 2) * massif).astype(np.float32)
         if sculpt:
             furrow = ring_noise(rng, 200, 1)
             f = furrow(az + 0.09 * self.warp2[idx]) - 0.5
@@ -288,31 +313,42 @@ class Mun:
         apron = smooth(0.95, 1.15, r) * (1 - smooth(1.3, 2.7, r))
         self.A[idx] += (26 * min(age, 1) ** 2 * apron * (spokes - 0.35) * np.clip(1 + self.warp2[idx], 0, 2) * (1 - self.mare[idx])).astype(np.float32)
 
-    def sea(self, blobs, depth, fill, tone, hue):
-        """An irregular lowland made of overlapping discs; returns it to be flooded later."""
-        H = self.H
-        q = np.full(H.shape, 9, np.float32)
-        for lat, lon, rad in blobs:
-            idx, dist, _ = self.g.patch(lat, lon, min(rad * 2.2, np.pi))
-            q[idx] = np.minimum(q[idx], dist / rad)
-        q *= 1 + 0.2 * self.warp + 0.07 * self.warp2
-        H -= (depth * smooth(1.3, 0.45, q)).astype(np.float32)
-        return q, fill, tone, hue
-
-    def flood(self, q, fill, tone, hue):
-        """Lava rises to one level over the lowland q < 1.15; higher ground stays as islands, capes and ghost rims."""
-        H = self.H
-        area = q < 0.95
-        level = np.percentile(H[area][::7], fill)
-        lava = smooth(70, -70, H - level + 18 * self.rough) * (1 - smooth(1.05, 1.2, q))
-        H += (lava * (level + 70 * self.warp + 14 * self.rough - H)).astype(np.float32)
-        self.mare[:] = np.maximum(self.mare, lava)
-        # successive flows of different tone and colour
-        flows = self.noise(7, 6, 300 + int(tone), 0.62)
-        shade = tone + 9 * smooth(0.0, 0.2, flows) - 6 * smooth(0.0, 0.2, -flows) + 5 * self.warp2 + 3 * self.rough
-        self.A += (lava * (shade - self.A)).astype(np.float32)
-        other = smooth(0.0, 0.12, self.noise(4, 6, 350 + int(tone), 0.65) + 0.04 * self.warp2)       # a second, different lava
-        self.T += (lava * (hue * (1 - 1.5 * other) + 1.2 * flows + 0.2 * self.warp2 - self.T)).astype(np.float32)
+    def flood(self, q, level, tone, hue):
+        """Lava erupts inside the basins (q < 0.7; q = distance / basin radius) and runs wherever the ground lets it: it covers what is
+        below its surface AND connected to a vent, so it follows gaps and stops against mountains. The surface drops away outside the
+        basin. Thin lava lets the old ground's colour and shape through; then separate flows are laid over it."""
+        H, rng = self.H, self.rng
+        surf = level - 1400 * smooth(0.9, 2.5, q)
+        ragged = smooth(-0.05, 0.3, self.patchy)                        # some shores crisp, others frayed or faded out
+        depth = surf - H + (12 + 230 * ragged) * self.rough
+        wet = connected((depth > 0) & (q < 2.8), q < 0.7)
+        depth = np.where(wet, depth, -1000).astype(np.float32)
+        lava = 0.3 * smooth(0, 60, depth) + 0.7 * smooth(0, 700 + 1400 * ragged, depth)      # shallow lava is see-through
+        fill = smooth(0, 90, depth)
+        H += (fill * (surf + 0.1 * (H - surf) + 45 * self.warp + 12 * self.rough - H)).astype(np.float32)       # buried rims ghost through
+        self.mare[:] = np.maximum(self.mare, smooth(0, 150, depth))
+        thin = 1 - smooth(300, 2000, depth)
+        self.A += (lava * (tone + 24 * thin + 4 * self.warp2 + 3 * self.rough - self.A)).astype(np.float32)
+        self.T += (lava * (hue + 0.15 * self.warp2 - self.T)).astype(np.float32)
+        # flows: tongues with fingered fronts, each from its own vent, younger over older
+        rows, cols = np.nonzero((lava > 0.9) & (q < 1.0))
+        if not len(rows):
+            return
+        weight = self.g.clat[rows] / self.g.clat[rows].sum()
+        for n in range(int(5 + (self.g.clat[rows].sum() * (np.pi / self.g.h) ** 2) * 60)):
+            k = rng.choice(len(rows), p=weight)
+            lat, lon = np.pi / 2 - (rows[k] + 0.5) * np.pi / self.g.h, (cols[k] + 0.5) * 2 * np.pi / self.g.w - np.pi
+            big = n < 3                                                  # a few great sheets first, tongues over them
+            length = (rng.uniform(200e3, 330e3) if big else rng.uniform(50e3, 190e3)) / R
+            ell, axis = rng.uniform(1.2, 2.6), rng.uniform(0, 6.3)
+            idx, dist, az = self.g.patch(float(lat), float(lon), length * 2)
+            r = dist / length * np.sqrt((np.cos(az - axis) / ell) ** 2 + (np.sin(az - axis) * ell ** 0.4) ** 2)
+            finger = ring_noise(rng, 90, 1)
+            r *= 1 + 0.9 * (finger(az + 0.3 * self.warp[idx]) - 0.5) + 0.4 * self.warp2[idx] + 0.13 * self.rough[idx]
+            # the vent end is faint and the front distinct: a flow reads as having run outwards
+            cover = smooth(1.05, 0.95, r) * (0.3 + 0.7 * smooth(0.1, 0.95, r)) * lava[idx]
+            self.A[idx] += (cover * (tone + ((26, -14, 40)[n] if big else rng.uniform(-24, 30)) - self.A[idx])).astype(np.float32)
+            self.T[idx] += (cover * ((-hue if n == 0 else hue + rng.uniform(-0.8, 0.8)) - self.T[idx])).astype(np.float32)
 
     # ---- lines and small volcanics ----
     def line(self, lat, lon, bearing, length, width, depth, wander, mare_only=False, curve=0.0):
@@ -456,29 +492,25 @@ def build(w=4096, seed=1):
         a = plan[i]
         near = [G for G in groups if any(angle(a[:2], plan[j][:2]) < (a[2] + plan[j][2]) * 450 / R for j in G)]
         groups = [G for G in groups if G not in near] + [sum(near, [i])]
-    bull_q = None
     for G in groups:
         q = np.full(m.H.shape, 9, np.float32)
         for i in G:
             la, lo, d = plan[i]
-            idx, dist, _ = g.patch(la, lo, d * 1100 / R)
+            idx, dist, _ = g.patch(la, lo, d * 1300 / R)
             q[idx] = np.minimum(q[idx], dist / (d * 430 / R))
         q *= 1 + 0.2 * m.warp + 0.07 * m.warp2
         level = np.percentile(m.H[q < 0.9][::7], 30)
-        w_ = smooth(1.3, 0.7, q)
-        m.H -= (w_ * (0.75 * (m.H - level) + 500)).astype(np.float32)
-        m.flood(q, 92, 78, U(0.45, 0.9) if rng.random() < 0.5 else -U(0.45, 0.9))
+        m.H -= (smooth(1.3, 0.2, q) * (0.4 * (m.H - level) + 500)).astype(np.float32)        # sag under the lava's weight
+        level = np.percentile(m.H[q < 0.9][::7], FILL)
+        warm = rng.random() < 0.5
+        m.flood(q, level, 80, U(0.25, 0.6) if warm else -U(0.25, 0.6))
     m.basin(*bull, 1.1, rings=(0.45, 0.72, 1.0, 1.4))      # strikes after the seas: its ejecta buries them
     rad = bull[2] * 500 / R                        # and a little lava wells up at its centre
     idx, dist, _ = g.patch(bull[0], bull[1], rad * 1.4)
     r = dist / rad * (1 + 0.16 * m.warp[idx] + 0.05 * m.warp2[idx])
     qb = np.full(m.H.shape, 9, np.float32)
     qb[idx] = r / 0.34
-    m.flood(qb, 70, 80, -0.6)
-    for i in flooded:                              # each basin's lava a shade of its own, soft-edged
-        la, lo, d = plan[i]
-        idx, dist, _ = g.patch(la, lo, d * 750 / R)
-        m.A[idx] += (U(-9, 9) * smooth(1.2, 0.7, dist / (d * 500 / R) * (1 + 0.25 * m.warp[idx])) * m.mare[idx]).astype(np.float32)
+    m.flood(qb, np.percentile(m.H[qb < 0.9], 70), 80, -0.4)
 
     # ridges ring the middle of a sea, graben crack its margin
     for i in flooded:
@@ -571,7 +603,7 @@ def build(w=4096, seed=1):
     cl = m.g.clat[:, None]
     print(f"seed {seed}: {n} craters in {time.time() - t0:.0f} s; lava {float((m.mare * cl).sum() / (cl.sum() * m.g.w)):.0%}; height {H.min():.0f} .. {H.max():.0f}")
     T = np.clip(m.T, -1, 1)[..., None]      # brown <-> slate blue
-    tint = np.array([1.0, 0.985, 0.955], np.float32) + T * np.array([0.10, 0.005, -0.12], np.float32)
+    tint = np.array([1.0, 0.985, 0.955], np.float32) + T * np.array([0.085, 0.004, -0.10], np.float32)
     color = np.clip(np.clip(A, 28, 250)[..., None] * tint, 0, 255).astype(np.uint8)
     return H.astype(np.float32), color
 
