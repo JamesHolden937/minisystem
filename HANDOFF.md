@@ -3,6 +3,11 @@
 Design, commands and traps: `CLAUDE.md`. How each visual layer works: `notes/visuals.md`. The long history up to 2026-12-20 (every earlier F, tilt and
 moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
+## 2026-12-23: erosion-like PQS noise for Kerbin -- offline prototype, user has not judged it
+- User: wants a better noise layer than the PQS's for the planned height maps, cheap, erosion-like, per biome; "use a simple standalone renderer, not Ksp".
+- `tools/erosion/`; method, costs, limits: `notes/procPlanets.md`, last section. Pictures: `logs/erosion/biomes_{view,top}.png`, `compare_*.png`.
+- Next, if the user likes the look: Kerbin's eroded height map (the noise needs its valleys), then a Burst PQSMod.
+
 ## 2026-12-23: procedural planets -- Mun prototype and scaling options, offline only (78f0835)
 - All findings, the user's feedback, numbers and the proposed route: **`notes/procPlanets.md`**. Read it before touching `tools/procMun.py`.
 - No decision yet on: building the export + Mun cfg and testing on a farm instance (asked, unanswered; the user had said not to test in game yet),
