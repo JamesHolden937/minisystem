@@ -3,6 +3,13 @@
 Design, commands and traps: `CLAUDE.md`. How each visual layer works: `notes/visuals.md`. The long history up to 2026-12-20 (every earlier F, tilt and
 moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
+## 2026-12-22: Duna dust storms -- repainted, installed in the live game (user has not looked yet)
+- User: "sure. write the procedural generator and get the maps. be sure to test in game" (replacing the tiny spots with Mars-like storms).
+- `tools/dustStorms.py` writes `DunaDustScattered.dds` + SDF; details in `notes/visuals.md`. Old maps: `backups/duna-dust-pre-mars/`.
+- Seen on kscale1 from 600 km (18 views), 150 km and 40 km: fronts and plumes show, headings as designed. Not looked at: from the ground, map view.
+- kscale1 and GPU memory: it needs 13.3 GB + 1 GB reserve. A temporary config (copy of `~/.config/kspfarm/config.json`, `reserve_vram_gb` 0, passed as
+  `KSPFARM_CONFIG`) gets it in. `kspfarm start` blocks until a save is loaded: load one with `kspfarm do` once the menu is up, or the start fails after 1 h.
+
 ## 2026-12-22: Duna "tiny spots" and SPVE aurora -- answered, nothing changed
 - User asked if Duna's spotty clouds are intended, and to check the SPVE aurora. Judged from the maps only (no instance fit in GPU memory).
 - Duna: the spots are stock's `DustScattered` layer, kept at stock km size and coverage (6.25x as many), so they look 2.5x smaller on the planet. Offered:

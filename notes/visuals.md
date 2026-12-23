@@ -46,6 +46,10 @@ No farm instance may run meanwhile (GPU memory). Nothing of the mods' textures g
 - **Everything without tiles** (`cloudBomb.py`): overlapping patches of the stock map itself at its km scale, chosen to follow the large-scale
   flow. Eve's colour and flow keep the stretched stock band with km-scale detail on top (`detail=150`).
 - **Kept in place at stock km size**: Laythe's pyrocumulus plumes, Duna's big dust storm (`wx_pyro`).
+- **Duna's `DustScattered` is our own** (`tools/dustStorms.py`, not stock's spots): a few Mars-like local storms (arc fronts, lumpy heads, streaked
+  plumes) near the cap edges, plus small patches. Run it directly (`PREVIEW=dir`, `SEED=n`); `GROUPS` sets places and headings. EVE shows a map mirrored
+  east-west (world lon = 282 - map lon at UT 16700), so the script mirrors its output. The raymarcher shows nothing below about 0.45 coverage, and a
+  changed map needs a game restart.
 - **Stock on purpose**: Duna's haze belt, polar fog and dust devils; `Eve_Clouds2C`; Jool's colour, `Jool_Layer1Type` and flow maps (gas-giant bands
   scale with the planet). Duna's storm flow map stays stock too (unknown format), so its vortices no longer sit exactly on the storm.
 - **SDF maps**: changed coverage needs a matching `.sdf`, or the game culls new clouds. Format (`cloudBomb.sdf()`): 40-byte header (int32

@@ -416,6 +416,12 @@ def make(name, src, size, kind):
         else:
             Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), 'RGBA').save(os.path.join(DIR, name + '.png'))
         print('wrote', name, flush=True); return
+    if kind == 'wx_dust':
+        import dustStorms
+        img = dustStorms.run(w, h)
+        write_dds(os.path.join(DIR, name + '.dds'), img)
+        write_sdf_for(name, img)
+        print('wrote', name, flush=True); return
     seed = SEED + 101 * (sum(map(ord, name)) % 997)
     a = load_gray(src, kind in ('png', 'wxpng'))
     if a.shape[1] * SIZE > w:       # stock map finer than the output can show: measure it at the output's resolution

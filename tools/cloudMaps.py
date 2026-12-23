@@ -37,7 +37,8 @@ MAPS = dict([
     m('KerbinSnow1Coverage', SVC + 'Kerbin/Snow1Coverage.dds', SML, 'bc4', ['Kerbin']),
     m('KerbinSnow2Coverage', SVC + 'Kerbin/Snow2Coverage.dds', SML, 'bc4', ['Kerbin']),
     # Duna (Duna_Dust's equatorial haze belt and the polar fog are planet-scale: stock)
-    m('DunaDustScattered', SVC + 'Duna/DustScatteredCoverage.dds', MID, 'bc4', ['Duna']),
+    # not stock's spots but Mars-like local storms, painted by dustStorms.py
+    m('DunaDustScattered', SVC + 'Duna/DustScatteredCoverage.dds', MID, 'wx_dust', ['Duna']),
     m('DunaStormCoverage', SVC + 'Duna/DunaDuststormBigCoverage.dds', BIG, 'wx_pyro', ['Duna']),
     m('DunaStormType', SVC + 'Duna/DunaDuststormBigCloudType.dds', BIG, 'wx_pyro', ['Duna']),
     m('DunaCirrus', SVC + 'Duna/DunaCirrus.dds', BIG, 'bc4', ['Duna']),
@@ -66,7 +67,7 @@ MAPS['LaytheFog']['bomb'] = dict(spacing=350)
 MAPS['LaytheFog']['suffix'] = 'PluginData/Laythe_Fog'
 MAPS['EveNoise']['suffix'] = 'PluginData/Noise'; MAPS['EveNoise2']['suffix'] = 'PluginData/Noise2'
 # Duna, Eve, Jool: spacing ~1/10 of the stock circumference; `self` = steered by the stock map's own stretched large scale
-for k, sp in (('DunaDustScattered', 200), ('DunaCirrus', 250), ('EveCoverage', 440), ('EvePerlinPillars', 440), ('EveNoise', 440),
+for k, sp in (('DunaCirrus', 250), ('EveCoverage', 440), ('EvePerlinPillars', 440), ('EveNoise', 440),
               ('EveNoise2', 440), ('JoolLayer0Type', 3770)):
     MAPS[k]['bomb'] = dict(spacing=sp, self=True)
 # Eve's colour / coverage / flow: the chevron band stays stock-stretched, detail under 150 km is patched at its km size;
