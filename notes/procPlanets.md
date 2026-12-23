@@ -59,11 +59,13 @@ heights; lumpy ones separately. Mun first. No in-game test until the user asks.
 - **What made it work:** gully depth proportional to the slope (constant depth looked like crumpled paper), and a map that already has valleys. Noise only
   sharpens and branches the map's drainage; it cannot join rivers. So the height map must come from an erosion simulation. The demo does that at 580 m/px
   (a 16k Kerbin map); its look on TPR's current map is untested.
-- **Cost**, ns per vertex, one core, C++ (gcc -O3 AVX2), without reading map and gradient: biomes about 200-450 (deserts dearest); a C++ port of Kerbin's
-  current 45-octave stack about 820. Border zones run two or more recipes. Not measured in KSP/Burst. Neither gcc nor clang vectorised it across vertices
-  by itself; a hand-written 8-wide version was not tried.
+- **Cost**, ns per vertex, one core, C++ (gcc, AVX2), without reading map and gradient: every biome 20-54 when the loop runs 8 vertices at a time
+  (deserts dearest), about 135-360 one by one. A C++ port of Kerbin's current 45-octave stack: 1390 one by one, about 820-1120 as gcc compiles it (`pow` and
+  the octave feedback stop it); 45 of its octaves fully vectorised would be about 225. Border zones run two or more recipes. Not measured in KSP/Burst.
+- To stay vectorised: everything inlined, constant octave counts, one loop per recipe, no `std::min/max` nested by reference, no unsigned-to-float
+  conversion, no `atan2f`. One of these alone costs a factor of 7. In Burst: sort a quad's vertices by biome, or run each recipe over the whole quad.
 - Compared on the same map: the current stack adds only fine grain (amplitude scaled to the biome, not the game's exact values); slope-damped fbm makes
-  lumps and pits and costs as much; undrained hollows on a 38 m grid in the mountains: 1.8 m current, 11.4 m damped, 1.5 m new, 0 real simulation.
+  lumps and pits; undrained hollows on a 38 m grid in the mountains: 1.8 m current, 11.4 m damped, 1.5 m new, 0 real simulation.
   In deserts, tundra, ice shelf and seabed the new noise has more hollows than the current stack (dunes, kettles, rifts and hills are meant to).
 - Kerbin's finest vertices are about 38 m apart (radius 1500 km, maxLevel 12, assuming 15 cells per quad side), so the smallest gullies are about 100-200 m wide; finer needs maxLevel 13+.
 - Needs from the game side: height **and slope** of the map per vertex (cubic B-spline gives both), biome weights per vertex, a plugin PQSMod (Kopernicus

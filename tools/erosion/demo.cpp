@@ -47,11 +47,11 @@ static H4 base(Biome b, const Patch& P, double x, double y, D3 p, V3 n) {
 }
 
 // ---- comparison algorithms
-static double lnGrad(int x, int y, int z, uint32_t s, double fx, double fy, double fz) {
+ERO_FN double lnGrad(int x, int y, int z, uint32_t s, double fx, double fy, double fz) {
     uint32_t h = hash3(x, y, z, s);
     return ((h & 1023) / 511.5 - 1) * fx + ((h >> 10 & 1023) / 511.5 - 1) * fy + ((h >> 20 & 1023) / 511.5 - 1) * fz;
 }
-static double perlin(double x, double y, double z, uint32_t s) {        // libnoise-style: 8 corners, doubles
+ERO_FN double perlin(double x, double y, double z, uint32_t s) {        // libnoise-style: 8 corners, doubles
     double X = floor(x), Y = floor(y), Z = floor(z), fx = x - X, fy = y - Y, fz = z - Z; int i = (int)X, j = (int)Y, k = (int)Z;
     auto q = [](double t) { return t * t * t * (t * (t * 6 - 15) + 10); };
     double u = q(fx), v = q(fy), w = q(fz), c[8];
@@ -60,7 +60,7 @@ static double perlin(double x, double y, double z, uint32_t s) {        // libno
     for (int a = 0; a < 2; a++) c[a] = c[2 * a] + (c[2 * a + 1] - c[2 * a]) * v;
     return c[0] + (c[1] - c[0]) * w;
 }
-static double ridgedMF(D3 p, double f, double lac, int oct, uint32_t s) {       // libnoise RidgedMultifractal
+ERO_FN double ridgedMF(D3 p, double f, double lac, int oct, uint32_t s) {       // libnoise RidgedMultifractal
     double v = 0, w = 1, fr = f / R;
     for (int o = 0; o < oct; o++, fr *= lac) {
         double e = 1 - fabs(perlin(p.x * fr, p.y * fr, p.z * fr, s + o)); e *= e * w; w = std::min(1.0, std::max(0.0, e * 2));
@@ -68,9 +68,9 @@ static double ridgedMF(D3 p, double f, double lac, int oct, uint32_t s) {       
     }
     return v * 1.25 - 1;
 }
-static double fbm(D3 p, double f, int oct, double pers, uint32_t s) { double v = 0, a = 1; for (int o = 0; o < oct; o++, f *= 2, a *= pers) v += a * noise(p, (float)(R / f), s + o).h; return v; }
+ERO_FN double fbm(D3 p, double f, int oct, double pers, uint32_t s) { double v = 0, a = 1; for (int o = 0; o < oct; o++, f *= 2, a *= pers) v += a * noise(p, (float)(R / f), s + o).h; return v; }
 // the layer stack Kerbin has now (TPR's three noise mods and _MiniDetail; frequencies x2.5), same octave counts. 'amp' scales it to the biome's relief
-static float stock(D3 p, float amp) {
+ERO_FN float stock(D3 p, float amp) {
     double a = (ridgedMF(p, 120, 4, 6, 1) - ridgedMF(p, 80, 4, 6, 2)) * (0.5 + 0.5 * fbm(p, 80, 4, 0.6, 3));
     double b = ridgedMF(p, 350, 2.5, 3, 4) * (0.5 + 0.5 * fbm(p, 125, 2, 0.1, 5));
     double c = (ridgedMF(p, 125, 5, 4, 6) - ridgedMF(p, 80, 4, 3, 7)) * (0.5 + 0.5 * fbm(p, 12500, 5, 0.8, 8));
@@ -78,7 +78,7 @@ static float stock(D3 p, float amp) {
     return (float)(amp * (0.5 * a + 0.05 * b + 0.04 * c + 0.25 * d));
 }
 // slope-damped fbm (Quilez): each octave weaker where the sum so far is steep
-static H4 damped(D3 p, V3 n, H4 H, float L, int oct, float a, uint32_t s) {
+ERO_FN H4 damped(D3 p, V3 n, H4 H, float L, int oct, float a, uint32_t s) {
     V3 d{0, 0, 0};
     for (int o = 0; o < oct; o++, L *= 0.5f, a *= 0.5f) {
         H4 q = noise(p, L, s + o); d = d + (q.g - n * dot(q.g, n)) * L * 0.4f;
@@ -245,6 +245,17 @@ int main(int c, char** v) {
         T("one stripe octave", [&](D3 q) { return stripes(q, 900, P.e, 5).c; });
         T("current Kerbin stack (45 octaves)", [&](D3 q) { return stock(q, 100); });
         T("damped fbm, 7 octaves", [&](D3 q) { return damped(q, n0, {0, {0, 0, 0}}, 5000, 7, 100, 5).h; });
-        for (int b = 0; b < NBIOME; b++) T(NAMES[b], [&](D3 q) { return biome((Biome)b, q, n0, {100, P.e * 0.08f}).h; });
+        std::vector<float> out(n);
+        auto B = [&](auto tag) {     // each recipe compiled for itself, so its loop can vectorise; then checked against single calls
+            constexpr Biome b = decltype(tag)::value; double best = 1e9; const D3* q = p.data(); float* o = out.data();
+            for (int r = 0; r < 7; r++) { auto t = std::chrono::steady_clock::now();
+                #pragma GCC ivdep
+                for (int i = 0; i < n; i++) o[i] = biome(b, q[i], n0, {100, P.e * 0.08f}).h;
+                asm volatile("" : : "r"(o) : "memory"); best = std::min(best, std::chrono::duration<double>(std::chrono::steady_clock::now() - t).count()); }
+            float d = 0; for (int i = 0; i < n; i += 97) { volatile double x = q[i].x; d = std::max(d, fabsf(o[i] - biome(b, {x, q[i].y, q[i].z}, n0, {100, P.e * 0.08f}).h)); }
+            printf("%-34s %7.0f ns/vertex   (max difference from single calls %.4f m)\n", NAMES[b], best / n * 1e9, d);
+        };
+#define ONE(X) B(std::integral_constant<Biome, X>())
+        ONE(Grasslands); ONE(Highlands); ONE(Mountains); ONE(Deserts); ONE(Badlands); ONE(Tundra); ONE(IceCaps); ONE(IceShelf); ONE(Shores); ONE(ColdShores); ONE(Seabed);
     }
 }

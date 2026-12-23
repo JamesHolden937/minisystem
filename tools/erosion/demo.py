@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = f"{HERE}/../../logs/erosion"; EXE = f"{OUT}/demo"
 BIOMES = "Grasslands Highlands Mountains Deserts Badlands Tundra IceCaps IceShelf Shores ColdShores Seabed".split()
 os.makedirs(OUT, exist_ok=True)
-subprocess.run(["g++", "-O3", "-march=x86-64-v3", "-ffast-math", "-fno-finite-math-only", "-fopenmp", "-std=c++17", "-o", EXE, f"{HERE}/demo.cpp"], check=True)
+subprocess.run(["g++", "-O3", "-march=x86-64-v3", "-ffast-math", "-fno-finite-math-only", "-fopenmp", "--param", "max-completely-peeled-insns=4000", "-std=c++17", "-o", EXE, f"{HERE}/demo.cpp"], check=True)
 def shot(algo, b, *a):
     f = f"{OUT}/{b}_{algo}"; subprocess.run([EXE, "render", f, algo, b, *map(str, a)], check=True); r = {}
     for k in ("view", "top"):

@@ -6,7 +6,7 @@ enum Biome { Grasslands, Highlands, Mountains, Deserts, Badlands, Tundra, IceCap
 static const char* NAMES[] = {"Grasslands", "Highlands", "Mountains", "Deserts", "Badlands", "Tundra", "IceCaps", "IceShelf", "Shores", "ColdShores", "Seabed"};
 
 // H = height and slope of the map at p, n = up. Returns the finished height.
-static inline H4 biome(Biome b, D3 p, V3 n, H4 H) {
+ERO_FN H4 biome(Biome b, D3 p, V3 n, H4 H) {
     switch (b) {
     case Grasslands: {   // rain and creeping soil: rounded hills, sparse V-shaped stream valleys
         H = flat(add(H, noise(p, 2600, 11), 22), n);

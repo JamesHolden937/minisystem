@@ -9,34 +9,41 @@
 #include <cmath>
 #include <cstdint>
 #include <algorithm>
+#define ERO_FN static inline __attribute__((always_inline))   // inlined whole, so the compiler can run 8 vertices per instruction
+#define ERO_UNROLL _Pragma("GCC unroll 8")
 namespace ero {
 struct V3 { float x, y, z; };
-static inline V3 operator+(V3 a, V3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
-static inline V3 operator-(V3 a, V3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
-static inline V3 operator*(V3 a, float s) { return {a.x * s, a.y * s, a.z * s}; }
-static inline float dot(V3 a, V3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-static inline V3 cross(V3 a, V3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
-static inline float len(V3 a) { return sqrtf(dot(a, a)); }
-static inline V3 unit(V3 a) { return a * (1.f / (len(a) + 1e-12f)); }
-static inline float clamp01(float x) { return std::min(1.f, std::max(0.f, x)); }
-static inline float mix(float a, float b, float t) { return a + (b - a) * t; }
-static inline float smooth(float a, float b, float x) { float t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }
+ERO_FN V3 operator+(V3 a, V3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+ERO_FN V3 operator-(V3 a, V3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+ERO_FN V3 operator*(V3 a, float s) { return {a.x * s, a.y * s, a.z * s}; }
+ERO_FN float dot(V3 a, V3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+ERO_FN V3 cross(V3 a, V3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+ERO_FN float len(V3 a) { return sqrtf(dot(a, a)); }
+ERO_FN V3 unit(V3 a) { return a * (1.f / (len(a) + 1e-12f)); }
+ERO_FN float clamp01(float x) { x = x > 0 ? x : 0; return x < 1 ? x : 1; }
+ERO_FN float mix(float a, float b, float t) { return a + (b - a) * t; }
+ERO_FN float smooth(float a, float b, float x) { float t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }
 struct D3 { double x, y, z; };
 struct H4 { float h; V3 g; };                       // height (m) and its gradient (m/m), tangent to the sphere
 
-static inline uint32_t hash3(int x, int y, int z, uint32_t seed) {
+ERO_FN uint32_t hash3(int x, int y, int z, uint32_t seed) {
     uint32_t h = (uint32_t)x * 73856093u ^ (uint32_t)y * 19349663u ^ (uint32_t)z * 83492791u ^ seed * 2654435761u;
     h ^= h >> 15; h *= 0x7feb352du; h ^= h >> 14; h *= 0x846ca68bu; h ^= h >> 16;
     return h;
 }
 // sin and cos of 2 pi t, error < 1e-3
-static inline void sincosTurn(float t, float& s, float& c) {
+ERO_FN void sincosTurn(float t, float& s, float& c) {
     auto w = [](float x) { x -= floorf(x + 0.5f); float y = 8 * x - 16 * x * fabsf(x); return y * (0.775f + 0.225f * fabsf(y)); };
     s = w(t); c = w(t + 0.25f);
 }
+// angle of (c, s) in turns, 0..1, error < 1e-3
+ERO_FN float turn(float s, float c) {
+    float a = fabsf(c), b = fabsf(s), lo = std::min(a, b), hi = std::max(a, b) + 1e-9f, q = lo / hi, t = q * (0.125f + 0.0435f * (1 - q));
+    t = b > a ? 0.25f - t : t; t = c < 0 ? 0.5f - t : t; return s < 0 ? 1 - t : t;
+}
 // the 4 corners of the simplex cell around q: offsets d[], lattice hashes h[]
 struct Cell { V3 d[4]; uint32_t h[4]; };
-static inline Cell cell(D3 p, float invL, uint32_t seed) {
+ERO_FN Cell cell(D3 p, float invL, uint32_t seed) {
     double x = p.x * invL, y = p.y * invL, z = p.z * invL, s = (x + y + z) * (1.0 / 3);
     double fi = std::floor(x + s), fj = std::floor(y + s), fk = std::floor(z + s), t = (fi + fj + fk) * (1.0 / 6);
     int i = (int)fi, j = (int)fj, k = (int)fk;
@@ -54,10 +61,10 @@ static inline Cell cell(D3 p, float invL, uint32_t seed) {
     return c;
 }
 // gradient noise, about -1..1, with its gradient per metre
-static inline H4 noise(D3 p, float L, uint32_t seed) {
+ERO_FN H4 noise(D3 p, float L, uint32_t seed) {
     Cell c = cell(p, 1 / L, seed);
     float v = 0; V3 g{0, 0, 0};
-    for (int n = 0; n < 4; n++) {
+    ERO_UNROLL for (int n = 0; n < 4; n++) {
         uint32_t h = c.h[n];
         V3 r{(float)(h & 1023) * (2.f / 1023) - 1, (float)(h >> 10 & 1023) * (2.f / 1023) - 1, (float)(h >> 20 & 1023) * (2.f / 1023) - 1};
         float w = std::max(0.f, 0.5f - dot(c.d[n], c.d[n])), w2 = w * w, w4 = w2 * w2, e = dot(r, c.d[n]);
@@ -71,12 +78,12 @@ static inline H4 noise(D3 p, float L, uint32_t seed) {
 // which is what makes them fork and join instead of fading.
 struct Phase { float c, s, m; };
 static const float STRIPES = 1.5f;                  // waves per lattice unit: more = longer, more parallel stripes
-static inline Phase stripes(D3 p, float L, V3 across, uint32_t seed) {
+ERO_FN Phase stripes(D3 p, float L, V3 across, uint32_t seed) {
     Cell c = cell(p, 1 / (L * STRIPES), seed);
     float C = 0, S = 0, W = 0;
-    for (int n = 0; n < 4; n++) {
+    ERO_UNROLL for (int n = 0; n < 4; n++) {
         float w = std::max(0.f, 0.5f - dot(c.d[n], c.d[n])); w *= w * w;
-        float s, k; sincosTurn(dot(c.d[n], across) * STRIPES + (float)(c.h[n] >> 8) * (1.f / 16777216), s, k);
+        float s, k; sincosTurn(dot(c.d[n], across) * STRIPES + (float)(int)(c.h[n] >> 8) * (1.f / 16777216), s, k);
         C += w * k; S += w * s; W += w;
     }
     float q = 1 / sqrtf(C * C + S * S + 0.07f * W * W + 1e-18f);
@@ -92,9 +99,9 @@ struct Gully {
     float cap;       // slope beyond which gullies grow no deeper
     float mask;      // 0..1: keep small gullies off the crests and floors of larger ones
 };
-static inline H4 gullies(D3 p, V3 n, H4 H, const Gully& G, uint32_t seed, float amount = 1) {
+ERO_FN H4 gullies(D3 p, V3 n, H4 H, const Gully& G, uint32_t seed, float amount = 1) {
     float L = G.L, a = G.depth * G.L * 0.32f * amount, m = 1;
-    for (int o = 0; o < G.oct; o++) {
+    ERO_UNROLL for (int o = 0; o < G.oct; o++) {
         float gm = len(H.g);
         V3 side = cross(n, H.g) * (1 / (gm + 1e-9f));
         Phase f = stripes(p, L, side, seed + o);
@@ -109,12 +116,12 @@ static inline H4 gullies(D3 p, V3 n, H4 H, const Gully& G, uint32_t seed, float 
     }
     return H;
 }
-static inline H4 add(H4 a, H4 b, float k) { return {a.h + b.h * k, a.g + b.g * k}; }
-static inline H4 flat(H4 a, V3 n) { a.g = a.g - n * dot(a.g, n); return a; }
+ERO_FN H4 add(H4 a, H4 b, float k) { return {a.h + b.h * k, a.g + b.g * k}; }
+ERO_FN H4 flat(H4 a, V3 n) { a.g = a.g - n * dot(a.g, n); return a; }
 // asymmetric waves (dunes, sastrugi): 'wind' = unit vector downwind, 'lee' = share of a wave taken by the steep downwind side
-static inline H4 waves(D3 p, H4 H, V3 wind, float L, float height, float lee, uint32_t seed) {
+ERO_FN H4 waves(D3 p, H4 H, V3 wind, float L, float height, float lee, uint32_t seed) {
     Phase f = stripes(p, L, wind, seed);
-    float t = atan2f(f.s, f.c) * (1 / 6.2832f); t -= floorf(t);
+    float t = turn(f.s, f.c);
     float up = t / (1 - lee), dn = (1 - t) / lee, x = std::min(up, dn);
     float y = x * x * (1.6f - 0.6f * x);
     float k = height * f.m;
@@ -123,16 +130,16 @@ static inline H4 waves(D3 p, H4 H, V3 wind, float L, float height, float lee, ui
     return H;
 }
 // hard and soft rock beds: cliffs and benches at the same altitude across a region
-static inline H4 strata(H4 H, float bed, float shift, float hard) {
+ERO_FN H4 strata(H4 H, float bed, float shift, float hard) {
     float t = (H.h + shift) / bed, i = floorf(t), f = t - i;
     uint32_t r = hash3((int)i, 7, 3, 99);
-    float k = hard * (0.45f + 0.55f * (float)(r & 255) / 255), c = 0.35f + 0.4f * (float)(r >> 8 & 255) / 255, w = 0.13f;
+    float k = hard * (0.45f + 0.55f / 255 * (float)(int)(r & 255)), c = 0.35f + 0.4f / 255 * (float)(int)(r >> 8 & 255), w = 0.13f;
     float x = clamp01((f - c + w) / (2 * w)), y = x * x * (3 - 2 * x);
     H.h += k * (y - f) * bed;
     H.g = H.g * (1 - k + k * 6 * x * (1 - x) / (2 * w));
     return H;
 }
-static inline V3 heading(V3 n, float deg) {          // unit tangent, degrees clockwise from north (y axis = pole)
+ERO_FN V3 heading(V3 n, float deg) {          // unit tangent, degrees clockwise from north (y axis = pole)
     V3 e = unit(cross({0, 1, 0}, n)), N = cross(n, e); float s, c; sincosTurn(deg / 360, s, c); return N * c + e * s;
 }
 }
