@@ -3,9 +3,9 @@
 
   .venv/bin/python tools/procMun.py [--w 4096] [--seed 1]   -> logs/procMun/mun.npz (height, color; row 0 = north, lon -180 left)
 
-Order, oldest first: highlands, one huge far-side basin, the great sea's lowland, multi-ring basins, old craters, lava (seas fill the low
-ground, so old rims survive as ghost rings and islands), wrinkle ridges, domes, rilles, young craters and their secondaries, chains, rays.
---seed moves and reshapes everything.
+Composition: seas in one connected cluster on the near side, even highlands, hardly any lava on the far side; few landmarks that stand out.
+Order, oldest first: highlands, one huge far-side basin, older basins, old craters, one showcase ringed basin, lava, ridges and rilles, young
+craters, rays. --seed moves and reshapes everything.
 Crater shapes follow lunar measurements (Pike 1977); Mun's surface gravity equals the Moon's, so the simple/complex transition is kept.
 """
 import argparse
@@ -22,7 +22,7 @@ D_MIN, D_MAX = 2.5, 150.  # km; wider ones are the hand-counted basins below
 BIG = 150                  # extra craters 25-130 km: a pure power law leaves too few landmarks
 H_LO, H_MID, H_HI = 4030., 11000., 20630.   # limits and median, m above the radius: about the current Mun's (x2.5)
 DEEPEN = 1.7               # crater depth and rim over the lunar values, so they read in game
-OLD = 0.65                # share of craters formed before the maria
+OLD = 0.85                # share of craters formed before the maria
 
 
 def noise3(x, y, z, seed):
@@ -129,13 +129,13 @@ class Mun:
         H = 6500 * f(1.3, 4, 10, 0.5) + 2200 * f(5, 7, 20) - 1400 * nearside
         ridge = 1 - 2 * np.abs(f(20, 5, 80, 0.6))
         rugged = np.clip(0.45 + 2.8 * f(2.6, 5, 90), 0, 1.5)
-        H += 1300 * (ridge - ridge.mean()) * rugged
+        H += 600 * (ridge - ridge.mean()) * rugged
         ridge2 = 1 - np.abs(f(8, 4, 85, 0.5))
-        H += 1800 * (ridge2 ** 3 - (ridge2 ** 3).mean()) * np.clip(3 * f(3, 3, 95), 0, 1)     # mountain chains
+        H += 450 * (ridge2 ** 3 - (ridge2 ** 3).mean()) * np.clip(3 * f(3, 3, 95), 0, 1)     # mountain chains
         self.H = H.astype(np.float32)
         self.smoothing = np.clip(1 - rugged, 0, 1)
-        self.A = (152 + 34 * f(2.5, 7, 30, 0.65) + 16 * f(30, 5, 40, 0.7) + 9 * ridge).astype(np.float32)
-        self.T = f(3.5, 5, 45, 0.6) * 0.8      # hue: -1 bluish .. 1 brown
+        self.A = (150 + 13 * f(2.5, 7, 30, 0.65) + 7 * f(30, 5, 40, 0.7) + 3 * ridge).astype(np.float32)
+        self.T = f(3.5, 5, 45, 0.6) * 0.25      # hue: -1 bluish .. 1 brown
         self.mare = np.zeros_like(self.H)
 
     def noise(self, freq, octaves, seed, gain=0.55):
@@ -208,11 +208,11 @@ class Mun:
             self.mare[idx] *= 1 - inside * 0.8 * (D > 8)
             A[idx] += inside * fresh * 0.6 * (A[idx] < 110) * (125 - A[idx])
         H[idx] = new
-        bright = max(fresh - 0.65, 0) / 0.35
+        bright = max(fresh - 0.8, 0) / 0.2
         if dark_halo:
             A[idx] -= 38 * np.exp(-((r - 1.2) / 0.9) ** 2)
         elif bright:
-            A[idx] += 34 * bright * np.exp(-(np.maximum(r - 0.8, 0) / 0.9) ** 2) * np.clip(1 + 1.2 * n + self.fine[idx], 0.2, 2)
+            A[idx] += 22 * bright * np.exp(-(np.maximum(r - 0.8, 0) / 0.9) ** 2) * np.clip(1 + 1.2 * n + self.fine[idx], 0.2, 2)
 
     def rays(self, lat, lon, D, strength=1.0, reach=14, oblique=None):
         """Bright ray system: uneven in direction and length, broken into blotches; oblique = bearing with no rays (low-angle impact)."""
@@ -257,7 +257,7 @@ class Mun:
             height = 4600 * age * (D / 400) ** 0.3 * (1.0 if ring == 1.0 else 0.65)
             x = r - ring
             prof += height * np.exp(-(x / np.where(x < 0, 0.04, 0.13 if ring >= 1 else 0.08)) ** 2) * massif * (0.7 + 0.6 * peaks ** 3)
-            self.A[idx] += (20 * age * np.exp(-((r - ring) / 0.07) ** 2) * massif).astype(np.float32)
+            self.A[idx] += (10 * age * np.exp(-((r - ring) / 0.07) ** 2) * massif).astype(np.float32)
         if sculpt:
             furrow = ring_noise(rng, 200, 1)
             f = furrow(az + 0.09 * self.warp2[idx]) - 0.5
@@ -273,7 +273,7 @@ class Mun:
         for lat, lon, rad in blobs:
             idx, dist, _ = self.g.patch(lat, lon, min(rad * 2.2, np.pi))
             q[idx] = np.minimum(q[idx], dist / rad)
-        q *= 1 + 0.42 * self.warp + 0.22 * self.warp2
+        q *= 1 + 0.2 * self.warp + 0.07 * self.warp2
         H -= (depth * smooth(1.3, 0.45, q)).astype(np.float32)
         return q, fill, tone, hue
 
@@ -282,14 +282,14 @@ class Mun:
         H = self.H
         area = q < 0.95
         level = np.percentile(H[area][::7], fill)
-        lava = smooth(70, -70, H - level + 110 * self.rough + 60 * self.fine) * (1 - smooth(1.05, 1.2, q))
+        lava = smooth(70, -70, H - level + 40 * self.rough) * (1 - smooth(1.05, 1.2, q))
         H += (lava * (level + 70 * self.warp + 14 * self.rough - H)).astype(np.float32)
         self.mare[:] = np.maximum(self.mare, lava)
         # successive flows of different tone and colour
         flows = self.noise(7, 6, 300 + int(tone), 0.62)
-        shade = tone + 30 * smooth(0.02, 0.10, flows) - 14 * smooth(0.04, 0.12, -flows) + 22 * self.warp2 + 10 * self.rough
+        shade = tone + 9 * smooth(0.0, 0.2, flows) - 6 * smooth(0.0, 0.2, -flows) + 5 * self.warp2 + 3 * self.rough
         self.A += (lava * (shade - self.A)).astype(np.float32)
-        self.T += (lava * (hue + 1.2 * flows - self.T)).astype(np.float32)
+        self.T += (lava * (hue + 0.4 * flows - self.T)).astype(np.float32)
 
     # ---- lines and small volcanics ----
     def line(self, lat, lon, bearing, length, width, depth, wander, mare_only=False):
@@ -332,15 +332,6 @@ class Mun:
                     break
         return pts
 
-    def swirl(self, lat, lon, D):
-        rad = D * 500 / R
-        idx, dist, az = self.g.patch(lat, lon, rad * 3)
-        r = dist / rad
-        a = self.rng.uniform(0, 6.3)
-        across = r * np.sin(az - a) * 2.2 + 2.5 * self.warp[idx] + 0.8 * self.warp2[idx]
-        bands = np.sin(3 * across)
-        self.A[idx] += (48 * smooth(0.2, 1.0, bands) * np.exp(-(r / 1.3) ** 2)).astype(np.float32)
-
 
 def sizes(rng, n, dmin, dmax):
     """Diameters from N(>D) ~ D^-2, truncated."""
@@ -358,42 +349,45 @@ def build(w=4096, seed=1):
     U = rng.uniform
     deg = np.radians
 
-    # one enormous old basin on the far side
-    m.basin(deg(U(-50, -15)), deg(U(120, 200) - 360 * 0), U(850, 1000), 0.8, rings=(1.0,), sculpt=False)
-    # the great sea: a chain of discs wandering over the near side
-    lat, lon = deg(U(5, 30)), deg(U(-60, -20))
-    blobs, bearing = [(lat, lon, U(0.5, 0.62))], U(-2.2, -0.9)
-    for _ in range(5):
-        bearing += U(-0.9, 0.9)
-        lat, lon = offset(lat, lon, bearing, U(0.35, 0.55))
-        blobs.append((lat, lon, U(0.22, 0.48)))
-    seas = [m.sea(blobs, 4200, 74, 80, 0.15)]
-    # smaller seas of their own
-    for _ in range(4):
-        la, lo = deg(U(-55, 60)), deg(U(-100, 140))
-        seas.append(m.sea([(la, lo, U(0.12, 0.27))], 2600, U(55, 75), U(68, 96), U(-0.7, 0.8)))
-    # multi-ring basins, the young ones flooded in the middle
-    rings = [(deg(U(20, 45)), deg(U(-5, 30)), U(430, 540), 1.0, (0.5, 1.0, 1.38), True),     # the great mare basin
-             (deg(U(-35, -5)), deg(U(-150, -95)), U(430, 520), 1.15, (0.45, 0.72, 1.0, 1.4), False),  # bull's eye
-             (deg(U(-10, 25)), deg(U(50, 85)), U(240, 300), 0.9, (1.0,), True)]
-    for _ in range(9):
+    # one enormous old basin on the far side, its floor a shade darker
+    spa = (deg(U(-55, 25)), deg(U(140, 220)), U(850, 1000))
+    m.basin(spa[0], spa[1], spa[2], 0.8, sculpt=False)
+    idx, dist, _ = m.g.patch(spa[0], spa[1], spa[2] * 600 / R)
+    m.A[idx] -= (13 * smooth(1.2, 0.5, dist / (spa[2] * 500 / R) * (1 + 0.2 * m.warp[idx]))).astype(np.float32)
+
+    # the seas: round basins grown onto one another from a near-side start, so they read as one body
+    discs = [(deg(U(-10, 30)), deg(U(-30, 20)), U(0.34, 0.44))]
+    while len(discs) < 8:
+        la, lo, r0 = discs[int(rng.integers(len(discs)))]
+        r1 = U(0.15, 0.31)
+        la, lo = offset(la, lo, U(0, 6.3), (r0 + r1) * U(0.8, 1.05))
+        far_enough = all(np.arccos(np.clip(np.sin(la) * np.sin(a) + np.cos(la) * np.cos(a) * np.cos(lo - o), -1, 1)) > 0.55 * (r1 + b)
+                         for a, o, b in discs)
+        if far_enough and np.cos(la) * np.cos(lo) > 0.3 and abs(la) < deg(60):
+            discs.append((la, lo, r1))
+    q = np.full(m.H.shape, 9, np.float32)
+    for la, lo, rad in discs:
+        idx, dist, _ = m.g.patch(la, lo, rad * 2.2)
+        q[idx] = np.minimum(q[idx], dist / rad)
+    # the round basins' own mountain rims, broken where a neighbour overlaps
+    for la, lo, rad in discs:
+        idx, dist, _ = m.g.patch(la, lo, rad * 1.7)
+        r = dist / rad * (1 + 0.16 * m.warp[idx] + 0.05 * m.warp2[idx])
+        rim = 1700 * np.exp(-((r - 1.05) / np.where(r < 1.05, 0.07, 0.2)) ** 2) * smooth(0.8, 1.15, q[idx])
+        m.H[idx] += (rim * np.clip(0.8 + m.warp2[idx] + 0.5 * m.rough[idx], 0, 1.6)).astype(np.float32)
+    q = q * (1 + 0.2 * m.warp + 0.07 * m.warp2)
+    w_ = smooth(1.3, 0.8, q)
+    m.H -= (w_ * (0.93 * m.H + 2800)).astype(np.float32)      # level the old relief under the seas, so one lava level covers them
+    seas = [(q, 93, 78, U(-0.25, 0.15))]
+
+    # one showcase ringed basin away from the seas, a few older ones that only shape the highlands
+    while True:
+        bull = (deg(U(-40, 30)), deg(U(75, 130) * rng.choice((-1, 1))), U(400, 500))
+        if q[min(int((np.pi / 2 - bull[0]) / np.pi * m.g.h), m.g.h - 1), int((bull[1] + np.pi) / (2 * np.pi) * m.g.w) % m.g.w] > 2:
+            break
+    for _ in range(7):
         la, lo = places(rng, 1)
-        rings.append((float(la[0]), float(lo[0]), float(sizes(rng, 1, 150, 340)[0]), U(0.45, 0.8), (1.0,), False))
-    for i, (la, lo, D, age, rr, filled) in enumerate(rings):
-        if i > 1:
-            m.basin(la, lo, D, age, rings=rr, sculpt=i < 5)
-    for i, (la, lo, D, age, rr, filled) in enumerate(rings):
-        rad = D * 500 / R
-        if i == 1:     # only the centre and one trough of the bull's eye
-            idx, dist, _ = m.g.patch(la, lo, rad * 1.4)
-            rr_ = dist / rad * (1 + 0.16 * m.warp[idx] + 0.05 * m.warp2[idx])     # the same warp as the rings
-            q = np.full(m.H.shape, 9, np.float32)
-            q[idx] = np.minimum(rr_ / 0.34, np.abs(rr_ - 0.86) / 0.11) + 0.3 * np.abs(m.warp2[idx])
-            for other, *_ in seas:          # no other sea may drown the rings
-                other[idx] = np.where(rr_ < 1.3, 9, other[idx])
-            seas.append((q, 62, 70, -0.3))
-        elif filled or (abs(lo) < 1.8 and rng.random() < 0.45):
-            seas.append(m.sea([(la, lo, rad * (0.85 if i == 0 else 0.6))], 700, 82 if filled else 60, U(70, 92), U(-0.6, 0.6)))
+        m.basin(float(la[0]), float(lo[0]), float(sizes(rng, 1, 150, 320)[0]), U(0.4, 0.7), sculpt=False)
 
     area = 4 * np.pi * (R / 1000) ** 2
     n = int(DENSITY * area * (D_MIN ** -2 - D_MAX ** -2))
@@ -410,66 +404,66 @@ def build(w=4096, seed=1):
         k = rng.random()
         ell = U(1.25, 1.8) if k < 0.04 else 1.0
         m.crater(float(lat[i]), float(lon[i]), d, float(f), ell=ell, axis=U(0, 6.3),
-                 flooded=14 < d and k > 0.975, fractured=30 < d < 110 and 0.86 < k < 0.89, dark_halo=d < 12 and 0.5 < k < 0.515)
+                 flooded=14 < d and k > 0.992, fractured=30 < d < 110 and 0.88 < k < 0.89)
         if 12 < d and 0.90 < k < 0.93:                     # doublet
             la, lo = offset(float(lat[i]), float(lon[i]), U(0, 6.3), d * 420 / R)
             m.crater(la, lo, d * U(0.7, 1), float(f))
 
     for i in range(nold):
         stamp(i, min(fresh[i], 0.6))
-    for la, lo, D0, age, rr, _ in rings[:2]:
-        m.basin(la, lo, D0, age, rings=rr)
+    m.basin(bull[0], bull[1], bull[2], 1.1, rings=(0.45, 0.72, 1.0, 1.4))
+    rad = bull[2] * 500 / R
+    idx, dist, _ = m.g.patch(bull[0], bull[1], rad * 1.4)
+    r = dist / rad * (1 + 0.16 * m.warp[idx] + 0.05 * m.warp2[idx])     # the same warp as the rings
+    qb = np.full(m.H.shape, 9, np.float32)
+    qb[idx] = r / 0.34
+    seas.append((qb, 70, 80, -0.2))
     for s in seas:
         m.flood(*s)
+    for la, lo, rad in discs:       # each basin's lava a shade of its own, soft-edged
+        idx, dist, _ = m.g.patch(la, lo, rad * 1.5)
+        m.A[idx] += (U(-9, 9) * smooth(1.2, 0.7, dist / rad * (1 + 0.25 * m.warp[idx])) * m.mare[idx]).astype(np.float32)
 
-    # wrinkle ridges, volcanic domes, rilles: features of the seas
-    for la, lo in m.mare_points(150):
-        m.line(la, lo, U(0, 6.3), U(30, 160), U(6, 11), -U(350, 700), 0.09, mare_only=True)
-    for la, lo in m.mare_points(9):
-        for _ in range(rng.integers(3, 14)):
-            a, b = offset(la, lo, U(0, 6.3), U(0, 60e3) / R)
-            d = U(5, 16)
+    # wrinkle ridges, a few domes, rilles
+    for la, lo in m.mare_points(70):
+        m.line(la, lo, U(0, 6.3), U(40, 160), U(6, 11), -U(250, 500), 0.09, mare_only=True)
+    for la, lo in m.mare_points(3):
+        for _ in range(rng.integers(3, 9)):
+            a, b = offset(la, lo, U(0, 6.3), U(0, 50e3) / R)
+            d = U(6, 14)
             idx, dist, _ = m.g.patch(a, b, d * 1000 / R)
-            r = dist / (d * 500 / R)
-            m.H[idx] += (U(200, 600) * np.exp(-r ** 4) - U(100, 300) * np.exp(-(r / 0.25) ** 2) * (d > 9)).astype(np.float32)
-    for la, lo in m.mare_points(26):                                  # sinuous rilles
-        m.line(la, lo, U(0, 6.3), U(80, 320), U(3.5, 6), U(600, 1100), 0.22)
-    for _ in range(22):                                               # straight graben, often in pairs
+            m.H[idx] += (U(200, 500) * np.exp(-(dist / (d * 500 / R)) ** 4)).astype(np.float32)
+    for la, lo in m.mare_points(9):
+        m.line(la, lo, U(0, 6.3), U(80, 260), U(3.5, 5), U(500, 900), 0.2)
+    for _ in range(6):
         la, lo = (float(a[0]) for a in places(rng, 1))
-        b, L, wdt = U(0, 6.3), U(100, 420), U(4, 7)
-        m.line(la, lo, b, L, wdt, U(500, 900), 0.004)
-        if rng.random() < 0.5:
-            m.line(*offset(la, lo, b + np.pi / 2, U(12e3, 25e3) / R), b, L * U(0.5, 1), wdt, U(400, 700), 0.004)
+        m.line(la, lo, U(0, 6.3), U(120, 350), U(4, 6), U(400, 700), 0.004)
 
     for i in range(nold, n):
         stamp(i, fresh[i])
 
-    # landmarks: great young craters with ejecta, secondaries and rays
-    for k in range(5):
-        la, lo = deg(U(-55, 55)), deg(U(-180, 180) if k > 1 else U(-70, 70))
-        d = U(70, 120) if k < 2 else U(35, 75)
+    # landmarks: one great ray crater, two lesser ones, a scatter of small faint ones
+    for k, (d, strength, reach) in enumerate(((U(80, 100), 0.8, 26), (U(50, 70), 0.5, 10), (U(40, 60), 0.45, 9))):
+        la = deg(U(25, 55) * rng.choice((-1, 1)))
+        lo = deg(U(-60, 60) if k < 2 else U(110, 250))
         m.crater(la, lo, d, 1.0)
         m.secondaries(la, lo, d)
-        m.rays(la, lo, d, 1.0 if k < 3 else 0.7, reach=U(10, 18), oblique=U(0, 6.3) if k == 2 else None)
-    for _ in range(45):     # many faint and small ray craters
+        m.rays(la, lo, d, strength, reach=reach)
+    for _ in range(18):
         la, lo = (float(a[0]) for a in places(rng, 1))
-        d = U(5, 22)
+        d = U(5, 18)
         m.crater(la, lo, d, 1.0)
-        m.rays(la, lo, d, U(0.25, 0.7), reach=U(5, 10))
-    # crater chains
-    for _ in range(9):
+        m.rays(la, lo, d, U(0.15, 0.4), reach=U(4, 7))
+    for _ in range(3):      # crater chains
         la, lo = (float(a[0]) for a in places(rng, 1))
-        b, d = U(0, 6.3), U(5, 11)
-        for j in range(rng.integers(7, 20)):
+        b, d = U(0, 6.3), U(5, 9)
+        for j in range(rng.integers(7, 16)):
             a, o = offset(la, lo, b + rng.normal(0, 0.02), (j + U(-0.35, 0.35)) * d * 850 / R)
             if rng.random() < 0.85:
                 m.crater(a, o, d * U(0.4, 1.3), U(0.4, 0.8), ell=U(1, 1.5), axis=b)
-    for _ in range(2):
-        la, lo = (float(a[0]) for a in places(rng, 1))
-        m.swirl(la, lo, U(25, 45))
 
     H, A = m.H, m.A
-    H += (130 * m.fine + 70 * m.rough) * (1 - 0.85 * m.mare) * (1 - 0.6 * m.smoothing)
+    H += (80 * m.fine + 40 * m.rough) * (1 - 0.85 * m.mare) * (1 - 0.6 * m.smoothing)
     d = H - np.median(H)
     for side, limit in ((d > 0, H_HI - H_MID), (d < 0, H_MID - H_LO)):
         knee = 0.55 * limit
