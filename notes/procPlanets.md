@@ -83,3 +83,6 @@ heights; lumpy ones separately. Mun first. No in-game test until the user asks.
 - TPR's Ike has an equatorial bulge (`VertexHeightOblate`, 5.6 km, pow 20): same mod could make the Dres ridge; remove it from Ike then.
 - Stock reference pictures: `logs/stockTour/` (not in git): stock size, Parallax + Scatterer, no clouds, no TPR. Remake: `tools/farm/stock0.toml`, `stockTour.py`,
   `contactSheet.py`. stock0 uses under 4 GB of GPU memory at the space centre; kspfarm refused it until a run had measured it (user: "just run it").
+- User's reactions to the stock pictures (2026-12-23): Gilly looks like a mini Bop and solid, should almost certainly not be solid; coastlines on all ocean
+  worlds "really dull"; Duna "could definitely use shield volcanoes"; Dres and Vall "really need help"; Pol and Ike ok but unclear what they are meant to be;
+  Moho "just looks like a dirt ball".
