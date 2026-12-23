@@ -131,7 +131,7 @@ class Mun:
         self.H = H.astype(np.float32)
         self.smoothing = np.clip(1 - rugged, 0, 1)
         self.A = (150 + 13 * f(2.5, 7, 30, 0.65) + 7 * f(30, 5, 40, 0.7) + 3 * ridge).astype(np.float32)
-        self.T = f(3.5, 5, 45, 0.6) * 0.25      # hue: -1 bluish .. 1 brown
+        self.T = np.clip(f(2.0, 6, 45, 0.65) * 0.9, -0.6, 0.6)      # hue: -1 bluish .. 1 rusty brown
         self.mare = np.zeros_like(self.H)
 
     def noise(self, freq, octaves, seed, gain=0.55):
@@ -208,6 +208,7 @@ class Mun:
         if dark_halo:
             A[idx] -= 38 * np.exp(-((r - 1.2) / 0.9) ** 2)
         elif bright:
+            self.T[idx] -= 0.7 * bright * np.exp(-(np.maximum(r - 0.8, 0) / 0.8) ** 2)
             A[idx] += 22 * bright * np.exp(-(np.maximum(r - 0.8, 0) / 0.9) ** 2) * np.clip(1 + 1.2 * n + self.fine[idx], 0.2, 2)
 
     def rays(self, lat, lon, D, strength=1.0, reach=14, oblique=None):
@@ -227,6 +228,7 @@ class Mun:
             keep = smooth(0.3, 1.0, np.abs(np.angle(np.exp(1j * (az - oblique)))))
             v, halo = v * keep, halo * (0.4 + 0.6 * keep)
         self.A[idx] += (165 * v + 0.7 * halo) * strength
+        self.T[idx] -= 0.6 * np.clip(2 * v, 0, 1) * strength
 
     def secondaries(self, lat, lon, D):
         """Clumps and radial chains of small craters thrown out by a big impact."""
@@ -263,6 +265,7 @@ class Mun:
         erase = 0.85 * min(age, 1) * (1 - smooth(1.0, 2.0, r))
         H[idx] += (erase * (self.base[idx] - H[idx]) + prof).astype(np.float32)
         self.base[idx] += (-depth * (1 - smooth(0.35, 1.05, r))).astype(np.float32)
+        self.T[idx] += (0.8 * erase * (-0.35 - self.T[idx] + 0.5 * self.warp2[idx])).astype(np.float32)
         cover = erase * self.mare[idx]
         self.A[idx] += (cover * (146 - self.A[idx])).astype(np.float32)
         self.mare[idx] *= 1 - erase
@@ -293,7 +296,8 @@ class Mun:
         flows = self.noise(7, 6, 300 + int(tone), 0.62)
         shade = tone + 9 * smooth(0.0, 0.2, flows) - 6 * smooth(0.0, 0.2, -flows) + 5 * self.warp2 + 3 * self.rough
         self.A += (lava * (shade - self.A)).astype(np.float32)
-        self.T += (lava * (hue + 0.4 * flows - self.T)).astype(np.float32)
+        other = smooth(0.0, 0.12, self.noise(4, 6, 350 + int(tone), 0.65) + 0.04 * self.warp2)       # a second, different lava
+        self.T += (lava * (hue * (1 - 1.5 * other) + 1.2 * flows + 0.2 * self.warp2 - self.T)).astype(np.float32)
 
     # ---- lines and small volcanics ----
     def line(self, lat, lon, bearing, length, width, depth, wander, mare_only=False, curve=0.0):
@@ -448,14 +452,14 @@ def build(w=4096, seed=1):
         level = np.percentile(m.H[q < 0.9][::7], 30)
         w_ = smooth(1.3, 0.7, q)
         m.H -= (w_ * (0.75 * (m.H - level) + 500)).astype(np.float32)
-        m.flood(q, 92, 78, U(-0.25, 0.2))
+        m.flood(q, 92, 78, U(0.45, 0.9) if rng.random() < 0.5 else -U(0.45, 0.9))
     m.basin(*bull, 1.1, rings=(0.45, 0.72, 1.0, 1.4))      # strikes after the seas: its ejecta buries them
     rad = bull[2] * 500 / R                        # and a little lava wells up at its centre
     idx, dist, _ = g.patch(bull[0], bull[1], rad * 1.4)
     r = dist / rad * (1 + 0.16 * m.warp[idx] + 0.05 * m.warp2[idx])
     qb = np.full(m.H.shape, 9, np.float32)
     qb[idx] = r / 0.34
-    m.flood(qb, 70, 80, -0.2)
+    m.flood(qb, 70, 80, -0.6)
     for i in flooded:                              # each basin's lava a shade of its own, soft-edged
         la, lo, d = plan[i]
         idx, dist, _ = g.patch(la, lo, d * 750 / R)
@@ -498,6 +502,13 @@ def build(w=4096, seed=1):
                 m.H[idx] += (U(200, 500) * np.exp(-(dist / (d * 500 / R)) ** 4)).astype(np.float32)
         elif k < 25:
             m.crater(p[0], p[1], U(30, 75), 0.6, fractured=True)
+
+    for p in shore[25:34]:       # dark reddish ash from fire fountains, round a vent
+        rad = U(15e3, 45e3) / R
+        idx, dist, _ = g.patch(p[0], p[1], rad * 2.5)
+        fade = smooth(1.6, 0.4, dist / rad * (1 + 0.45 * m.warp2[idx] + 0.2 * m.rough[idx]))
+        m.A[idx] += (fade * (62 - m.A[idx]) * 0.8).astype(np.float32)
+        m.T[idx] += (fade * (1.0 - m.T[idx])).astype(np.float32)
 
     for i in range(nold, n):
         stamp(i, fresh[i])
@@ -545,8 +556,8 @@ def build(w=4096, seed=1):
     H = H_MID + d
     cl = m.g.clat[:, None]
     print(f"seed {seed}: {n} craters in {time.time() - t0:.0f} s; lava {float((m.mare * cl).sum() / (cl.sum() * m.g.w)):.0%}; height {H.min():.0f} .. {H.max():.0f}")
-    T = np.clip(m.T, -1, 1)[..., None]
-    tint = np.array([1.0, 0.985, 0.955], np.float32) + T * np.array([0.05, 0.0, -0.06], np.float32)
+    T = np.clip(m.T, -1, 1)[..., None]      # brown <-> slate blue
+    tint = np.array([1.0, 0.985, 0.955], np.float32) + T * np.array([0.10, 0.005, -0.12], np.float32)
     color = np.clip(np.clip(A, 28, 250)[..., None] * tint, 0, 255).astype(np.uint8)
     return H.astype(np.float32), color
 

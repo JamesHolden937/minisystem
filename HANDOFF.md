@@ -12,6 +12,9 @@ moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
   Now one history (`build()`): basins and old craters interleaved (impacts erase nearby relief, throw bright streaks), lava in the lowest basins (so
   seas gather where they overlap), ridges/graben ring the seas, rilles/domes/fractured craters on shores, one ringed basin last, crater chains and
   jumbled antipode tied to basins. Not yet judged. Earlier feedback: near/far side is as close a likeness to the Moon as wanted, no copied layout.
+- Colour (user: "a little plain", use Parallax's orbit PBR): the Mun's orbit mode is `FromTerrain` (ground textures and per-body reflectance already
+  apply from orbit), so per-place variety can only come from the colour map (+ height, bump). Added brown/blue hues by history: sea lavas, deep rock
+  in basins, blue-white fresh ejecta, dark ash on shores. Never seen in game.
 - Not looked at closely: rilles, ridges, domes, the poles, the view from low altitude since iteration 3.
 - Not done: biome map, export to the game's formats and cfg (8192 wide for the heightmap), `_VC1` crater and noise mods (would sit on top),
   easter-egg and launch-site positions.
