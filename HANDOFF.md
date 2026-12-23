@@ -3,6 +3,15 @@
 Design, commands and traps: `CLAUDE.md`. How each visual layer works: `notes/visuals.md`. The long history up to 2026-12-20 (every earlier F, tilt and
 moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
+## 2026-12-22: procedural Mun, first iteration (offline only; user has not judged it yet)
+- User wants own heightmaps (TPR's large features look too big at x2.5): all round bodies, keeping about the current maximum heights; irregular ones later.
+  Mun first. No in-game test until the user asks.
+- `tools/procMun.py` -> `logs/procMun/mun.npz` (4096x2048, ~15 s); `tools/renderBody.py Mun logs/procMun/mun.npz` -> `globes.png`, `close.png` beside the
+  current Mun. Height range matched to the current x2.5 Mun (4030-20630 m above the radius).
+- Weak against the current one: no ridges or radial grooves round basins, basins hardly show, crater floors and rims look alike, mare shores are crisp.
+- Not done: biome map, export to the game's formats and cfg, `_VC1` crater and noise mods (would sit on top), easter-egg and launch-site positions.
+- Plan for Kerbin later: stream power erosion on a cubed sphere, not on the lon/lat image. `data/live/peaks.json` has Duna at 461 m (terrain notes: ~6 km).
+
 ## 2026-12-22: Duna dust storms -- repainted, installed in the live game (user has not looked yet)
 - User: "sure. write the procedural generator and get the maps. be sure to test in game" (replacing the tiny spots with Mars-like storms).
 - `tools/dustStorms.py` writes `DunaDustScattered.dds` + SDF; details in `notes/visuals.md`. Old maps: `backups/duna-dust-pre-mars/`.
