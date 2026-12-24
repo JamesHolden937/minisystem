@@ -190,7 +190,7 @@ if __name__ == "__main__":
     kind, args = (what[0] if what else "sides"), [float(v) for v in what[1:]]
     if kind == "slopes":                 # radius fixed to the Mun's
         slopes("current", current(body)[0])
-        slopes("new", z["height"], z["lava"])
+        slopes("new", z["height"], z["lava"] if "lava" in z else None)
         sys.exit()
     if kind == "sides":
         im = [label_on(new.globe(*v), f"lat {v[0]} lon {v[1]}") for v in SIDES]

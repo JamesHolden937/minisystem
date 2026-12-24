@@ -3,7 +3,22 @@
 Goal (user): replace TPR's heightmaps (large features look too big at x2.5) with our own, for all round bodies, keeping about the current maximum
 heights; lumpy ones separately. Mun first. No in-game test until the user asks.
 
+## First question for every body [U, 2026-12-23]
+**"What do players remember and love about the stock one? Keep that, redo everything else."** Look at stock, not TPR: `tools/stockMaps.py Body` gives the real stock maps offline
+(from Parallax's bundle), `renderBody.py Mun logs/stockMaps/Body/map.npz sides` shows them. TPR's Mun is a different world (seas, rays, rilles), so comparing with it misled two versions.
+
+### Mun: answer [P, not judged yet]
+- Keep: (1) pure grey, 1.7 % saturation (start version 5 %, rewrite 8 %); (2) craters everywhere, also inside the dark areas; (3) a few huge, round, dark, flat-floored craters, three of
+  them with a canyon for a tail; (4) dark = low, pale = high, mottled borders without a line; (5) crater pairs in dark smudges; (6) rugged pale poles; (7) stone arches and Armstrong memorial
+  (players name them; whether TPR's Mun still has them is unchecked); (8) the first landing: looks flat, then the lander tips or slides.
+- Redo: the equal-sized dots, basin walls and floors, canyon walls, highland relief (the start version's was liked), the poles' map smear.
+- Drop: seas in a chain, lava patchwork, long rays, blue and brown, the great mountain range.
+- Big craters in the stock map (lat, lon; read by eye): 14, -111; 64, -57; -40, -95; -10, -169; with canyon tails: 4, -33 (north), 6, 60 (west), -20, 135 (north). Pair: 19, 137 and 18, 146.
+- Slopes, same scale: stock 39 % under 5 deg, 12 % over 15; start version 35 / 27; rewrite 57 / 15; TPR now 32 / 29. So stock already is gentle, by its flat basins.
+
 ## Mun prototype (offline; nothing in game reads it). Rewritten 2026-12-23; the older one: `git show 78f0835:tools/procMun.py`
+- **User's verdict on the rewrite: "looked a lot better at the start of the session"** (78f0835); dark and light too stark, orbit view "quite plastic", wants a good roughness map.
+  Parallax's orbit shader lists colour, bump and height maps, no roughness map; whether it takes gloss from an alpha channel is unchecked. The preview has no gloss, so its plastic look is smooth shapes.
 - `tools/procMun.py [--seed N] [--out F]` -> `.npz` (4096x2048: height, colour, lava mask; 15-25 s, cupy). `tools/renderBody.py Mun F WHAT` -> `WHAT.png` beside it:
   `sides`, `thumbs`, `compare`, `close LAT LON KM`, `ground LAT LON HEADING ALT`, `slopes`. Lambert light and cast shadows, no Parallax materials.
 - **Identity (user, 2026-12-23):** not too much like the Moon, less intimidating (first stop, not the end goal), but never "a grey pickleball again"; everything must look
