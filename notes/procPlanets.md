@@ -105,7 +105,9 @@ heights; lumpy ones separately. Mun first. No in-game test until the user asks.
 - **Approach:** [U] keep each world's vibe, change much else; JNSQ "ended up feeling too different". [P] exaggerate what players remember, invent where they remember nothing;
   colour and brightness are the strongest cue. One sentence per world. Mysteries funny and deadpan, never creepy [U: creepy doesn't belong in KSP]. Game descriptions: `Squad/Localization/dictionary.cfg` 5165-5178.
 - **Running joke [U]:** hints, "subtle but obvious", that the system was made for kerbals, and by someone (pokes fun at the principle of mediocrity); Hitchhiker's Guide reference: fjords on Kerbin.
-  [P] deadpan science reports deny it; natural runway on Laythe, bench on Duna's summit, Mohole = globe's axle hole, blank patch on Eeloo; the good fjords at the equator, where they can't form. An earlier civilisation: dropped.
+  [P] deadpan science reports deny it; natural runway on Laythe, bench on Duna's summit, Mohole = globe's axle hole, blank patch on Eeloo; An earlier civilisation: dropped.
+- **References [U, rule]: one per franchise.** Hitchhiker's Guide = one tiny stretch of fjords on Kerbin's equator, where they can't form; the rest of Kerbin must make sense.
+  The Expanse = Eve's Eros-shaped rock (so never tie the Dres wormhole to it). No others so far.
 - **Kerbin** [U] a bit greener than Earth, must please others too. [P] keep the continents, KSC's coast, crater bay; better coasts and mountains.
 - **Moho** [U] the Mohole is what people remember. Live TPR map has only a dent about 40 km wide at the north pole. [P] shaft 5 km wide, 10 km deep; scarps (shrinking squeezes: no open cracks); lava plains; pale pits.
 - **Eve** [U] alien paradise, hostile to kerbals; thick primordial sea ("Explodium Sea" in game); half-buried Eros-shaped rock as an Expanse nod; land may be biological if it is dead biomass; not disgusting.
