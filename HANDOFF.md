@@ -17,6 +17,7 @@ moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
   stock one? Keep that, redo everything else.**
 - User likes the live (TPR) Mun's look; absolute layout "not super important"; goal is "another layer of realism". Why JNSQ feels off is worked out in the notes (signature colours, shapes and
   experiences removed): realism must explain the stock oddities, not correct them. User has not reacted to that yet.
+  JNSQ Reborn (user asked to look) keeps those worlds and renews only the rendering; same notes section.
 - The answer for the Mun (keep / redo / drop, crater positions, numbers) is in **`notes/procPlanets.md`**, first two sections; the user has not judged that list. Build only from it.
 - New: `tools/stockMaps.py Body` = real stock maps offline. Sheet: `logs/procMun/stockStartRewrite.png` (not in git).
 - `tools/procMun.py` in the repo is still the rejected rewrite. Worth reusing from it: basins, `spurs`, `channel` for canyons, creep, GPU craters.

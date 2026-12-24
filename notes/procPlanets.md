@@ -15,6 +15,11 @@ heights; lumpy ones separately. Mun first. No in-game test until the user asks.
   Eeloo 8 -> 1 %; Vall and Minmus much darker. Bodies look more alike: colour distance to the nearest neighbour 0.028 -> 0.020.
 - **Signature shapes gone:** Minmus' mint hills and glassy flats, Eeloo's brown cracks, Vall's bright veins, Dres' white-rimmed craters, Bop's lumpiness (now "round").
 - **Signature experience gone:** Tylo has air and 0.32 g ("cannot keep its reputation as a gravity bully"), Duna too little air for chutes alone, Eeloo has air.
+- **JNSQ Reborn** (read 2026-12-23: the config files on GitHub, Ataraxia-Mechanica/JNSQ-Reborn; no in-game pictures seen, not played): the same worlds, newly lit. Its Parallax orbit config loads
+  the old JNSQ colour maps for 12 of the 15 stock bodies with a surface (new colours only for Kerbin, Laythe, Eve; nobody checked whether Eve is purple again) and the old height maps for all but
+  Kerbin. Tylo still has 0.32 g and 0.2 atm, Duna 0.04 atm, Minmus its brown half; 15 added bodies have files; calendar starts 1 January 2001 by default. New are clouds, dust, auroras, ground
+  textures (Parallax's stock set) and normal maps. So better visuals do not cure it: **if the user finds Reborn just as off, the cause is the worlds, not the rendering** (not asked yet).
+- A forum user, in a search excerpt, also says many JNSQ bodies look alike and compares them to RSS's dull moons. One voice, not a survey.
 - Lesson [P]: JNSQ used realism to *correct* the worlds. Use it to *explain* them: keep the strange fact, find the physics that allows it. Realism goes into surface, light, erosion, variety of scale.
 - Test per body [P]: a 48-pixel picture without a name must be recognised; same signature colour, one signature shape, same signature experience. Sheet: `logs/procMun/stockVsJnsq.png`.
 - Live game (TPR) against stock, colour maps: signature colours kept on nearly all. Drifted: Bop (52 -> 137 brightness) and Dres (68 -> 126), both far paler than stock. `logs/procMun/stockVsLiveMaps.png`.
