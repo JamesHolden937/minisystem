@@ -3,18 +3,26 @@
 Goal (user): replace TPR's heightmaps (large features look too big at x2.5) with our own, for all round bodies, keeping about the current maximum
 heights; lumpy ones separately. Mun first. No in-game test until the user asks.
 
-## Mun prototype (offline; nothing in game reads it)
-- `tools/procMun.py [--seed N] [--out F]` -> `logs/procMun/mun.npz` (4096x2048, height + colour, 25-35 s, cupy). `tools/renderBody.py Mun F` ->
-  globes beside the current Mun, and close-ups. Renders are Lambert shading only: no Parallax materials.
-- One causal history (`build()`): basins and old craters interleaved, lava, ridges/graben/rilles/domes tied to seas and shores, young craters, one
-  ringed basin, chains and antipode, rays. Heights about 4.1-20.6 km above the radius, like the current x2.5 Mun.
-- User's taste, from feedback: wants big dark seas and much variety; may beat TPR rather than match it. "Incoherent and messy" -> make features aware
-  of each other. No near/far-side split or copied lunar layout. Then, one at a time: richer colour; ray systems looked wrong; seas "don't look
-  great"; rings "concentric and even", highlands "too uniform". All addressed; the last state is not judged yet.
-- Lava: spreads from the basin by connectivity over the terrain, shallow lava see-through, lobed flows on top. Rays: thin broken streaks, albedo only,
-  with secondary crater chains along them. Rings: lopsided wandering broken arcs.
-- Weak spots: a lone basin's sea still reads round; the ringed basin is now a faint landmark and its central sea barely shows (offered: strengthen one
-  arc, darken the centre); rays can look ruled; poles, rilles and low-altitude views not inspected.
+## Mun prototype (offline; nothing in game reads it). Rewritten 2026-12-23; the older one: `git show 78f0835:tools/procMun.py`
+- `tools/procMun.py [--seed N] [--out F]` -> `.npz` (4096x2048: height, colour, lava mask; 15-25 s, cupy). `tools/renderBody.py Mun F WHAT` -> `WHAT.png` beside it:
+  `sides`, `thumbs`, `compare`, `close LAT LON KM`, `ground LAT LON HEADING ALT`, `slopes`. Lambert light and cast shadows, no Parallax materials.
+- **Identity (user, 2026-12-23):** not too much like the Moon, less intimidating (first stop, not the end goal), but never "a grey pickleball again"; everything must look
+  logical, "not placed by noise". So: welcome = easy places to land beside dramatic scenery, not softness everywhere.
+- **The history** (docstring of the script): every landmark has a cause. Great impact from the east -> one high range on its west rim, shattered ground opposite. A comet torn by Kerbin's
+  tides -> a string of basins on the side facing Kerbin. Lava fills them; pools overflow along the cheapest route -> channels; the western one had to cut through high ground -> canyon.
+- **What makes it look right, learned by trying:**
+  - Polka dots / pickleball come from equal marks everywhere: dark floors in every small crater, equal crater sizes, smooth land between holes. Cure: few middle sizes, crowded old land
+    beside land buried by ejecta, dim old-lava country with blurred borders.
+  - Coasts must come from lava level against real relief. Lava kept inside its basin makes discs; let it drown about 20 % beyond the rim.
+  - Age = diffusion of height and colour between epochs, not a "freshness" factor per crater.
+  - Mountains: random massifs, then stripes down the slope (`spurs`), before the lava so that it enters the valleys. Voronoi edges look like mud cracks, value noise like camouflage.
+  - The 48-pixel thumbnail (`thumbs`) shows faults that the large globe hides. `slopes` caught land that was far too smooth.
+- **Numbers, seed 1** (1.5 km scale, 65 N to 65 S): lava 16 % of the globe, 97 % of it under 5 deg; land 48 % under 5 and 18 % over 15 deg. Whole current Mun: 32 % and 29 %.
+  Land is therefore still gentler than today's. Heights 4.2-20.4 km, as now. Canyon about 620 km long, cut up to 8 km deep.
+- **Places, seed 1** (lat, lon): easiest landing -5, 72 (Kerbin 18 deg up over the range); great sea 6, 103; canyon 4, -88; giant crater -25, 175; twin craters -60, 18;
+  pale plain 65, -26; western basin 24, -124. **Assumes lon 0 faces Kerbin: not checked in game**; if not, roll the maps. The Mun's 20 deg tilt makes Kerbin sway north and south.
+- Seeds 1-4 all gave a sound Mun (3 and 4 seen before the last roughening).
+- Weak spots: the south has the least to show; the giant crater's terraces still look a little like rings; pixels are 767 m, so the ground is blurry from the cockpit; golf has no place yet.
 
 ## Parallax Continued, orbit to ground
 - The Mun's scaled mode is `FromTerrain`: ground textures, blend and reflectance settings apply from orbit too. Shininess/roughness are per body;

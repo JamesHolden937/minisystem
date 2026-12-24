@@ -1,19 +1,28 @@
 #!/usr/bin/env python3
-"""Lit preview of a generated body beside the game's current one, at the same scale and lighting.
+"""Lit previews of a generated body (cupy). Lambert light and cast shadows; no Parallax ground textures.
 
-  .venv/bin/python tools/renderBody.py Mun logs/procMun/mun.npz   -> logs/procMun/{globes,close}.png
-Top row (globes) / left (close): current game (the baked Parallax maps). Bottom / right: generated.
+  .venv/bin/python tools/renderBody.py Mun logs/procMun/mun.npz [what ...]     -> logs/procMun/<what>.png
+what:
+  sides      six globes: four longitudes and both poles (default)
+  compare    current game (the baked Parallax maps) above, generated below
+  thumbs     each side shrunk to 48 px and enlarged again: does it still read as a place?
+  slopes                                   print how steep the ground is at 1.5 km scale, current and generated (no picture)
+  close LAT LON [KM]                       straight down, low Sun from the west
+  ground LAT LON HEADING [ALT_KM] [FOV] [SUN_FROM] [SUN_HEIGHT]    from a spot, heading in degrees clockwise from north; Kerbin drawn over lon 0 at its size in the sky
 """
 import json
 import os
 import re
 import sys
 
+import cupy as cp
 import numpy as np
+from cupyx.scipy.ndimage import map_coordinates
 from PIL import Image, ImageDraw
 
 Image.MAX_IMAGE_PIXELS = None
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+KERBIN = 5.98            # half the angle Kerbin fills in the Mun's sky, degrees (1500 km at 14.4 Mm)
 
 
 def current(body):
@@ -28,82 +37,177 @@ def current(body):
     return h, c
 
 
-def lit(h, c, lat, lon, radius, sun):
-    """Colour x Lambert light at points (lat, lon in radians); sun = (east, north, up) unit vector field or constant."""
-    H, W = h.shape
-    x = ((lon / (2 * np.pi) + 0.5) % 1) * W - 0.5
-    y = np.clip((0.5 - lat / np.pi) * H - 0.5, 0, H - 1.001)
+class Scene:
+    """Height and colour maps of one body on the GPU, with a wrapped column on each side."""
 
-    def at(a, x, y):
-        x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int)
-        fx, fy = x - x0, y - y0
-        if a.ndim == 3:
-            fx, fy = fx[..., None], fy[..., None]
-        x0, x1 = x0 % W, (x0 + 1) % W
-        y1 = np.minimum(y0 + 1, H - 1)
-        return (a[y0, x0] * (1 - fx) + a[y0, x1] * fx) * (1 - fy) + (a[y1, x0] * (1 - fx) + a[y1, x1] * fx) * fy
-    ds = radius * np.pi / H
-    cl = np.maximum(np.cos(lat), 0.05)
-    se = (at(h, x + 1, y) - at(h, x - 1, y)) / (2 * ds * cl)
-    sn = (at(h, x, np.maximum(y - 1, 0)) - at(h, x, np.minimum(y + 1, H - 1.001))) / (2 * ds)
-    diff = (-se * sun[0] - sn * sun[1] + sun[2]) / np.sqrt(1 + se * se + sn * sn)
-    return at(c.astype(np.float32), x, y) * np.clip(diff, 0, None)[..., None]
+    def __init__(self, h, c, radius):
+        self.R, (self.h, self.w) = radius, h.shape
+        self.H = cp.pad(cp.asarray(h, cp.float32), ((0, 0), (2, 2)), mode="wrap")
+        c = cp.asarray(c, cp.float32)
+        self.C = [cp.pad(c[..., i], ((0, 0), (2, 2)), mode="wrap") for i in range(3)]
+        self.top = float(self.H.max())
+
+    def at(self, a, lat, lon):
+        x = ((lon / (2 * np.pi) + 0.5) % 1) * self.w - 0.5 + 2
+        y = cp.clip((0.5 - lat / np.pi) * self.h - 0.5, 0, self.h - 1)
+        return map_coordinates(a, cp.stack([y.ravel(), x.ravel()]), order=1, mode="nearest").reshape(lat.shape)
+
+    def height(self, P):
+        """Ground height under points P (3 x ...), and the points' own height."""
+        n = cp.sqrt((P * P).sum(0))
+        return self.at(self.H, cp.arcsin(cp.clip(P[2] / n, -1, 1)), cp.arctan2(P[1], P[0])), n - self.R
+
+    def light(self, lat, lon, sun, shadow=True, reach=120e3):
+        """Colour x Lambert x shadow at points; sun = unit vector in body axes."""
+        d = np.pi / self.h
+        cl = cp.maximum(cp.cos(lat), 0.03)
+        se = (self.at(self.H, lat, lon + d / cl) - self.at(self.H, lat, lon - d / cl)) / (2 * d * self.R)
+        sn = (self.at(self.H, lat + d, lon) - self.at(self.H, lat - d, lon)) / (2 * d * self.R)
+        up = cp.stack([cp.cos(lat) * cp.cos(lon), cp.cos(lat) * cp.sin(lon), cp.sin(lat)])
+        east = cp.stack([-cp.sin(lon), cp.cos(lon), 0 * lon])
+        north = cp.stack([-cp.sin(lat) * cp.cos(lon), -cp.sin(lat) * cp.sin(lon), cp.cos(lat)])
+        n = up - se * east - sn * north
+        n /= cp.sqrt((n * n).sum(0))
+        lit = cp.clip(sum(n[i] * float(sun[i]) for i in range(3)), 0, None)
+        if shadow:
+            S = cp.asarray(sun, cp.float32).reshape(3, *[1] * lat.ndim)
+            P = up * (self.R + self.at(self.H, lat, lon) + 40)
+            clear = cp.ones(lat.shape, cp.float32)
+            t = 700.0
+            while t < reach:
+                g, z = self.height(P + S * t)
+                clear = cp.minimum(clear, cp.clip((z - g) / (0.01 * t) + 1, 0, 1))
+                t *= 1.12
+            lit = lit * clear
+        return cp.stack([self.at(c, lat, lon) for c in self.C], -1) * lit[..., None]
+
+    def globe(self, lat0, lon0, S=800, sun=(-0.62, 0.38, 0.69), gain=1.2):
+        y, x = cp.meshgrid(cp.linspace(1.01, -1.01, S), cp.linspace(-1.01, 1.01, S), indexing="ij")
+        ok = x * x + y * y < 1
+        z = cp.sqrt(cp.clip(1 - x * x - y * y, 0, 1))
+        la, lo = np.radians(lat0), np.radians(lon0)
+        right = np.array([-np.sin(lo), np.cos(lo), 0])
+        up = np.array([-np.sin(la) * np.cos(lo), -np.sin(la) * np.sin(lo), np.cos(la)])
+        front = np.array([np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)])
+        P = [x * right[i] + y * up[i] + z * front[i] for i in range(3)]
+        L = sun[0] * right + sun[1] * up + sun[2] * front
+        img = self.light(cp.arcsin(cp.clip(P[2], -1, 1)), cp.arctan2(P[1], P[0]), L / np.linalg.norm(L)) * gain
+        img[~ok] = 0
+        return cp.asnumpy(cp.clip(img, 0, 255)).astype(np.uint8)
+
+    def close(self, lat0, lon0, km=300, S=900, elev=22):
+        half = km * 500 / self.R
+        x, y = cp.meshgrid(cp.linspace(-half, half, S), cp.linspace(half, -half, S))
+        la0, lo0 = np.radians(lat0), np.radians(lon0)
+        up = np.cos(la0) - y * np.sin(la0)
+        la = cp.arctan2(np.sin(la0) + y * np.cos(la0), cp.hypot(up, x))
+        lo = lo0 + cp.arctan2(x, up)
+        e = np.radians(elev)
+        sun = self.sun(la0, lo0, 270, elev)
+        return cp.asnumpy(cp.clip(self.light(la, lo, sun) * 0.75 / np.sin(e) * 0.8, 0, 255)).astype(np.uint8)
+
+    @staticmethod
+    def frame(la, lo):
+        return (np.array([-np.sin(lo), np.cos(lo), 0]), np.array([-np.sin(la) * np.cos(lo), -np.sin(la) * np.sin(lo), np.cos(la)]),
+                np.array([np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)]))
+
+    def sun(self, la, lo, azimuth, elev):
+        e, n, u = self.frame(la, lo)
+        a, h = np.radians(azimuth), np.radians(elev)
+        return np.cos(h) * (np.sin(a) * e + np.cos(a) * n) + np.sin(h) * u
+
+    def ground(self, lat0, lon0, heading, alt=3.0, fov=70, sun_from=None, elev=25, pitch=None, W=1400, Hh=700):
+        """What a pilot sees alt km above the ground."""
+        la, lo = np.radians(lat0), np.radians(lon0)
+        e, n, u = self.frame(la, lo)
+        g = float(self.at(self.H, cp.array([la]), cp.array([lo]))[0])
+        eye = u * (self.R + g + alt * 1000)
+        dip = np.degrees(np.arccos(self.R / (self.R + max(alt * 1000, 1))))
+        pitch = np.radians(4 - dip if pitch is None else pitch)
+        a = np.radians(heading)
+        flat = np.sin(a) * e + np.cos(a) * n
+        fwd, right = np.cos(pitch) * flat + np.sin(pitch) * u, np.cos(a) * e - np.sin(a) * n
+        up = np.cross(right, fwd)
+        f = np.tan(np.radians(fov) / 2)
+        x, y = cp.meshgrid(cp.linspace(-f, f, W), cp.linspace(f * Hh / W, -f * Hh / W, Hh))
+        D = cp.stack([fwd[i] + x * right[i] + y * up[i] for i in range(3)])
+        D /= cp.sqrt((D * D).sum(0))
+        E = cp.asarray(eye).reshape(3, 1, 1)
+        t = cp.full(x.shape, 30.0)
+        hit, last = cp.zeros(x.shape, bool), t.copy()
+        for _ in range(700):
+            gnd, z = self.height(E + D * t)
+            under = z < gnd
+            hit |= under
+            step = cp.maximum(cp.maximum((z - gnd) * 0.35, t * 0.004), 25)
+            last = cp.where(hit, last, t)
+            t = cp.where(hit, t, t + step)
+        lo_t, hi_t = last, t
+        for _ in range(12):
+            mid = (lo_t + hi_t) / 2
+            gnd, z = self.height(E + D * mid)
+            lo_t, hi_t = cp.where(z < gnd, lo_t, mid), cp.where(z < gnd, mid, hi_t)
+        hit &= hi_t < 1.2e6
+        P = E + D * hi_t
+        nrm = cp.sqrt((P * P).sum(0))
+        S = self.sun(la, lo, (heading + 105) % 360 if sun_from is None else sun_from, elev)
+        img = self.light(cp.arcsin(cp.clip(P[2] / nrm, -1, 1)), cp.arctan2(P[1], P[0]), S) * 1.5
+        img[~hit] = 0
+        # Kerbin: over lat 0, lon 0
+        c = np.cos(np.radians(KERBIN))
+        disc = (D[0] > c) & ~hit
+        img[disc] = cp.array([70, 105, 160], img.dtype)
+        return cp.asnumpy(cp.clip(img, 0, 255)).astype(np.uint8)
 
 
-def globe(h, c, radius, lat0, lon0, S=900):
-    y, x = np.mgrid[1:-1:S * 1j, -1:1:S * 1j]
-    ok = x * x + y * y < 1
-    z = np.sqrt(np.clip(1 - x * x - y * y, 0, 1))
-    ca, sa = np.cos(np.radians(lat0)), np.sin(np.radians(lat0))
-    Y = y * ca + z * sa
-    Zf = -y * sa + z * ca
-    lat = np.arcsin(np.clip(Y, -1, 1))
-    dl = np.arctan2(x, Zf)
-    lon = dl + np.radians(lon0)
-    L = np.array([-0.62, 0.38, 0.69])
-    L /= np.linalg.norm(L)          # camera frame: right, up, towards viewer
-    Lw = np.array([L[0], L[1] * ca + L[2] * sa, -L[1] * sa + L[2] * ca])   # x, y (north), z (front meridian)
-    e = Lw[0] * np.cos(dl) - Lw[2] * np.sin(dl)
-    fwd = Lw[0] * np.sin(dl) + Lw[2] * np.cos(dl)
-    sun = (e, Lw[1] * np.cos(lat) - fwd * np.sin(lat), Lw[1] * np.sin(lat) + fwd * np.cos(lat))
-    img = lit(h, c, lat, lon, radius, sun) * 1.15
-    img[~ok] = 0
-    return np.clip(img, 0, 255).astype(np.uint8)
-
-
-def closeup(h, c, radius, lat0, lon0, km=300, S=900, elev=25):
-    """Square patch km wide (nadir view), low Sun from the west."""
-    half = km * 500 / radius
-    x, y = np.meshgrid(np.linspace(-half, half, S), np.linspace(half, -half, S))     # tangent plane, true at any latitude
-    la0, lo0 = np.radians(lat0), np.radians(lon0)
-    up = np.cos(la0) - y * np.sin(la0)
-    la = np.arctan2(np.sin(la0) + y * np.cos(la0), np.hypot(up, x))
-    lo = lo0 + np.arctan2(x, up)
-    e = np.radians(elev)
-    img = lit(h, c, la, lo, radius, (-np.cos(e), 0.0, np.sin(e))) * 1.5
-    return np.clip(img, 0, 255).astype(np.uint8)
-
-
-def label(a, text):
+def label_on(a, text):
     im = Image.fromarray(a)
-    ImageDraw.Draw(im).text((10, 10), text, fill=(255, 220, 80), font_size=22)
+    ImageDraw.Draw(im).text((10, 8), text, fill=(255, 220, 80), font_size=20)
     return np.asarray(im)
 
 
+def slopes(name, h, lava=None):
+    """Share of gentle and steep ground between 65 N and 65 S, on a 2048-wide grid."""
+    k = h.shape[1] // 2048
+    small = [a.reshape(1024, k, 2048, k).mean((1, 3)) for a in (h.astype(np.float32), *([] if lava is None else [lava / 255.0]))]
+    lat = (0.5 - (np.arange(1024) + 0.5) / 1024) * np.pi
+    cl, d = np.cos(lat)[:, None], np.pi * 500e3 / 1024
+    s = np.degrees(np.arctan(np.hypot((np.roll(small[0], -1, 1) - np.roll(small[0], 1, 1)) / (2 * d * cl), np.gradient(small[0], axis=0) / d)))
+    w = np.broadcast_to(cl * (np.abs(lat) < np.radians(65))[:, None], s.shape)
+    for part, m in [("all", w > 0)] + ([] if lava is None else [("lava", small[1] > 0.95), ("land", small[1] < 0.05)]):
+        print(f"{name:8} {part:5} {(w * m).sum() / w.sum():4.0%} of it; under 5 deg {(w * m * (s < 5)).sum() / (w * m).sum():.0%}, over 15 deg {(w * m * (s > 15)).sum() / (w * m).sum():.0%}")
+
+
+SIDES = [(5, 0), (5, 90), (5, 180), (5, -90), (78, 0), (-78, 0)]
+
+
 if __name__ == "__main__":
-    body, path = sys.argv[1], sys.argv[2]
+    body, path, *what = sys.argv[1:]
     radius = json.load(open(f"{ROOT}/data/live/bodies_quarter.json"))[body]["radius"]
-    old = current(body)
     z = np.load(path)
-    new = (z["height"], z["color"])
+    new = Scene(z["height"], z["color"], radius)
     out = os.path.dirname(os.path.abspath(path))
-    views = [(10, 0), (10, 120), (10, -120)]
-    rows = [np.concatenate([label(globe(*m, radius, *v), f"{n}  lon {v[1]}") for v in views], 1)
-            for n, m in (("current", old), ("new", new))]
-    Image.fromarray(np.concatenate(rows, 0)).save(f"{out}/globes.png")
-    spots = [(5, 10), (-35, 140)]
-    rows = [np.concatenate([label(closeup(*m, radius, *s), f"{n}  300 km  {s}") for n, m in (("current", old), ("new", new))], 1)
-            for s in spots]
-    Image.fromarray(np.concatenate(rows, 0)).save(f"{out}/close.png")
-    for n, m in (("current", old), ("new", new)):
-        print(f"{n}: height {m[0].min():.0f} .. {m[0].max():.0f} m")
+    kind, args = (what[0] if what else "sides"), [float(v) for v in what[1:]]
+    if kind == "slopes":                 # radius fixed to the Mun's
+        slopes("current", current(body)[0])
+        slopes("new", z["height"], z["lava"])
+        sys.exit()
+    if kind == "sides":
+        im = [label_on(new.globe(*v), f"lat {v[0]} lon {v[1]}") for v in SIDES]
+        im = np.concatenate([np.concatenate(im[:3], 1), np.concatenate(im[3:], 1)])
+    elif kind == "compare":
+        old = Scene(*current(body), radius)
+        im = np.concatenate([np.concatenate([label_on(s.globe(*v), f"{n} lon {v[1]}") for v in SIDES[:4]], 1) for n, s in (("current", old), ("new", new))])
+    elif kind == "thumbs":
+        rows = []
+        for s in (Scene(*current(body), radius), new):
+            t = [Image.fromarray(s.globe(*v, S=768)).resize((48, 48), Image.BOX).resize((288, 288), Image.BICUBIC) for v in SIDES]
+            rows.append(np.concatenate([np.asarray(i) for i in t], 1))
+        im = np.concatenate(rows)
+    elif kind == "close":
+        im = new.close(*args)
+    elif kind == "ground":
+        im = new.ground(*args)
+    name = kind + ("_" + "_".join(f"{v:g}" for v in args) if args else "")
+    Image.fromarray(im).save(f"{out}/{name}.png")
+    print(f"{out}/{name}.png")

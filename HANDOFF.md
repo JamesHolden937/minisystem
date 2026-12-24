@@ -12,11 +12,12 @@ moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 - `tools/erosion/`; method, costs, limits: `notes/procPlanets.md`, last section. Pictures: `logs/erosion/biomes_{view,top}.png`, `compare_*.png`.
 - Next, if the user likes the look: Kerbin's eroded height map (the noise needs its valleys), then a Burst PQSMod.
 
-## 2026-12-23: procedural planets -- Mun prototype and scaling options, offline only (78f0835)
-- All findings, the user's feedback, numbers and the proposed route: **`notes/procPlanets.md`**. Read it before touching `tools/procMun.py`.
-- No decision yet on: building the export + Mun cfg and testing on a farm instance (asked, unanswered; the user had said not to test in game yet),
-  or first measuring live crater stamping.
-- The user has not judged the latest rings/highlands pass.
+## 2026-12-23: procedural Mun -- generator rewritten, offline only, user has not judged it
+- User: less like the Moon, less intimidating, but not "a grey pickleball again"; "keep working at the procedural mun until it looks right", nothing "placed by noise".
+- Identity, method, lessons, numbers, places, weak spots: **`notes/procPlanets.md`, "Mun prototype"**. Read it before touching `tools/procMun.py`.
+- Pictures (not in git): `logs/procMun/v2/` (`sides.png`, `thumbs.png`, `closes.png`, `ground_*.png`; seed 2 in `s2/`).
+- Next, if the user likes it: export + Mun cfg on a farm instance (route in the notes; they had said no game test until they ask), and check there which longitude faces Kerbin.
+- Still undecided: 16k maps plus live crater stamping for detail. The Claude doc "Minisystem world design" still describes the older Mun.
 
 ## 2026-12-22: Duna dust storms -- repainted, installed in the live game (user has not looked yet)
 - User: "sure. write the procedural generator and get the maps. be sure to test in game" (replacing the tiny spots with Mars-like storms).
