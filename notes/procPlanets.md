@@ -100,3 +100,19 @@ heights; lumpy ones separately. Mun first. No in-game test until the user asks.
 - Vall mountains (proposed): tilted ice slabs along the cracks, plume snow, straight slide marks; no branching valleys. Whether Vall takes Eeloo's cracks: unanswered.
 - Laythe: user wants a freezing archipelago, "frigid, beautiful, and isolated", clearly alien landforms, but not as little land as 5 %. Proposed: ring islands (flooded
   calderas), giant tidal steps, stone towers, arcs; about 12 % land, clustered (current map 24 %, Kerbin 46 %).
+
+### Design talk, 2026-12-23 (nothing built). [U] = user's idea or decision, [P] = Claude's proposal, not judged unless noted
+- **Approach:** [U] keep each world's vibe, change much else; JNSQ "ended up feeling too different". [P] exaggerate what players remember, invent where they remember nothing;
+  colour and brightness are the strongest cue. One sentence per world. Mysteries funny and deadpan, never creepy [U: creepy doesn't belong in KSP]. Game descriptions: `Squad/Localization/dictionary.cfg` 5165-5178.
+- **Running joke [U]:** hints, "subtle but obvious", that the system was made for kerbals, and by someone (pokes fun at the principle of mediocrity); Hitchhiker's Guide reference: fjords on Kerbin.
+  [P] deadpan science reports deny it; natural runway on Laythe, bench on Duna's summit, Mohole = globe's axle hole, blank patch on Eeloo; the good fjords at the equator, where they can't form. An earlier civilisation: dropped.
+- **Kerbin** [U] a bit greener than Earth, must please others too. [P] keep the continents, KSC's coast, crater bay; better coasts and mountains.
+- **Moho** [U] the Mohole is what people remember. Live TPR map has only a dent about 40 km wide at the north pole. [P] shaft 5 km wide, 10 km deep; scarps (shrinking squeezes: no open cracks); lava plains; pale pits.
+- **Eve** [U] alien paradise, hostile to kerbals; thick primordial sea ("Explodium Sea" in game); half-buried Eros-shaped rock as an Expanse nod; land may be biological if it is dead biomass; not disgusting.
+  [P] fossil reefs, shell cliffs, terraced pools; rock 34 x 11 km on its side in Crater Lake; pale lilac stone, purple still dominant. Parallax places plants by altitude, slope, noise; per-biome control unchecked.
+- **Duna** [U] "mars, but orange and drowning itself in sand", shield volcanoes. [P] dune seas, one giant volcano (12-15 km: exception to the height rule not yet approved), layered caps, a bit redder.
+  Ike does not hang still here: 36,632 s orbit against Duna's 100,559 s day, inclined 30 deg.
+- **Dres** [U] equatorial ridge; halves may differ but not starkly; must still feel like Dres. [P] charcoal everywhere, pale marbled rock, bright-rimmed craters kept, giant south basin, smoother north.
+  [U] hidden wormhole that throws ships into an odd orbit, met by accident. [P] invisible 20 km zone over the equator, open about 2 % of the time, active ship only, no fast warp or burn, once per ship, survivable exits, off switch. Needs plugin code.
+- **Bop** [P] the Kraken's moon: coiled grooves, pit rows, playful. Dead Kraken's presence in the live game unchecked.
+- **Pol** [P] pollen joke (game text: sharp everywhere, unexplained spires, jagged structures inside): spires are tips of crystals running through the moon.
