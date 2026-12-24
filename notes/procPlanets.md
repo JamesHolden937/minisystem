@@ -7,7 +7,7 @@ lumpy ones separately. "make the kerbol system get another layer of realism". Mu
 | File | About |
 |---|---|
 | this one | rules, map size, how orbit and ground must match |
-| `mun.md` | the Mun: map (approved offline), and the custom PQS layer (next) |
+| `mun.md` | the Mun: map (approved offline), and the crater PQS layer (offline prototype) |
 | `erosionNoise.md` | Kerbin's noise layer prototype |
 | `worlds.md` | what each world should be; squashed Tylo |
 

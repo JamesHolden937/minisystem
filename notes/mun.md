@@ -55,7 +55,7 @@ Heights 4.0-20.6 km, as now; lava covers 22 %. Seeds 1, 3 and 4 give a sound Mun
 44, -119 (113 km, 4.9 km deep); 60, -26 (97 km). Fjord coasts 10, 160 and 5, -20. The script prints all great craters. Any change in the order of
 random draws moves them. **Unchecked: which longitude faces Kerbin** (assumed 0; if not, roll the maps).
 
-**Weak spots:** 767 m per pixel is blurry from the cockpit (the PQS layer's job); the pale land at 25, -20 between dark seas is the starkest place; golf
+**Weak spots:** pixel-wide spikes near the poles (see "The fine ground"); the pale land at 25, -20 between dark seas is the starkest place; golf
 has no place yet.
 
 ### Learned by trying
@@ -76,14 +76,46 @@ has no place yet.
 `stockBlotchyFjords.png`, `closes.png`, `sides.png`, `shine.png`. Older code: `git show 78f0835:tools/procMun.py` (start), `72210ab:` (a rewrite the user
 rejected: "looked a lot better at the start of the session").
 
-## Next: the custom PQS layer [P; user: "if you think it's good we can move onto custom PQS"] -- nothing built
-- **Facts:** BurstPQS and KSPBurst are already in the live game. The Mun's PQS goes to `maxLevel` 12 (`TPR/KopernicusFiles/03-1_Mun.cfg`):
-  785 km / 4096 / 15 cells (assumed) = about 13 m between vertices, against 767 m per map pixel.
-- **It adds only what the map lacks** (below about 2 pixels) and averages zero, so orbit and ground agree:
-  1. craters from about 2 km down to 40 m, same size law and shapes as `small_craters`, fewer on the younger lava;
-  2. gullies on steep slopes (the kernel in `erosionNoise.md`);
-  3. fine roughness, less on lava.
-- It needs height, slope and lava mask per vertex.
-- **Order:** (1) offline in C++, like `tools/erosion/`: ground pictures and ns per vertex; (2) the same code as a BurstPQS job in a plugin; (3) frame rate
-  in game on a fast low pass, when the user asks for a game test.
-- Open: whether the base map stays 4096 or goes to 8192-16384 wide (sizes in `procPlanets.md`).
+## The fine ground: `tools/munpqs/` (offline prototype works, 2026-12-23; nothing in the game; user has not judged the look)
+User: "we need to do custom cratered PQS first ... stop when you get a working offline prototype".
+```
+.venv/bin/python tools/munpqs/demo.py sheet | descent LAT LON HEADING | top LAT LON KM [SUN] | view LAT LON HEADING ALT_M [SUN]     # pictures -> logs/munpqs/
+.venv/bin/python tools/munpqs/demo.py stats | seams | bench                                                                        # slopes and mean | continuity | cost
+```
+`craterLayer.h` is the layer (`fineQuad`: up to 256 vertices in, height and brightness to add out); `demo.cpp` / `demo.py` are the viewer and checks. It reads
+`logs/procMun/mun.npz` (`MUN=file` for another) with a cubic B-spline, which also gives the slope.
+
+**What it adds**, all of it below what the 767 m map holds:
+- Craters 2.4 km to 38 m in six size classes, N(>D) = 0.07 D^-2 per km2 like the lunar highlands. The seas carry a tenth of that at 2 km and as many below
+  about 150 m. Most are old and soft, few sharp, in clusters; few on steep walls; a young one buries the smaller ones under it. Fresh walls stand at about 34 deg.
+- Rolling ground between them (without it: a pickleball), much weaker on lava. Faint straight chutes on steep slopes (`gullies` from `erosionNoise.md`).
+- Brightness: pale young craters, about zero on average.
+
+**How:** craters sit on a grid on each of the six cube faces, two places per cell, reach under half a cell, so 4 cells hold every crater that can touch a vertex.
+For a small quad the craters are listed once and laid over all its vertices together; large quads ask per vertex. Both ways agree to 0.03 mm.
+
+| | land | lava |
+|---|---|---|
+| height added: mean / rms | -0.2 / 17 m | +0.2 / 3.2 m |
+| median slope over 17 m: map alone -> with layer | 11.8 -> 14.1 deg | 1.6 -> 2.6 deg |
+| steepest 1 % | 35 -> 37 deg | 15 -> 20 deg |
+
+The real Moon is flatter: 7.5 deg on land, 2.0 on lava over 17 m (from memory, no source found; the Hurst exponents 0.95 and 0.76 are from Rosenburg et al. 2011).
+Our land is steep because of the map (`DEEPEN` 1.7), not the layer.
+
+**Cost**, one core, C++ (gcc, AVX2), without the map lookup (about 50-70 ns, not vectorised): 102 ns per vertex on the finest quads (level 12), 195 at level 10,
+540 at level 8, 1000 at level 4. Not measured in Burst or KSP.
+
+**Learned**
+- Whether a crater exists must be decided at its own centre. Decided per vertex from noise, it cut craters in half along straight lines.
+- Overlapping craters need a strict order. Two of equal age blended differently on each side of a cube edge and made 0.9 m steps.
+- To tell a jump from a steep spot, shrink the step: over 1 cm a jump stays, a slope does not (`seams`).
+- **The map's polar pixels are only metres wide and hold spikes** (steps of 60 deg and more). `even_poles` in `demo.py` smooths them above 60 deg latitude; **the export
+  to the game must do the same.** `mun.npz` itself still has them.
+
+**Weak spots:** from 60 m up the ground is soft, because vertices are 12.8 m apart (`maxLevel` 13 would halve that; textures and rocks help in game); lava near the
+coasts is smooth between 200 m and 2 km; no crater chains or secondaries.
+
+**Next, when the user likes the look:** the same code as a BurstPQS job in a PQSMod plugin, then the frame rate on a fast low pass (only when the user asks for a game test).
+Facts: BurstPQS and KSPBurst are in the live game; the Mun's `maxLevel` is 12 (`TPR/KopernicusFiles/03-1_Mun.cfg`), 15 cells per quad side assumed. Unchecked: that the game's
+quads each lie on one of our cube faces (else only the slow way runs). Open: whether the base map stays 4096 or goes to 8192-16384 wide (`procPlanets.md`).
