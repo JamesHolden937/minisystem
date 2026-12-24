@@ -20,6 +20,7 @@ features to not be unusually massive".
 - So never stretch a stock or TPR feature x2.5: that is what made them look too big. Compare with the real body in km, not as a share of the radius.
 - Real Moon to compare with [U: "you can also use the real moon as a reference"]: `~/kspfarm/rssro/game/GameData/Sol-Textures/PluginData/03_Earth-System/03-01_Luna/Kopernicus/Luna_VertexHeight.dds`
   (read only; 16384x8192, 16 bit, 128-byte header, 0-65535 = 0-19905.8 m; which way up and where longitude 0 lies is not checked).
+  `tools/reliefCheck.py ref FILE.npz` compares relief by feature width in km with it, and looks for straight steps.
 
 ## First question for every body [U]
 **"What do you think players remember and love about the stock [one]? Keep that, redo everything else."**

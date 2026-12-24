@@ -8,8 +8,7 @@ Installed in the live game since 2026-12-24 ("In the game", at the end). Rules f
 - Everything must look logical, "not placed by noise". Less intimidating than the Moon (it is a first stop, not the end goal), but never "a grey
   pickleball" again.
 - The live (TPR) Mun looks "fairly realistic" to the user; absolute layout is "not super important"; no "jnsq trap" (too different).
-- Feature sizes: small ones real, large ones scaled down (`procPlanets.md`, "Size of features"). **The installed Mun does not meet this yet:** relief 25-400 km wide is 10-17 % stronger than TPR's.
-  Causes: great craters sized from stock's map x2.5 (`GREAT`), 150 extra craters of 25-130 km (`BIG`), worn ones up to 60 km (`CROWD`), depth 1.7 x lunar (`DEEPEN`), basins of 184-827 km.
+- Feature sizes: small ones real, large ones scaled down (`procPlanets.md`, "Size of features"). **The installed Mun does not meet this:** see "The next version".
 - Limits: keep about the current maximum heights; no near/far-side split or copied lunar layout.
 
 ## What the stock Mun is remembered for [P, the map was built on it]
@@ -83,6 +82,31 @@ has no place yet.
 `logs/procMun/`: `mun.npz` (now), `noisyHighlands.npz` (until 2026-12-24), `blotchy.npz` (before the fjords), `start.npz` (the liked version the user asked to go back to); pictures
 `stockBlotchyFjords.png`, `closes.png`, `sides.png`, `shine.png`. Older code: `git show 78f0835:tools/procMun.py` (start), `72210ab:` (a rewrite the user
 rejected: "looked a lot better at the start of the session").
+
+## The next version: smaller features, battered (2026-12-24; offline, the user is choosing the strength; not in the game)
+User: "I feel like in general our mun feels not battered enough, but would battering it too much make it not mun?" Asked for three strengths beside stock's: "yes, start building it".
+`procMun.py` now builds this one, `--battered 1|2|3` (default 2). **The installed map is `mun.npz` and came from commit 3a6be28;** don't write over it before the user has chosen.
+Maps and pictures: `logs/procMun/battered/{1,2,3}.npz`, `globes.png`, `close.png`. Same layout in all three: the battering, great craters and ray craters each draw from their own numbers.
+
+| rms relief (m) by width | <3 km | <6 | <12 | <24 | <48 | <96 | median slope, 700 m | highest |
+|---|---|---|---|---|---|---|---|---|
+| real Moon | 31 | 48 | 93 | 155 | 232 | 303 | 4.1 deg | |
+| installed | 49 | 80 | 159 | 260 | 354 | 417 | 7.1 | 20.4 km |
+| 1 | 46 | 72 | 133 | 198 | 252 | 305 | 6.2 | 14.1 km |
+| 2 | 52 | 81 | 146 | 211 | 258 | 310 | 7.7 | 14.1 km |
+| 3 | 60 | 91 | 161 | 224 | 260 | 305 | 9.6 | 14.2 km |
+| TPR | 80 | 109 | 184 | 257 | 317 | 358 | 9.6 | 20.6 km |
+| stock x2.5 | 51 | 68 | 115 | 172 | 261 | 399 | 6.9 | 17.6 km |
+
+- **Sizes:** crater depth 1.2 x lunar instead of 1.7 (`DEEPEN`), 40 extra big craters instead of 150 (`BIG`), worn ones up to 25 km instead of 60, basins and shores a third smaller (`BASIN`). The great dark
+  craters keep their size [P]: they carry most of the Mun's look and count as large features. Lowest ground 400 m, median 6.5 km.
+- **Separate round seas:** the great basins keep apart. Before, they merged into one ocean on the side facing Kerbin, which looked like the real Moon, not the Mun. Lava covers 14 %.
+- **Battering** (`BATTERED`): worn craters under the seas' age, later ones on land and on lava, and hits on each great crater's rim and floor.
+- **Dark floors** (`SPECKLE`): stock looks spotted from afar because its small craters are dark. Craters of one grey do not show from orbit, however many there are. Most floors stay near the
+  ground's grey and a few are dark, so that it is no pickleball.
+- **Ray craters** [U: "the TPR mun has those really bright spots, ours has none, should we add those?"]: one of 46 km at -21, -34 in the sea facing Kerbin, three of 21-31 km, 45 small ones. The first map
+  had some, but the cap on pale ground hid them: rays now go on after the cap (`glow`).
+- Still to do after the choice: sea and crater names in `export.py`, biomes, the fine ground's crater share on lava (`SEA` in `craterLayer.h`), export, test in game.
 
 ## The fine ground: `tools/munpqs/` (2026-12-24; user has not judged the look)
 User: "we need to do custom cratered PQS first ... stop when you get a working offline prototype".

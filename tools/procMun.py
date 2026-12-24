@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Procedural Mun: height (m) and colour maps from stacked craters and lava-flooded basins. Offline prototype, nothing in game reads it.
+"""Procedural Mun: height (m) and colour maps from stacked craters and lava-flooded basins. munpqs/export.py puts it in the game.
 
-  .venv/bin/python tools/procMun.py [--w 4096] [--seed 1]   -> logs/procMun/mun.npz (height, color, lava; row 0 = north, lon -180 left)
+  .venv/bin/python tools/procMun.py [--w 4096] [--seed 1] [--battered 2] [--out F]   -> logs/procMun/mun.npz (height, color, lava; row 0 = north, lon -180 left)
 
 Philosophy (user): keep the Mun's vibe, make it believable. From the Mun: pure grey, craters everywhere, a few great round craters with
 dark flat floors, canyons leading out of them, a pair of craters in one dark smudge, low = dark and high = pale, meeting in shores so crooked that they blend from afar.
@@ -25,14 +25,17 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 R = 500e3                 # Mun radius at x2.5, m
 DENSITY = 0.07            # craters wider than D km, per km2: DENSITY * D^-2 (lunar highlands are about 0.05)
 D_MIN, D_MAX = 2.5, 150.  # km; wider ones are the hand-counted basins below
-BIG = 150                  # extra craters 25-130 km: a pure power law leaves too few landmarks
-H_LO, H_MID, H_HI = 4030., 11000., 20630.   # limits and median, m above the radius: about the current Mun's (x2.5)
-DEEPEN = 1.7               # crater depth and rim over the lunar values, so they read in game
+BIG = 40                   # extra craters 25-130 km: a pure power law leaves too few landmarks
+H_LO, H_MID, H_HI = 400., 6500., 14500.   # limits and median, m above the radius; the fine ground digs up to 200 m below the lowest
+DEEPEN = 1.2               # crater depth and rim over the lunar values. At 1.7 relief of every width was 1.4-1.7 x the real Moon's
 FILL = 91                  # percentile of the sagged basin floor the lava rises to
 CREEP = 300.               # m; how far dust creep blurs the ground between one basin and the next
-CROWD = 0.17               # old worn craters on top of DENSITY, same law, 6-60 km: the highlands are craters on craters, with no level ground left between
+BASIN = 0.67               # basins, seas and their shores over the first design's: large features shrink with the planet
+# how battered (--battered 1..3): worn craters under the seas' age, 3.5-25 km, on top of DENSITY | later ones 2.5-18 km on land | the same on lava | hits on each great crater. Same law, D^-2
+BATTERED = {1: (0.17, 0.02, 0.02, 3), 2: (0.32, 0.045, 0.035, 6), 3: (0.55, 0.09, 0.06, 10)}
+SPECKLE = -70.             # brightness of the darkest small crater floors against the ground: stock's Mun is spotted even from afar
 OLD = 0.85                # share of craters formed before the maria
-HUE = 0.25                # strength of the brown/blue tint: stock's Mun is 1.6 % saturated, the live one 5 %
+HUE = 0.17                # strength of the brown/blue tint: stock's Mun is 1.6 % saturated, the live one 5 %
 TONE = 0.93                # overall brightness: stock's median is 110, the live Mun's 128
 REPOSE = 34.              # degrees; loose rock slides off anything steeper
 SMALL = 9.                # km; craters below this are stamped in bulk on the GPU
@@ -163,6 +166,7 @@ def offset(lat, lon, bearing, ang):
 class Mun:
     def __init__(self, w, seed):
         self.rng = np.random.default_rng(seed)
+        self.pelt = np.random.default_rng(seed + 8000)         # the battering draws from its own, so that its strength moves nothing else
         self.extra = np.random.default_rng(seed + 7000)        # draws added later, so that they move nothing older
         self.g = g = Grid(w)
         self.seed = seed * 1000
@@ -180,6 +184,7 @@ class Mun:
         self.T = np.clip(f(2.0, 6, 45, 0.65) * 0.9, -0.6, 0.6)      # hue: -1 bluish .. 1 rusty brown
         self.mare, self.rock = np.zeros_like(self.H), np.zeros_like(self.H)      # lava cover; mountain rock
         self.patchy = f(4, 5, 95, 0.6)
+        self.glow = np.zeros_like(self.H)                           # fresh rock thrown out by the youngest craters
         self.block = f(26, 4, 110, 0.5) * 1.7      # blocks about 20 km across
         self.w, self.h, self.px = w, w // 2, np.pi * R / (w // 2)
         self.cl = cp.maximum(cp.asarray(g.clat), 1e-3)[:, None]
@@ -255,8 +260,8 @@ class Mun:
         way = cp.asarray(self.base)                # they follow the great basins, not each crater on the way: those are cut through
         # hills first, for bays, headlands and islands of every size; then valleys, crowded on one stretch and missing on the next: evenly
         # spaced inlets made a round sea look like a gear wheel
-        cut = 1500 * mask * cp.asarray(self.noise(7, 5, 120, 0.6))
-        for k, (wave, depth) in enumerate(((62e3, 1700), (31e3, 1200), (15e3, 650), (7.5e3, 170), (3.8e3, 50))):
+        cut = 1000 * mask * cp.asarray(self.noise(10, 5, 120, 0.6))
+        for k, (wave, depth) in enumerate(((42e3, 1150), (21e3, 800), (10e3, 430), (5e3, 110))):
             uneven = cp.asarray(np.clip(0.7 + 2.6 * self.noise(5 + 3 * k, 3, 130 + k), 0, 2.0))
             stripe, steep = self.stripes(way + cut, wave, wave * 0.45)
             cut = cut + (depth * uneven * mask * smooth(0.02, 0.06, steep) * (smooth(0.0, 0.5, cp.abs(stripe)) - 0.65)).astype(cp.float32)
@@ -358,7 +363,7 @@ class Mun:
         return n * 0.7, float((ground - bed).max()), (float(np.degrees(la[-1])), float(np.degrees(lo[-1])))
 
     # ---- craters ----
-    def crater(self, lat, lon, D, fresh, ell=1.0, axis=0.0, flooded=False, fractured=False, dark_halo=False):
+    def crater(self, lat, lon, D, fresh, ell=1.0, axis=0.0, flooded=False, fractured=False, dark_halo=False, tone=0.0):
         """Stamp one crater of rim diameter D (km). fresh: 1 = just formed, 0.2 = nearly erased. ell > 1 stretches it along axis."""
         g, H, A, rng = self.g, self.H, self.A, self.rng
         rad = D * 500 / R
@@ -418,12 +423,14 @@ class Mun:
             level = base + floor + depth * rng.uniform(0.3, 0.6)
             lava = smooth(60, -60, new - level) * inside
             new = new + lava * (level - new)
-            A[idx] += lava * (rng.uniform(88, 122) - A[idx])
+            A[idx] += lava * (rng.uniform(78, 100) - A[idx])
             self.mare[idx] = np.maximum(self.mare[idx], lava)
         else:                              # fresh impact wipes the lava it hits and brings up brighter rock
             self.mare[idx] *= 1 - inside * 0.8 * (D > 8)
             A[idx] += inside * fresh * 0.6 * (A[idx] < 110) * (125 - A[idx])
         H[idx] = new
+        if tone:
+            A[idx] += tone * (1 - smooth(0.7, 1.05, r)) * np.clip(1 + 0.5 * n, 0.4, 1.4) * (1 - self.mare[idx])
         if D > 18:
             A[idx] += rng.normal(0, 9) * np.exp(-(r / 1.4) ** 4) * np.clip(1 + n, 0.2, 1.8) * (1 - self.mare[idx])
         bright = max(fresh - 0.8, 0) / 0.2
@@ -433,12 +440,13 @@ class Mun:
             self.T[idx] -= 0.7 * bright * np.exp(-(np.maximum(r - 0.8, 0) / 0.8) ** 2)
             A[idx] += 22 * bright * np.exp(-(np.maximum(r - 0.8, 0) / 0.9) ** 2) * np.clip(1 + 1.2 * n + self.fine[idx], 0.2, 2)
 
-    def small_craters(self, lat, lon, D, fresh):
+    def small_craters(self, lat, lon, D, fresh, tone=None):
         """Many bowl craters under 14 km at once (GPU). Away from the poles only; overlapping ones mostly fall in different batches."""
         rng = self.rng
         H_, A_, M_ = (cp.asarray(getattr(self, k)) for k in ("H", "A", "mare"))
-        batch = rng.integers(0, 12, len(D))
-        for b in range(12):
+        batches = max(12, len(D) // 2500)
+        batch = rng.integers(0, batches, len(D))
+        for b in range(batches):
             for lo, hi in ((0, 40), (40, 60), (60, 72)):
                 for d0, d1 in ((0, 2.5), (2.5, 4), (4, 6), (6, 9), (9, 14)):
                     a = np.degrees(np.abs(lat))
@@ -473,6 +481,9 @@ class Mun:
                         dig = cover * cp.clip((d - 5) / 14, 0, 1) * M_[rows, cols]
                         scatter_add(A_, (rr, cc), (dig * (128 - A_[rows, cols])).astype(cp.float32))
                         scatter_add(M_, (rr, cc), -dig.astype(cp.float32))
+                    if tone is not None:
+                        dark = 1 - M_[rows, cols]
+                        scatter_add(A_, (rr, cc), ((one(tone[pick]) * dark + 16 * f * (1 - dark)) * (1 - smooth(0.7, 1.05, r)) + 12 * f * cp.exp(-((r - 1.05) / 0.22) ** 2)).astype(cp.float32))
                     scatter_add(A_, (rr, cc), (26 * cp.clip(f * 4 - 3, 0, 1) * cp.exp(-(cp.maximum(r - 0.75, 0) / 0.7) ** 2)).astype(cp.float32))
         self.H, self.A, self.mare = cp.asnumpy(H_), cp.asnumpy(A_), np.clip(cp.asnumpy(M_), 0, 1)
 
@@ -491,7 +502,7 @@ class Mun:
         lines = []
         for _ in range(int(rng.integers(55, 85))):
             a = rng.uniform(-np.pi, np.pi)
-            length = 2 + (reach - 2) * rng.random() ** 2.5              # most are short, a few cross the globe
+            length = 2 + (reach - 2) * rng.random() ** 1.4              # most are short, a few cross the globe
             weight = rng.uniform(0.25, 1.0) * (0.5 + 0.5 * length / reach)
             width = rad * rng.uniform(0.04, 0.16) * (0.6 + 0.05 * qs)    # radians on the ground, widening slowly
             sigma = np.maximum(width, 1.1 * px) / np.maximum(np.sin(np.minimum(qs * rad, 3.0)), 1e-3)
@@ -502,9 +513,9 @@ class Mun:
         x = ((az + np.pi) / (2 * np.pi) * na).astype(int) % na
         y = np.minimum((q / reach * (nq - 1)).astype(int), nq - 1)
         v = np.minimum(table[y, x], 1.0) * (q < reach)
-        v *= np.clip(0.75 + 0.9 * self.fine[idx] + 0.5 * self.rough[idx], 0.1, 1.7) * smooth(-0.35, 0.45, self.warp2[idx] + 0.4 * self.rough[idx])
-        halo = np.exp(-(np.maximum(q - 1, 0) / 1.3) ** 2) * np.clip(0.8 + 0.7 * self.rough[idx], 0.3, 1.4)
-        self.A[idx] += ((100 * v + 32 * halo) * strength).astype(np.float32)
+        v *= np.clip(0.85 + 0.5 * self.fine[idx] + 0.35 * self.rough[idx], 0.2, 1.5) * smooth(-0.75, 0.25, self.warp2[idx] + 0.3 * self.rough[idx])
+        halo = np.exp(-(np.maximum(q - 1, 0) / 1.1) ** 2) * np.clip(0.9 + 0.3 * self.rough[idx], 0.5, 1.3)
+        self.glow[idx] = np.maximum(self.glow[idx], ((105 * v + 75 * halo) * strength).astype(np.float32))      # added after the ground's own tones are levelled off
         self.T[idx] -= (0.35 * np.clip(v + halo, 0, 1) * strength).astype(np.float32)
         return lines
 
@@ -528,13 +539,13 @@ class Mun:
         idx, dist, az = self.g.patch(lat, lon, min(rad * 2.8, np.pi))
         r = dist / rad * (1 + 0.16 * self.warp[idx] + 0.05 * self.warp2[idx])
         end = smooth(2.75, 2.1, dist / rad)                         # everything is over before the patch ends: its edge was a cliff along two meridians
-        depth = 5200 * (D / 300) ** 0.35 * age
+        depth = 4600 * (D / 300) ** 0.35 * age
         prof = -depth * (1 - smooth(0.35, 1.05, r))
         side = rng.uniform(0, 6.3)                                  # oblique impact: one side stands much higher
         lean = 1 + 0.35 * np.cos(az - side)
         hills = []
         for ring in rings:
-            height = 5000 * age * (D / 400) ** 0.3 * (1.0 if ring == 1.0 else 0.6 * rng.uniform(0.7, 1.3))
+            height = 4000 * age * (D / 400) ** 0.3 * (1.0 if ring == 1.0 else 0.6 * rng.uniform(0.7, 1.3))
             wander, arcs = ring_noise(rng, 11, 1), ring_noise(rng, 17, 1)
             at_ring = ring * (1 + 0.3 * (wander(az) - 0.5) + 0.07 * self.warp2[idx])
             arc = smooth(0.12, 0.45, arcs(az + 0.2 * self.warp[idx]) + 0.25 * self.warp2[idx])
@@ -550,7 +561,7 @@ class Mun:
         if sculpt:
             furrow = ring_noise(rng, 200, 1)
             f = furrow(az + 0.09 * self.warp2[idx]) - 0.5
-            prof += 4200 * age * f * smooth(0.95, 1.2, r) * (1 - smooth(1.4, 2.6, r)) * end * np.clip(0.6 + self.warp[idx], 0, 1.3)
+            prof += 2800 * age * f * smooth(0.95, 1.2, r) * (1 - smooth(1.4, 2.6, r)) * end * np.clip(0.6 + self.warp[idx], 0, 1.3)
         lobes = ring_noise(rng, 23, 1)(az + 0.15 * self.warp[idx])
         blanket = smooth(0.95, 1.1, r) * (1 - smooth(1.5, 2.5, r / (0.6 + 0.8 * lobes))) * end
         # the ejecta is rock from its own depth: each great impact leaves a province of its own tone and hue
@@ -744,23 +755,23 @@ def at(g, a, p):
 
 def basin_plan(rng):
     """Giant impacts, oldest (largest) first: (lat, lon, D km). The big ones often land beside an earlier one, wherever that is."""
-    sizes_km = [rng.uniform(750, 900)] + list(rng.uniform(420, 580, 4)) + list(rng.uniform(180, 330, 9))
+    sizes_km = [BASIN * v for v in [rng.uniform(560, 660)] + list(rng.uniform(420, 540, 4)) + list(rng.uniform(180, 330, 9))]
     out = []
     for i, D in enumerate(sizes_km):
         rad = D * 500 / R
         for _ in range(50):
-            if 0 < i < 5 and rng.random() < 0.65:
+            if 0 < i < 5 and rng.random() < 0.15:
                 la0, lo0, D0 = out[int(rng.integers(len(out)))]
                 p = offset(la0, lo0, rng.uniform(0, 6.3), (rad + D0 * 500 / R) * rng.uniform(0.65, 1.0))
             else:
                 p = tuple(float(a[0]) for a in places(rng, 1))
-            if all(angle(p, (a, b)) > 0.65 * (rad + d * 500 / R) for a, b, d in out):
+            if all(angle(p, (a, b)) > (1.05 if i < 5 else 0.7) * (rad + d * 500 / R) for a, b, d in out):       # the great ones keep apart: separate round seas, not one ocean
                 break
         out.append((p[0], p[1], float(D)))
     return out
 
 
-def build(w=4096, seed=1):
+def build(w=4096, seed=1, battered=2):
     """One history, each step reading what the earlier ones left: impacts erase what was near them, lava comes up where the crust ended
     lowest (so it gathers where basins overlap), and ridges, rilles, graben and fractured craters follow the lava's basins and shores."""
     from cupyx.scipy.ndimage import gaussian_filter
@@ -817,25 +828,50 @@ def build(w=4096, seed=1):
             la, lo = offset(float(lat[i]), float(lon[i]), U(0, 6.3), d * 420 / R)
             m.crater(la, lo, d * U(0.7, 1), float(f))
 
-    def crowd(stages):
-        """One stage's share of the worn craters, drawn apart from the rest so that they move nothing."""
-        e, m.rng = m.extra, m.extra
-        k = int(CROWD * area * (6. ** -2 - 60. ** -2) / stages)
-        d, (la, lo), f = sizes(e, k, 6., 60.), places(e, k), e.uniform(0.12, 0.45, k)
-        keep = e.random(k) < np.array([np.clip(0.75 + 1.6 * float(at(g, m.patchy, p)), 0.25, 1) for p in zip(la, lo)])     # crowded here, open there
-        d, la, lo, f = d[keep], la[keep], lo[keep], f[keep]
+    worn, land, sea, hits = BATTERED[battered]
+
+    def pelt(d, la, lo, f):
+        """Stamp these, drawing from the battering's own numbers: large first, small ones in bulk."""
+        m.rng = m.pelt
         bulk = (d < SMALL) & (np.abs(la) < np.radians(71))
+        t = SPECKLE * m.pelt.random(len(d)) ** 2.2 * np.clip(1 + 1.5 * looked(m.warp, la, lo), 0.2, 1.6) * (1 - looked(m.mare, la, lo))        # floors from the ground's own grey to dark: most hardly differ, a few stand out
         for i in np.flatnonzero(~bulk)[np.argsort(-d[~bulk])]:
-            m.crater(float(la[i]), float(lo[i]), float(d[i]), float(f[i]))
-        m.small_craters(la[bulk], lo[bulk], d[bulk], f[bulk])
+            m.crater(float(la[i]), float(lo[i]), float(d[i]), float(f[i]), tone=float(t[i]))
+        m.small_craters(la[bulk], lo[bulk], d[bulk], f[bulk], t[bulk])
         m.rng = rng
+
+    def crowd(stages):
+        """One stage's share of the worn craters: the highlands are craters on craters, crowded here, open there."""
+        e = m.pelt
+        k = int(worn * area * (3.5 ** -2 - 25. ** -2) / stages)
+        d, (la, lo), f = sizes(e, k, 3.5, 25.), places(e, k), 0.12 + 0.6 * e.random(k) ** 2
+        keep = e.random(k) < np.clip(0.7 + 1.8 * looked(m.patchy, la, lo), 0.12, 1)
+        pelt(d[keep], la[keep], lo[keep], f[keep])
+
+    def later():
+        """What has fallen since the seas, in every state from sharp to almost gone; and the great craters' own share, on rim and floor."""
+        e = m.pelt
+        top = max(land, sea)
+        k = int(top * area * (2.5 ** -2 - 18. ** -2))
+        d, (la, lo), f = sizes(e, k, 2.5, 18.), places(e, k), 0.15 + 0.8 * e.random(k) ** 1.6
+        wet = looked(m.mare, la, lo)
+        keep = e.random(k) < (land + (sea - land) * wet) / top * np.clip(0.75 + 1.5 * looked(m.patchy, la, lo), 0.1, 1)
+        d, la, lo, f = d[keep], la[keep], lo[keep], f[keep]
+        for c, size, _ in greats:
+            for _ in range(hits):
+                p = offset(*c, e.uniform(0, 6.3), size * 500 / R * e.uniform(0.45, 1.15))
+                d, la, lo, f = np.append(d, sizes(e, 1, 6., 32.)), np.append(la, p[0]), np.append(lo, p[1]), np.append(f, e.uniform(0.35, 0.8))
+        pelt(d, la, lo, f)
+
+    def looked(a, la, lo):
+        return a[np.clip(((np.pi / 2 - la) / np.pi * g.h).astype(int), 0, g.h - 1), ((lo + np.pi) / (2 * np.pi) * g.w).astype(int) % g.w]
 
     # old craters and basins interleaved: each basin wipes the craters round it, later craters collect on top
     cuts = np.linspace(0, nold, len(order) + 2).astype(int)
     for k, i in enumerate([None] + order):
         if i is not None:
             la, lo, d = plan[i]
-            m.basin(la, lo, d, U(0.6, 0.85), sculpt=d > 400)
+            m.basin(la, lo, d, U(0.6, 0.85), sculpt=d > 400 * BASIN)
         m.H = cp.asnumpy(m.gauss(cp.asarray(m.H), CREEP))          # dust creep between one basin and the next: the oldest craters end up softest
         crowd(len(order) + 1)
         stamp_all(np.arange(cuts[k], cuts[k + 1]), np.minimum(fresh, 0.6))
@@ -852,7 +888,7 @@ def build(w=4096, seed=1):
     for _, i in sorted(floors):
         flooded.append(i)
         covered += (1 - np.cos(plan[i][2] * 420 / R)) / 2
-        if covered > 0.2:
+        if covered > 0.12:
             break
     groups = []                                  # overlapping flooded basins share one lava level
     for i in flooded:
@@ -882,6 +918,8 @@ def build(w=4096, seed=1):
     m.flood(qb, np.percentile(m.H[qb < 0.9], 70), 82, -0.4)
 
     # great craters. Each looks for pale open ground near its place on stock's Mun; lava welled up in them
+    m.rng = rng = np.random.default_rng(seed + 9500)            # the same draws however battered the ground is
+    U = rng.uniform
     greats = []
     for la, lo, d in [*GREAT, TWINS]:
         home = (deg(la), deg(lo))
@@ -891,7 +929,7 @@ def build(w=4096, seed=1):
             idx, dist, _ = g.patch(c[0], c[1], d * 800 / R)
             taken = m.mare[idx][::9, ::9].mean() + 0.6 * m.rock[idx][::9, ::9].mean()
             crowd = sum(max(0, 1.25 - angle(c, o[0]) / ((d + o[1]) * 500 / R)) for o in greats) + max(0, 1 - angle(c, bull[:2]) / ((d + bull[2]) * 500 / R))
-            cost = 3 * taken + 4 * crowd + 0.6 * angle(c, home)
+            cost = round(3 * taken + 4 * crowd + 0.6 * angle(c, home), 1)             # rounded: the battering's strength must not move them
             if best is None or cost < best[0]:
                 best = (cost, c)
         c = best[1]
@@ -918,9 +956,21 @@ def build(w=4096, seed=1):
         lake = np.zeros(m.H.shape, bool)
         idx, dist, _ = g.patch(c[0], c[1], d * 500 / R)
         lake[idx] = dist < d * 350 / R
-        length, deepest, end = m.canyon(cp.asarray(lake), cp.asarray(lower), level, d * U(0.15, 0.2), U(8, 11), 74)
+        length, deepest, end = m.canyon(cp.asarray(lake), cp.asarray(lower), level, d * U(0.13, 0.17), U(6, 9), 74)
         print(f"  canyon from great crater {np.degrees(c[0]):.0f}, {np.degrees(c[1]):.0f} to {end[0]:.0f}, {end[1]:.0f}: {length:.0f} km, cut {deepest:.0f} m deep")
     print("  great craters (lat, lon, km):", "; ".join(f"{np.degrees(c[0]):.0f}, {np.degrees(c[1]):.0f}, {d:.0f}" for c, d, _ in greats))
+
+    # smaller craters that lava reached from below, in loose groups: stock's dark spots. Not all of them, or it is a pickleball
+    m.rng, e = m.extra, m.extra
+    spots = 0
+    while spots < 85:
+        p = tuple(float(a[0]) for a in places(e, 1))
+        d = float(sizes(e, 1, 9., 42.)[0])
+        if at(g, m.mare, p) > 0.1 or e.random() > np.clip(0.35 + 2.2 * at(g, m.warp, p), 0.04, 1) or any(angle(p, c) < (d + 1.25 * gd) * 500 / R for c, gd, _ in greats):
+            continue
+        m.crater(*p, d, float(e.uniform(0.45, 0.75)), flooded=True)
+        spots += 1
+    m.rng = rng
 
     # ridges ring the middle of a sea, graben crack its margin
     for i in flooded:
@@ -971,6 +1021,7 @@ def build(w=4096, seed=1):
     rock_work(0.25)
     m.A, m.T = (cp.asnumpy(m.garden(cp.asarray(a, cp.float32))) for a in (m.A, m.T))
 
+    later()
     young = [i for i in range(nold, n) if D[i] < 26 or all(angle((lat[i], lon[i]), c) > (0.9 * d + D[i]) * 500 / R for c, d, _ in greats)]
     stamp_all(young, fresh)
 
@@ -983,28 +1034,35 @@ def build(w=4096, seed=1):
                 if rng.random() < 0.85:
                     m.crater(*p, size * U(0.5, 1.2), U(0.4, 0.7), ell=U(1.1, 1.6), axis=a)
 
-    # landmarks: one great ray crater and two lesser ones, well apart, plus a scatter of small faint ones
-    rayed = []
-    for d, strength, reach in ((U(75, 90), 0.75, 12), (U(50, 65), 0.6, 8), (U(35, 50), 0.6, 8)):
-        for _ in range(40):
+    # the youngest: one ray crater on the lava that faces Kerbin, three lesser ones, a scatter of small bright ones. Real sizes (Tycho is about 85 km, Kepler 30), short rays: Tycho's would
+    # wrap round a world this small
+    m.rng = rng = np.random.default_rng(seed + 9000)            # the same places however battered the rest is
+    U, rayed = rng.uniform, []
+    for d, strength, reach, dark in ((U(40, 50), 1.0, 12, True), (U(24, 32), 0.85, 10, True), (U(22, 30), 0.8, 10, False), (U(16, 22), 0.8, 10, False)):
+        best = None
+        for _ in range(3000):
             p = tuple(float(a[0]) for a in places(rng, 1))
-            if all(angle(p, o) > 1.3 for o in rayed) and all(angle(p, c) > (0.8 * gd + d) * 500 / R for c, gd, _ in greats):
-                break
+            near = min([9.] + [angle(p, o) for o in rayed]) < 1.0 or any(angle(p, c) < (gd + d) * 500 / R for c, gd, _ in greats)
+            cost = 9 * near + 3 * dark * (at(g, m.mare, p) < 0.5) + (0 if rayed else 2 * max(0, abs(p[1]) - 0.7) + 2 * max(0, abs(p[0]) - 0.6))
+            if best is None or cost < best[0]:
+                best = (cost, p)
+        p = best[1]
         rayed.append(p)
         m.crater(p[0], p[1], d, 1.0)
         m.secondaries(p[0], p[1], d, m.rays(p[0], p[1], d, strength, reach=reach))
-    for _ in range(18):
+        print(f"  ray crater {np.degrees(p[0]):.0f}, {np.degrees(p[1]):.0f}, {d:.0f} km")
+    for _ in range(45):
         p = tuple(float(a[0]) for a in places(rng, 1))
-        d = U(5, 18)
+        d = float(sizes(rng, 1, 3.5, 14.)[0])
         m.crater(p[0], p[1], d, 1.0)
-        m.rays(p[0], p[1], d, U(0.2, 0.5), reach=U(4, 8))
+        m.rays(p[0], p[1], d, U(0.45, 0.95), reach=U(4, 9))
     m.H = cp.asnumpy(m.rockfall(m.spurs(m.rockfall(cp.asarray(m.H), 25), 0.12, longest=6e3, octaves=2), 4))
     H, A = m.H, m.A
     # highlands: high ground is paler, and here and there old lava buried under ejecta shows as dim patches
     high = 1 - m.mare
     A += 15 * np.clip((H - np.median(H)) / 4500, -1, 1) * high
-    buried = smooth(0.1, 0.3, m.noise(3.5, 6, 97, 0.65) + 0.05 * m.rough)
-    A -= 24 * buried * high
+    buried = smooth(0.02, 0.3, m.noise(3.5, 6, 97, 0.65) + 0.05 * m.rough)
+    A -= 34 * buried * high
     m.T += 0.3 * buried * high
     se, sn = m.slope(cp.asarray(H))
     steep = cp.asnumpy(cp.degrees(cp.arctan(cp.hypot(se, sn))))
@@ -1031,6 +1089,8 @@ def build(w=4096, seed=1):
     cl = m.g.clat[:, None]
     print(f"seed {seed}: {n} craters in {time.time() - t0:.0f} s; lava {float((m.mare * cl).sum() / (cl.sum() * m.g.w)):.0%}; height {H.min():.0f} .. {H.max():.0f}")
     A = np.where(A > 140, 140 + 44 * np.tanh((A - 140) / 60), A)      # the palest dust levels off, about where stock's does
+    A = np.where((A < 90) & (m.mare < 0.5), 90 - 28 * np.tanh((90 - A) / 28), A)                # nor does overlap make a spot black
+    A += m.glow * np.clip(1 - A / 235, 0, 1)
     T = HUE * np.clip(m.T, -1, 1)[..., None]      # brown <-> slate blue
     tint = np.array([1.0, 0.992, 0.98], np.float32) + T * np.array([0.085, 0.004, -0.10], np.float32)
     color = np.clip(np.clip(A * TONE, 28, 250)[..., None] * tint, 0, 255).astype(np.uint8)
@@ -1041,8 +1101,9 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--w", type=int, default=4096)
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--battered", type=int, default=2, choices=(1, 2, 3))
     ap.add_argument("--out", default=f"{ROOT}/logs/procMun/mun.npz")
     a = ap.parse_args()
-    H, color, lava = build(a.w, a.seed)
+    H, color, lava = build(a.w, a.seed, a.battered)
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     np.savez(a.out, height=H, color=color, lava=lava)

@@ -42,7 +42,7 @@ This mod changes the game itself. It is not an autopilot, so the "cheaty" rule d
 - `dvAll.py`, `tiltPlanes.py` and `scaleTry.py` still read the pre-x2.5 dump, and `dvAll.py` knows neither retrograde nor near bodies: don't quote its
   absolute numbers. `minisystem.py`, `moonDv*.py`, `joolEeloo.py`, `planB.py`, `kerbinScale2.py`, `installKerbinScale2Test.py` and `cascadeTest.py`
   are early studies, not part of the pipeline.
-- Our own planets: the Mun is in the mod (`procMun.py`, `munpqs/`, `erosion/erosionNoise.h`; build, export and test: `notes/mun.md`, "In the game"). `stockMaps.py`,
+- Our own planets: the Mun is in the mod (`procMun.py`, `reliefCheck.py`, `munpqs/`, `erosion/erosionNoise.h`; build, export and test: `notes/mun.md`, "In the game"). `stockMaps.py`,
   `oblateTylo.py` and the rest of `erosion/` are offline only.
 - Farm instances (skill `kspfarm`; recipes in `tools/farm/`):
   - **kscale1** (kRPC 50220): the live game with this repo's MiniSystem linked in. Use it for anything visual.
