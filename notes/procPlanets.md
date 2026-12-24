@@ -40,23 +40,29 @@ heights; lumpy ones separately. Mun first. No in-game test until the user asks.
 ## Mun prototype (offline; nothing in game reads it). Third version, 2026-12-23
 - **Philosophy [U]:** "make it feel like the mun, but also feel real and believable ... keep the vibe, but make it believable". Also: things must look logical, "not placed by noise"; less
   intimidating than the Moon (first stop), but no "grey pickleball". The user found the start-of-session version (`78f0835`) "mostly fine" and the rewrite (`72210ab`) worse. This version = `78f0835` refined.
-- `tools/procMun.py [--seed N] [--out F]` -> `.npz` (4096x2048 height and colour; 35 s, cupy; two runs agree to 2 mm). `tools/renderBody.py Mun F WHAT` -> `WHAT.png` beside it:
+- `tools/procMun.py [--seed N] [--out F]` -> `.npz` (4096x2048 height, colour, lava mask; 45 s, cupy; two runs agree to 2 mm). `tools/renderBody.py Mun F WHAT` -> `WHAT.png` beside it:
   `sides`, `thumbs`, `compare`, `shine`, `close LAT LON KM`, `ground LAT LON HEADING ALT`, `slopes`. Parallax's orbit light formula and cast shadows, no ground textures.
 - **From the Mun:** pure grey; seven great round craters with flat dark floors plus a pair in one smudge (`GREAT`, `TWINS`: stock's places as starting points, each moves to the nearest pale
-  open ground); up to four of them with a canyon tail; dark = low, pale = high, blotchy borders. **From the Moon:** the causes. Lava fills a great crater, spills towards lower ground and cuts
-  the canyon (its bed only falls); small impacts mix dust across old borders (`garden`: displaced mixing at 5-55 km, not a blur), younger craters stay crisp; loose rock slides above 34 deg.
-- **Numbers, seed 1:** dark/pale brightness (10th / 90th percentile) 0.46, stock 0.47; saturation 2.2 %, stock 1.6, start version 5.1; brightness median 134, stock 110, live 128. Under 5 deg 37 %, over
-  15 deg 24 % (stock 39 / 12, live 32 / 29). Heights 4.0-20.6 km as now. Lava 20 %. "Too stark" came from hard borders and colour, not from the range: the start version already had 0.49.
-- **Places, seed 1** (lat, lon, km): great craters 19, 4 (190); 6, 60 (162); -32, 165 (207); -19, 136 (143); 46, -116 (131); -51, -110 (121); 58, -33 (111); pair 38, 133. Canyons from 19, 4 (170 km long,
-  3.9 km deep, ends at the great sea), 46, -116, 58, -33 (best seen from above the north pole), -51, -110. Mountains 5, -165. Which longitude faces Kerbin is still unchecked.
+  open ground); up to four of them with a canyon tail; dark = low, pale = high. **From the Moon:** the causes. Lava fills a great crater, spills towards lower ground and cuts
+  the canyon (its bed only falls); loose rock slides above 34 deg; dust mixing softens a border by a few km, no more (`garden`).
+- **Shores [U's idea]:** "a very jagged and uneven shore, like alaskan fjords ... on average water seems to blend into land, but it doesn't". Fits lava: fjords are drowned valleys, and thin lava drowns
+  valleys as water does (the Mun's were ploughed by basin ejecta, not cut by ice). `valleys`: hills, then five sizes of steep-sided valleys running down to the basin, each feeding the next larger;
+  then the flood. Lava hides what it covers, so the edge is sharp. This replaced blotchy borders, which left ghost patches and squiggles.
+- **Numbers, seed 1:** dark/pale brightness (10th / 90th percentile) 0.46, stock 0.47; saturation 2.1 %, stock 1.6, start version 5.1; brightness median 135, stock 110, live 128. Under 5 deg 37 %, over
+  15 deg 25 % (stock 39 / 12, live 32 / 29). Heights 4.0-20.6 km as now. Lava 22 %. "Too stark" came from hard straight borders and colour, not from the range: the start version already had 0.49.
+- Shore length grew only 11 % (seed 1) and the box-counting dimension from 1.16 to 1.18, but both count the smooth walls of great and drowned craters too; judge shores by eye.
+- **Places, seed 1** (lat, lon): canyons from the great craters at 6, 60 (182 km long, 3.9 km deep, runs west like stock's); -31, 158 (190 km); 44, -119 (113 km, 4.9 km deep); 60, -26 (97 km). Fjord coasts
+  10, 160 and 5, -20. All great craters: printed by the script. Any change in the random order moves them. Which longitude faces Kerbin is still unchecked.
 - **Learned by trying:**
   - Coasts come from lava level against real relief. Age = diffusion of height and colour between epochs, not a "freshness" factor per crater.
   - Rockfall must be a conserving flux between neighbours that stops on gentle ground; the first version blurred everything into cotton lumps. Slide first, then cut gullies.
   - Height limits: sink whole highlands and shrink whole ranges; a plain soft limit planes the summits flat.
+  - Valleys must follow the basins, not every bowl (craters became daisies), stop on level ground (they met in stars) and vary along the coast (evenly spaced inlets made a gear wheel).
+  - Gullies wider than 7 km only in mountains: on a crater wall they look like a bottle cap.
   - Swirls opposite the last impact (real on the Moon) looked like noise: removed. When a pattern looks wrong, snapshot one patch after every build step; two guesses at the cause were wrong before that.
   - The 48-pixel thumbnail (`thumbs`) shows faults that the large globe hides.
-- Weak spots: pixels are 767 m, so the ground is blurry from the cockpit; the pale land at 40, -15 between dark seas is still the starkest place; walls of the great craters are a little even.
-- Seeds 1-4 all give a sound Mun (4 with the final tones, 2 and 3 just before them).
+- Weak spots: pixels are 767 m, so the ground is blurry from the cockpit; the pale land at 25, -20 between dark seas is still the starkest place.
+- Seeds 1, 3 and 4 give a sound Mun (seed 2 last seen two steps earlier). 50-75 s when three run at once.
 
 ### Why the Mun looks like plastic from orbit in the game (Parallax's shader source read on GitHub, 2026-12-23; not tested in game)
 - `Gameslinx/Parallax-Continued`, `ParallaxScaled.shader` + `ParallaxGlobalFunctions.cginc`: light = colour map x lambert^`_Hapke` + highlight^`_SpecularPower` x `_SpecularIntensity` + sky reflection x `_EnvironmentMapFactor`,
@@ -77,6 +83,12 @@ heights; lumpy ones separately. Mun first. No in-game test until the user asks.
   5. New biome map (TPR's names its own seas).
 - Unverified: how much the ground textures shift our colour. Side effects: vessels landed on the Mun get buried or float; TPR's surface sites need
   new positions.
+
+## Custom PQS for the Mun: plan [P, 2026-12-23; user: "if you think it's good we can move onto custom PQS"; nothing built]
+- Facts: BurstPQS and KSPBurst are already in the live game. The Mun's PQS goes to maxLevel 12 (`03-1_Mun.cfg`): 785 km / 4096 / 15 cells = **about 13 m between vertices**; the map has 767 m.
+- The layer adds only what the map lacks (below about 2 pixels), averaging zero, so orbit and ground agree: (1) craters from about 2 km down to 40 m, same size law and shapes as `small_craters`,
+  fewer on lava (younger) by the lava mask; (2) gullies on steep slopes, the erosion kernel; (3) fine roughness, less on lava. Needs height, slope and lava mask per vertex.
+- Order: offline C++ first, like `tools/erosion/` (ground pictures, ns per vertex); then the same code as a BurstPQS job; then a game test for frame rate, when the user asks for one.
 
 ## Resolution and storage (computed, not measured)
 - Heightmaps still go through PQS; the limit of a custom map is pixel size. Kopernicus `UseOnDemandLoader` is already true: maps load per body.

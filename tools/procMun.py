@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Procedural Mun: height (m) and colour maps from stacked craters and lava-flooded basins. Offline prototype, nothing in game reads it.
 
-  .venv/bin/python tools/procMun.py [--w 4096] [--seed 1]   -> logs/procMun/mun.npz (height, color; row 0 = north, lon -180 left)
+  .venv/bin/python tools/procMun.py [--w 4096] [--seed 1]   -> logs/procMun/mun.npz (height, color, lava; row 0 = north, lon -180 left)
 
 Philosophy (user): keep the Mun's vibe, make it believable. From the Mun: pure grey, craters everywhere, a few great round craters with
-dark flat floors, canyons leading out of them, a pair of craters in one dark smudge, low = dark and high = pale without sharp borders.
+dark flat floors, canyons leading out of them, a pair of craters in one dark smudge, low = dark and high = pale, meeting in shores so crooked that they blend from afar.
 From the real Moon: how each of those comes about.
 Coherence comes from features reading each other (see build()), not from a fixed layout. Order, oldest first: highlands; basins and old
-craters interleaved; lava seas; one ringed basin; great craters that fill with lava and drain through canyons to lower ground; ridges,
-graben, rilles, domes; dust mixing across every border; young craters and rays; rockfall on whatever stands too steep.
+craters interleaved; valleys down to the basins; lava seas that drown them; one ringed basin; great craters that fill with lava and drain through canyons to lower ground; ridges,
+graben, rilles, domes; a little dust mixing; young craters and rays; rockfall on whatever stands too steep.
 --seed moves and reshapes everything.
 Crater shapes follow lunar measurements (Pike 1977); Mun's surface gravity equals the Moon's, so the simple/complex transition is kept.
 """
@@ -19,7 +19,7 @@ import time
 import cupy as cp
 import numpy as np
 from cupyx import scatter_add
-from cupyx.scipy.ndimage import gaussian_filter1d, map_coordinates, maximum_filter
+from cupyx.scipy.ndimage import gaussian_filter1d, maximum_filter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 R = 500e3                 # Mun radius at x2.5, m
@@ -210,33 +210,56 @@ class Mun:
         up, down = cp.concatenate([cp.roll(H[:1], self.w // 2, 1), H[:-1]]), cp.concatenate([H[1:], cp.roll(H[-1:], self.w // 2, 1)])
         return se, (up - down) / (2 * self.px)
 
-    def spurs(self, H, amount, longest=15e3, octaves=3, mask=1.0):
-        """Rockfall gullies and spurs: stripes that run down the slope the ground already has, deeper where it is steeper."""
+    def stripes(self, H, wave, blur):
+        """Waves (-1..1) whose crests run straight down the slope of the ground as seen blurred; and that slope's steepness."""
         slat, clon, slon = (cp.asarray(a) for a in (self.g.slat, self.g.clon, self.g.slon))
+        s = self.next_seed()
+        se, sn = self.slope(self.gauss(H, blur))
+        steep = cp.sqrt(se * se + sn * sn)
+        e, n = -sn / (steep + 1e-6), se / (steep + 1e-6)                      # along the contour
+        sl, cl = slat[:, None], self.cl
+        v = (-e * slon - n * sl * clon, e * clon - n * sl * slon, n * cl)
+        f = R / wave
+        P = (self.X * f, self.Y * f, self.Z * f)
+        C = [cp.floor(p).astype(cp.int32) for p in P]
+        acc, tot = 0, 1e-6
+        for i in range(-1, 2):
+            for j in range(-1, 2):
+                for k in range(-1, 2):
+                    c = (C[0] + i, C[1] + j, C[2] + k)
+                    d = [P[a] - c[a] - hash01(c[0], c[1], c[2] + 977 * a, s) for a in range(3)]
+                    wgt = cp.exp(-3.0 * (d[0] ** 2 + d[1] ** 2 + d[2] ** 2))
+                    acc += wgt * cp.cos(2 * np.pi * (d[0] * v[0] + d[1] * v[1] + d[2] * v[2]))
+                    tot += wgt
+        return acc / tot, steep
+
+    def spurs(self, H, amount, longest=15e3, octaves=3, mountains=None):
+        """Rockfall gullies and spurs, deeper where it is steeper. Those wider than 7 km only in the mountains: a crater wall is too short
+        for them (it looked like a bottle cap)."""
+        uneven = cp.asarray(np.clip(0.9 + 1.1 * self.warp2 + 0.4 * self.rough, 0.15, 1.8))
         wave = longest
-        for o in range(octaves):
-            s = self.next_seed()
-            se, sn = self.slope(self.gauss(H, max(wave * 0.3, 2800)))
-            steep = cp.sqrt(se * se + sn * sn)
-            e, n = -sn / (steep + 1e-6), se / (steep + 1e-6)                  # along the contour
-            sl, cl = slat[:, None], self.cl
-            v = (-e * slon - n * sl * clon, e * clon - n * sl * slon, n * cl)
-            f = R / wave
-            P = (self.X * f, self.Y * f, self.Z * f)
-            C = [cp.floor(p).astype(cp.int32) for p in P]
-            acc, tot = 0, 1e-6
-            for i in range(-1, 2):
-                for j in range(-1, 2):
-                    for k in range(-1, 2):
-                        c = (C[0] + i, C[1] + j, C[2] + k)
-                        d = [P[a] - c[a] - hash01(c[0], c[1], c[2] + 977 * a, s) for a in range(3)]
-                        wgt = cp.exp(-3.0 * (d[0] ** 2 + d[1] ** 2 + d[2] ** 2))
-                        acc += wgt * cp.cos(2 * np.pi * (d[0] * v[0] + d[1] * v[1] + d[2] * v[2]))
-                        tot += wgt
-            gain = amount * wave * 0.16 * smooth(0.10, 0.45, steep) * mask
-            H = H + (gain * (acc / tot - 0.15)).astype(cp.float32)
+        for _ in range(octaves):
+            stripe, steep = self.stripes(H, wave, max(wave * 0.3, 2000))
+            gain = amount * wave * 0.16 * smooth(0.10, 0.45, steep) * uneven
+            if mountains is not None:
+                gain *= mountains if wave > 7e3 else 0.45 + 0.55 * mountains
+            H = H + (gain * (stripe - 0.15)).astype(cp.float32)
             wave *= 0.5
         return H
+
+    def valleys(self, H, mask):
+        """Steep-sided valleys running down to a basin, each size feeding the next larger: furrows ploughed by the basin's own ejecta,
+        widened by slides. Lava later drowns their lower ends, as the sea drowned the fjords.
+        None on level ground: they would meet there in stars."""
+        way = cp.asarray(self.base)                # they follow the great basins, not each crater on the way: those are cut through
+        # hills first, for bays, headlands and islands of every size; then valleys, crowded on one stretch and missing on the next: evenly
+        # spaced inlets made a round sea look like a gear wheel
+        cut = 1500 * mask * cp.asarray(self.noise(7, 5, 120, 0.6))
+        for k, (wave, depth) in enumerate(((62e3, 1700), (31e3, 1200), (15e3, 650), (7.5e3, 320), (3.8e3, 140))):
+            uneven = cp.asarray(np.clip(0.7 + 2.6 * self.noise(5 + 3 * k, 3, 130 + k), 0, 2.0))
+            stripe, steep = self.stripes(way + cut, wave, wave * 0.45)
+            cut = cut + (depth * uneven * mask * smooth(0.008, 0.035, steep) * (smooth(0.0, 0.5, cp.abs(stripe)) - 0.65)).astype(cp.float32)
+        return H + cut
 
     def rockfall(self, H, rounds=40, repose=REPOSE):
         """Loose rock slides until nothing stands steeper than the angle of repose: turns spikes into scree."""
@@ -251,16 +274,9 @@ class Mun:
             H[1:] -= over
         return H
 
-    def garden(self, maps, keep=0.3):
-        """Impacts throw dust across every border, near and far: each place becomes a mix of its neighbours, in blotches, not in a blur."""
-        out = [keep * a for a in maps]
-        rows, cols = cp.meshgrid(cp.arange(self.h, dtype=cp.float32), cp.arange(self.w, dtype=cp.float32), indexing="ij")
-        for reach, freq, share in ((5e3, 80, 0.25), (12e3, 50, 0.27), (27e3, 28, 0.28), (55e3, 15, 0.2)):
-            dy, dx = (cp.asarray(self.noise(freq, 3, 900 + freq + i, 0.5)) * 2.2 * reach / self.px for i in (0, 1))
-            at_ = cp.stack([cp.clip(rows + dy, 0, self.h - 1), (cols + dx / cp.maximum(self.cl, 0.05)) % self.w])
-            for i, a in enumerate(maps):
-                out[i] += (1 - keep) * share * map_coordinates(a, at_, order=1, mode="nearest")
-        return out
+    def garden(self, a):
+        """Impacts throw dust across every border, but not far: mixing reaches a few kilometres, so a shore stays a line."""
+        return 0.72 * a + 0.2 * self.gauss(a, 2000) + 0.08 * self.gauss(a, 7000)
 
     def route(self, H, start, goal, low, stiff=900):
         """Cheapest way over the ground from one pool to another: height above the level it started from costs dearly."""
@@ -572,8 +588,8 @@ class Mun:
         spokes = ring_noise(rng, 170, 1)(az + 0.12 * self.warp2[idx]) - 0.5
         outer += (0.5 * rim * spokes + 0.35 * rim * b) * smooth(1.0, 1.1, r) * np.exp(-((r - 1.15) / 0.5) ** 2)
         cover = 1 - smooth(1.0, 1.7, r)
-        new = H[idx] + 0.85 * cover * (ground - H[idx]) + np.where(r < 1, inner, outer)
-        level = ground - depth + 150
+        new = H[idx] + cover * (0.85 + 0.15 * smooth(1.0, 0.85, r)) * (ground - H[idx]) + np.where(r < 1, inner, outer)
+        level = ground - depth + 330
         surf = level + 40 * self.warp2[idx] - 160 * smooth(0.75, 0.2, r)        # it sagged a little in the middle as it cooled
         lava = smooth(120, -40, new - surf) * (r < 1)
         H[idx] = (new + lava * (surf + 14 * n - new)).astype(np.float32)
@@ -582,28 +598,27 @@ class Mun:
         self.rock[idx] = np.maximum(self.rock[idx], 0.5 * np.exp(-((r - 0.97) / 0.12) ** 2)).astype(np.float32)
         self.A[idx] += (0.7 * cover * (146 - self.A[idx])).astype(np.float32)
         ash = smooth(1.75, 0.85, r + 0.42 * self.patchy[idx] + 0.16 * self.warp2[idx] + 0.05 * n)
-        self.A[idx] += (np.maximum(lava, 0.62 * ash) * (76 + 5 * self.warp2[idx] - self.A[idx])).astype(np.float32)
+        self.A[idx] += (np.maximum(lava, 0.62 * ash) * (76 + 7 * self.warp2[idx] + 6 * self.patchy[idx] - self.A[idx])).astype(np.float32)
         self.T[idx] *= 1 - 0.8 * np.maximum(lava, ash)
         return level
 
     def flood(self, q, level, tone, hue):
         """Lava erupts inside the basins (q < 0.7; q = distance / basin radius) and runs wherever the ground lets it: it covers what is
         below its surface AND connected to a vent, so it follows gaps and stops against mountains. The surface drops away outside the
-        basin. Thin lava lets the old ground's colour and shape through; then separate flows are laid over it."""
+        basin. Then separate flows are laid over it."""
         H, rng = self.H, self.rng
         surf = level - 1400 * smooth(0.9, 2.5, q)
-        ragged = smooth(-0.05, 0.3, self.patchy)                        # some shores crisp, others frayed or faded out
-        depth = surf - H + (12 + 230 * ragged) * self.rough
+        depth = surf - H + 20 * self.fine
         wet = connected((depth > 0) & (q < 2.8), q < 0.7)
         depth = np.where(wet, depth, -1000).astype(np.float32)
-        lava = 0.3 * smooth(0, 60, depth) + 0.7 * smooth(0, 700 + 1400 * ragged, depth)      # shallow lava is see-through
+        lava = smooth(0, 40, depth)                                     # lava hides what it covers: the shore is a line, however crooked
         old = self.mare.copy()                  # a neighbour's lava lapping onto an older sea at the same level leaves no lace of thin edges
         lava *= 1 - old * (1 - smooth(100, 900, depth))
         fill = smooth(0, 90, depth)
         H += (fill * (surf + 0.1 * (H - surf) + 45 * self.warp + 12 * self.rough - H)).astype(np.float32)       # buried rims ghost through
         self.mare[:] = np.maximum(self.mare, smooth(0, 150, depth))
         thin = (1 - smooth(300, 2000, depth)) * (1 - old)
-        self.A += (lava * (tone + 24 * thin + 4 * self.warp2 + 3 * self.rough - self.A)).astype(np.float32)
+        self.A += (lava * (tone + 9 * thin + 4 * self.warp2 + 3 * self.rough - self.A)).astype(np.float32)
         self.T += (lava * (hue + 0.15 * self.warp2 - self.T)).astype(np.float32)
         # flows: tongues with fingered fronts, each from its own vent, younger over older
         rows, cols = np.nonzero((lava > 0.9) & (q < 1.0))
@@ -652,7 +667,7 @@ class Mun:
         if mare_only:
             v = v * self.mare[rr, cc]
         self.H[rr, cc] -= depth * v
-        self.A[rr, cc] += 12 * v * np.sign(depth)
+        self.A[rr, cc] += 4 * v * np.sign(depth)
 
 
 def bearing_to(p, o):
@@ -743,7 +758,7 @@ def build(w=4096, seed=1):
 
     def rock_work(amount=0.6, rounds=60):
         """Mountains weather into spurs and gullies, and loose rock slides off whatever is too steep."""
-        m.H = cp.asnumpy(m.rockfall(m.spurs(m.rockfall(cp.asarray(m.H), rounds), amount, longest=18e3, octaves=3), 8))
+        m.H = cp.asnumpy(m.rockfall(m.spurs(m.rockfall(cp.asarray(m.H), rounds), amount, longest=20e3, octaves=4, mountains=cp.asarray(smooth(0.15, 0.5, m.rock))), 6))
 
     def stamp(i, f):
         d = float(D[i])
@@ -790,6 +805,8 @@ def build(w=4096, seed=1):
         q *= 1 + 0.2 * m.warp + 0.07 * m.warp2
         level = np.percentile(m.H[q < 0.9][::7], 30)
         m.H -= (smooth(1.3, 0.2, q) * (0.4 * (m.H - level) + 500)).astype(np.float32)        # sag under the lava's weight
+        coast = smooth(0.45, 0.75, q) * smooth(1.9, 1.15, q) * np.clip(0.95 + 0.9 * m.warp, 0.25, 1.4)
+        m.H = cp.asnumpy(m.valleys(cp.asarray(m.H), cp.asarray(coast, cp.float32)))
         level = np.percentile(m.H[q < 0.9][::7], FILL)
         warm = rng.random() < 0.5
         m.flood(q, level, 82, U(0.25, 0.6) if warm else -U(0.25, 0.6))
@@ -887,9 +904,9 @@ def build(w=4096, seed=1):
         m.A[idx] += (fade * (62 - m.A[idx]) * 0.8).astype(np.float32)
         m.T[idx] += (fade * (1.0 - m.T[idx])).astype(np.float32)
 
-    # billions of years of small impacts mix the dust: old borders become blotches. What comes later stays crisp
+    # billions of years of small impacts mix the dust: old borders soften a little
     rock_work()
-    m.A, m.T = (cp.asnumpy(a) for a in m.garden([cp.asarray(m.A, cp.float32), cp.asarray(m.T, cp.float32)]))
+    m.A, m.T = (cp.asnumpy(m.garden(cp.asarray(a, cp.float32))) for a in (m.A, m.T))
 
     young = [i for i in range(nold, n) if D[i] < 26 or all(angle((lat[i], lon[i]), c) > (0.9 * d + D[i]) * 500 / R for c, d, _ in greats)]
     stamp_all(young, fresh)
@@ -924,7 +941,7 @@ def build(w=4096, seed=1):
         d = U(5, 18)
         m.crater(p[0], p[1], d, 1.0)
         m.rays(p[0], p[1], d, U(0.2, 0.5), reach=U(4, 8))
-    m.H = cp.asnumpy(m.rockfall(m.spurs(m.rockfall(cp.asarray(m.H), 25), 0.4, longest=9e3, octaves=2), 6))
+    m.H = cp.asnumpy(m.rockfall(m.spurs(m.rockfall(cp.asarray(m.H), 25), 0.28, longest=6e3, octaves=2), 4))
     H, A = m.H, m.A
     # highlands: high ground is paler, and here and there old lava buried under ejecta shows as dim patches
     high = 1 - m.mare
@@ -936,7 +953,7 @@ def build(w=4096, seed=1):
     steep = cp.asnumpy(cp.degrees(cp.arctan(cp.hypot(se, sn))))
     A += (24 * smooth(14, 32, steep) - 4) * (1 - 0.3 * m.mare)                      # dust slides off steep slopes and bares fresh pale rock
     A += (5 * m.fine + 4 * m.rough) * (1 - 0.3 * m.mare)
-    H += (80 * m.fine + 40 * m.rough) * (1 - 0.85 * m.mare) * (1 - 0.6 * m.smoothing)
+    H += (80 * m.fine + 40 * m.rough) * (1 - 0.85 * m.mare) * np.clip(0.55 + 1.3 * m.patchy + 0.6 * m.warp2, 0.08, 1.3)
     d = H - np.median(H)
 
     def limit(d, share, top=H_HI - H_MID, low=H_MID - H_LO):
@@ -960,7 +977,7 @@ def build(w=4096, seed=1):
     T = HUE * np.clip(m.T, -1, 1)[..., None]      # brown <-> slate blue
     tint = np.array([1.0, 0.992, 0.98], np.float32) + T * np.array([0.085, 0.004, -0.10], np.float32)
     color = np.clip(np.clip(A * TONE, 28, 250)[..., None] * tint, 0, 255).astype(np.uint8)
-    return H.astype(np.float32), color
+    return H.astype(np.float32), color, np.uint8(255 * np.clip(m.mare, 0, 1))
 
 
 if __name__ == "__main__":
@@ -969,6 +986,6 @@ if __name__ == "__main__":
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--out", default=f"{ROOT}/logs/procMun/mun.npz")
     a = ap.parse_args()
-    H, color = build(a.w, a.seed)
+    H, color, lava = build(a.w, a.seed)
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
-    np.savez(a.out, height=H, color=color)
+    np.savez(a.out, height=H, color=color, lava=lava)

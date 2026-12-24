@@ -15,9 +15,10 @@ moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 ## 2026-12-23: procedural Mun -- third version built offline, user has not judged it
 - User's brief: "make it feel like the mun, but also feel real and believable. that should be our philosiphy. keep the vibe, but make it believable"; the start-of-session version was "mostly fine".
   Rule for every body: what do players remember and love about the stock one? Keep that, redo everything else. Realism explains the stock oddities, it does not correct them (JNSQ's mistake).
-- `tools/procMun.py` = that version refined: grey, blotchy borders, great dark craters with canyon tails, rockfall. Method, numbers, places, lessons: **`notes/procPlanets.md`**, "Mun prototype".
-  Pictures (not in git): `logs/procMun/stockStartNow.png`, `closes.png`, `shine.png`. Maps: `logs/procMun/mun.npz` (now), `start.npz` (start of session); older code: `git show 78f0835:` / `72210ab:tools/procMun.py`.
+- `tools/procMun.py` = that version refined: grey, fjord-like shores (user's idea: valleys drowned by lava), great dark craters with canyon tails, rockfall. Method, numbers, places, lessons: **`notes/procPlanets.md`**, "Mun prototype".
+  Pictures (not in git): `logs/procMun/stockBlotchyFjords.png`, `closes.png`, `shine.png`. Maps: `logs/procMun/mun.npz` (now), `blotchy.npz` (before the fjords), `start.npz` (start of session); older code: `git show 78f0835:` / `72210ab:tools/procMun.py`.
 - **"Plastic" from orbit is mostly Parallax's gloss setting**, and a roughness map is impossible in its orbit shader; the fix is a small config change, proposed and not applied (same notes section).
+- **Next: custom PQS** (user: "if you think it's good we can move onto custom PQS"; Claude judged it good). Plan with facts: notes, "Custom PQS for the Mun"; first step is offline.
 - No game test until the user asks. Unchecked: which longitude faces Kerbin; arches and memorial on TPR's Mun; 16k maps plus live crater stamping undecided (767 m pixels are blurry from the cockpit).
 
 ## 2026-12-22: Duna dust storms -- repainted, installed in the live game (user has not looked yet)
