@@ -5,7 +5,8 @@ heights; lumpy ones separately. Mun first. No in-game test until the user asks.
 
 ## First question for every body [U, 2026-12-23]
 **"What do players remember and love about the stock one? Keep that, redo everything else."** Look at stock, not TPR: `tools/stockMaps.py Body` gives the real stock maps offline
-(from Parallax's bundle), `renderBody.py Mun logs/stockMaps/Body/map.npz sides` shows them. TPR's Mun is a different world (seas, rays, rilles), so comparing with it misled two versions.
+(from Parallax's bundle), `renderBody.py Mun logs/stockMaps/Body/map.npz sides` shows them.
+Then compare layouts, not only looks: TPR's Mun turned out to be stock's layout drawn realistically (below).
 
 ### Mun: answer [P, not judged yet]
 - Keep: (1) pure grey, 1.7 % saturation (start version 5 %, rewrite 8 %); (2) craters everywhere, also inside the dark areas; (3) a few huge, round, dark, flat-floored craters, three of
@@ -14,6 +15,10 @@ heights; lumpy ones separately. Mun first. No in-game test until the user asks.
 - Redo: the equal-sized dots, basin walls and floors, canyon walls, highland relief (the start version's was liked), the poles' map smear.
 - Drop: seas in a chain, lava patchwork, long rays, blue and brown, the great mountain range.
 - Big craters in the stock map (lat, lon; read by eye): 14, -111; 64, -57; -40, -95; -10, -169; with canyon tails: 4, -33 (north), 6, 60 (west), -20, 135 (north). Pair: 19, 137 and 18, 146.
+- **Correction, measured:** the live (TPR) Mun follows stock's layout. All seven big stock craters above are low ground there too, in the same places; correlation with stock, blurred to
+  8 deg: height +0.65, colour +0.71 without any shift (start version -0.08 / -0.16, rewrite +0.10 / -0.20). Six of the seven are dark; the one at -10, -169 has a pale ray crater in it.
+- [U] likes the live Mun's look and finds it "fairly realistic", hard to get with the stock look; does not want "the jnsq trap" (too different). [P] so: stock's layout decides *where*, realism decides *how*;
+  test = correlation with stock at least the live Mun's.
 - Slopes, same scale: stock 39 % under 5 deg, 12 % over 15; start version 35 / 27; rewrite 57 / 15; TPR now 32 / 29. So stock already is gentle, by its flat basins.
 
 ## Mun prototype (offline; nothing in game reads it). Rewritten 2026-12-23; the older one: `git show 78f0835:tools/procMun.py`

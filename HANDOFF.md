@@ -15,6 +15,8 @@ moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 ## 2026-12-23: procedural Mun -- the rewrite was rejected; new brief, not built yet
 - User prefers the start-of-session version (`git show 78f0835:tools/procMun.py`) but it had drifted from the Mun's feel. Rule for every body: **what do players remember and love about the
   stock one? Keep that, redo everything else.**
+- User likes the live (TPR) Mun's look, wants realism without "the jnsq trap". Measured: TPR's Mun keeps stock's layout, both of my versions ignored it. Proposed, not approved: stock's layout,
+  live Mun's realism.
 - The answer for the Mun (keep / redo / drop, crater positions, numbers) is in **`notes/procPlanets.md`**, first two sections; the user has not judged that list. Build only from it.
 - New: `tools/stockMaps.py Body` = real stock maps offline. Sheet: `logs/procMun/stockStartRewrite.png` (not in git).
 - `tools/procMun.py` in the repo is still the rejected rewrite. Worth reusing from it: basins, `spurs`, `channel` for canyons, creep, GPU craters.
