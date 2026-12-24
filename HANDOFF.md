@@ -10,6 +10,7 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 - `tools/munpqs/` (`craterLayer.h`, `demo.cpp`, `demo.py`); pictures `logs/munpqs/{tops,views,descent}.png`. How, numbers, lessons, weak spots, next steps: `notes/mun.md`, "The fine
   ground".
 - Checked: averages zero (-0.2 / +0.2 m), no jumps at cube edges or corners, both poles clean, 102 ns per vertex on the finest quads. Not checked: anything in Burst or KSP.
+- Compared with the game's own crater mod (`demo.py versus`, table in `notes/mun.md`): ours has more sizes, old and young craters, believable walls.
 - **Waiting for the user:** does it look right? If yes: a BurstPQS plugin with the same code, plus the map export (which must smooth the polar pixels, `even_poles`).
 - The map: `notes/mun.md`; user on the fjord-like shores: "I think they look good". Script `tools/procMun.py`, viewer `tools/renderBody.py`.
 - **No game test until the user asks.** Unchecked: which longitude faces Kerbin; whether TPR's Mun has the arches and memorial; the base map's final width.

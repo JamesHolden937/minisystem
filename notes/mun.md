@@ -106,6 +106,20 @@ Our land is steep because of the map (`DEEPEN` 1.7), not the layer.
 **Cost**, one core, C++ (gcc, AVX2), without the map lookup (about 50-70 ns, not vectorised): 102 ns per vertex on the finest quads (level 12), 195 at level 10,
 540 at level 8, 1000 at level 4. Not measured in Burst or KSP.
 
+**Against the game's own crater mod** (user: "Stock also has crater pqs, is this any better?"): `demo.py versus`, code in `stockCraters.h` (LAYER 2 = the live Mun, TPR's three
+layers; 3 = stock's two, x2.5). Same map and rolling ground under all; only the craters differ. Pictures `logs/munpqs/versus_{tops,views}.png`.
+
+| land | stock | live (TPR) | ours |
+|---|---|---|---|
+| widest crater of each layer | 15.7, 6.9 km | 3.5, 1.2, 0.8 km | 2.4 km down to 38 m, six classes |
+| steepest 1 % over 17 m (map alone 35) | 46 deg | 65 deg | 37 deg |
+| mean height added | -85 m | -48 m | -0.2 m |
+| ns per vertex, one core | 440 | 660 | 102 (level 12), 195 (10), 540 (8), 1000 (4) |
+
+The mod has one fresh bowl shape per layer (smaller ones are the same bowl cut higher up), and two that meet are cut along a straight line, because each vertex only knows its nearest
+point. Limits of the comparison: algorithm from BurstPQS's source, but our C++ port, so its cost in the game may differ; its colours are left out; the wrapper that applies TPR's
+`Muncratermap2.png` could not be read, so it is taken as a plain multiplier, 1 on land and 0 on lava. TPR tuned its numbers for its own map, not ours.
+
 **Learned**
 - Whether a crater exists must be decided at its own centre. Decided per vertex from noise, it cut craters in half along straight lines.
 - Overlapping craters need a strict order. Two of equal age blended differently on each side of a cube edge and made 0.9 m steps.

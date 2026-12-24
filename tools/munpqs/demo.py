@@ -4,7 +4,8 @@
   demo.py view LAT LON HEADING ALT_M [SUN]  map alone above, with the layer below
   demo.py sheet                             the standard set of places
   demo.py descent LAT LON HEADING           the same spot from 10 km, 2 km, 400 m and 60 m up
-  demo.py stats | seams | bench             mean and slopes | continuity at cube edges | cost per vertex
+  demo.py versus                            the game's own crater mod (stock's settings, the live Mun's) against ours
+  demo.py stats [LAYER] | seams | bench             mean and slopes | continuity at cube edges | cost per vertex
 Everything lands in logs/munpqs/. MUN=file.npz picks another map."""
 import os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -51,13 +52,19 @@ def pair(kind, *a, sun=None):
 PLACES = {"mountains": (25, -20, 240), "land": (12, 100, 60), "coast": (10, 160, 60), "sea": (6, 60, 60)}      # lat, lon, heading of the views
 if __name__ == "__main__":
     cmd, a = sys.argv[1], [float(v) for v in sys.argv[2:]]
-    if cmd in ("stats", "seams", "bench"): subprocess.run([EXE, RAW, cmd], check=True)
+    if cmd in ("stats", "seams", "bench"): subprocess.run([EXE, RAW, cmd, *sys.argv[2:]], check=True)
     elif cmd == "sheet":
         tops = Image.new("L", (4 * 600, 4 * 600)); views = Image.new("L", (2 * 1000, 4 * 500))
         for i, (name, (la, lo, to)) in enumerate(PLACES.items()):
             for j, km in enumerate((100, 30, 10, 3)): tops.paste(tag(shot("top", la, lo, km).resize((600, 600)), f"{name} {km} km"), (j * 600, i * 600))
             for j, alt in enumerate((3000, 60)): views.paste(tag(shot("view", la, lo, to, alt).resize((1000, 500)), f"{name}, {alt} m up"), (j * 1000, i * 500))
         tops.save(f"{OUT}/tops.png"); views.save(f"{OUT}/views.png"); print(f"{OUT}/tops.png {OUT}/views.png")
+    elif cmd == "versus":
+        la, lo, to = PLACES["land"]; tops = Image.new("L", (3 * 700, 3 * 700)); views = Image.new("L", (1400, 3 * 700))
+        for i, (l, t) in enumerate(((3, "stock"), (2, "live now (TPR)"), (1, "ours"))):
+            for j, km in enumerate((60, 15, 4)): tops.paste(tag(shot("top", la, lo, km, layer=l).resize((700, 700)), f"{t}, {km} km"), (j * 700, i * 700))
+            views.paste(tag(shot("view", la, lo, to, 3000, layer=l), f"{t}, 3000 m up"), (0, i * 700))
+        tops.save(f"{OUT}/versus_tops.png"); views.save(f"{OUT}/versus_views.png"); print(f"{OUT}/versus_tops.png {OUT}/versus_views.png")
     elif cmd == "descent":
         s = Image.new("L", (2 * 1000, 2 * 500))
         for i, alt in enumerate((10000, 2000, 400, 60)): s.paste(tag(shot("view", *a, alt).resize((1000, 500)), f"{alt} m up"), (i % 2 * 1000, i // 2 * 500))

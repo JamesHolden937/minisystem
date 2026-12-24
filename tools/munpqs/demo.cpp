@@ -1,9 +1,10 @@
 // Standalone viewer, statistics and cost meter for the Mun's fine ground. Build and run through demo.py.
 //   demo MAP top OUT LAT LON KM LAYER [SUN]            straight down, Sun low in the west
 //   demo MAP view OUT LAT LON HEADING ALT_M LAYER [SUN] what a pilot sees ALT_M above the ground
-//   demo MAP stats | bench | seams
-// LAYER: 0 = the map alone, 1 = with the fine ground. SUN = degrees above the horizon.
+//   demo MAP stats [LAYER] | bench | seams
+// LAYER: 0 = the map alone, 1 = with the fine ground; for comparison the game's own crater mod: 2 = as in the live Mun (TPR), 3 = as in stock. SUN = degrees above the horizon.
 #include "craterLayer.h"
+#include "stockCraters.h"
 #include <vector>
 #include <cstdio>
 #include <cstdlib>
@@ -39,6 +40,7 @@ static Patch patchAt(double lat, double lon) { double a = lat * PI / 180, o = lo
     return {{(float)(cos(a) * cos(o)), (float)sin(a), (float)(cos(a) * sin(o))}, {(float)-sin(o), 0, (float)cos(o)}, {(float)(-sin(a) * cos(o)), (float)cos(a), (float)(-sin(a) * sin(o))}}; }
 static D3 point(const Patch& P, double x, double y) { double r = hypot(x, y) / RADIUS, s = r > 1e-9 ? sin(r) / r : 1, c = cos(r) * RADIUS; x *= s; y *= s;
     double X = P.n.x * c + P.e.x * x + P.N.x * y, Y = P.n.y * c + P.e.y * x + P.N.y * y, Z = P.n.z * c + P.e.z * x + P.N.z * y, k = RADIUS / sqrt(X * X + Y * Y + Z * Z); return {X * k, Y * k, Z * k}; }
+static void layerAt(int layer, const D3* p, const V3* n, const Ground* G, Fine* f, int c) { if (layer == 1) fineQuad(p, n, G, f, c); else if (layer) stockQuad(layer - 2, p, G, f, c); }
 static V3 upAt(D3 p) { return unit({(float)(p.x / RADIUS), (float)(p.y / RADIUS), (float)(p.z / RADIUS)}); }
 
 // ---- the ground round one spot, as nested grids: 12.8 m vertices near, coarser further out, as the game does it
@@ -53,7 +55,7 @@ struct Scene {
                 int c = 0, bx = b % ((N + 15) / 16) * 16, by = b / ((N + 15) / 16) * 16; D3 p[QUAD]; V3 n[QUAD]; Ground G[QUAD]; float tone[QUAD]; Fine f[QUAD] = {}; size_t at[QUAD]; double drop[QUAD];
                 for (int j = by; j < std::min(N, by + 16); j++) for (int i = bx; i < std::min(N, bx + 16); i++, c++) { double x = (i - N / 2) * (double)dx, y = (j - N / 2) * (double)dx;
                     p[c] = point(P, x, y); n[c] = upAt(p[c]); MAP.at(n[c], G[c], tone[c]); at[c] = (size_t)j * N + i; drop[c] = (x * x + y * y) / (2 * RADIUS); }      // the horizon drops away
-                if (layer) fineQuad(p, n, G, f, c);
+                layerAt(layer, p, n, G, f, c);
                 for (int v = 0; v < c; v++) { q.h[at[v]] = G[v].h + f[v].h - (float)drop[v]; q.t[at[v]] = tone[v] + f[v].tone; }
             }
             for (float v : q.h) top = std::max(top, v);
@@ -110,7 +112,7 @@ int main(int c, char** v) {
         std::vector<Patch> P; for (int i = 0; i < NP; i++) P.push_back(patchAt(asin(2 * U(rng) - 1) * 180 / PI, U(rng) * 360 - 180));
         #pragma omp parallel for schedule(dynamic)
         for (int i = 0; i < NP; i++) { std::vector<float> h[2]; h[0].resize(N * N); h[1].resize(N * N); R& r = all[i];
-            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) { D3 p = point(P[i], (x - N / 2) * 17.0, (y - N / 2) * 17.0); V3 n = upAt(p); Ground G; float t; MAP.at(n, G, t); Fine f = fine(p, n, G);
+            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) { D3 p = point(P[i], (x - N / 2) * 17.0, (y - N / 2) * 17.0); V3 n = upAt(p); Ground G; float t; MAP.at(n, G, t); Fine f = {}; layerAt((int)A(3, 1), &p, &n, &G, &f, 1);
                 r.sum += f.h; r.sq += f.h * f.h; r.tone += f.tone; r.lava += G.lava; r.n++; h[0][y * N + x] = G.h; h[1][y * N + x] = G.h + f.h; }
             for (int l = 0; l < 2; l++) for (int k = 0; k < 6; k++) { int b = 1 << k; for (int y = 0; y + b < N; y += 3) for (int x = 0; x + b < N; x += 3) { float a = h[l][y * N + x]; r.s[l][k].push_back(hypotf(h[l][y * N + x + b] - a, h[l][(y + b) * N + x] - a) / (17.f * b)); } } }
         for (int kind = 0; kind < 2; kind++) { double sum = 0, sq = 0, tone = 0; long n = 0; int np = 0; std::vector<float> s[2][6]; std::vector<double> means;
@@ -142,6 +144,8 @@ int main(int c, char** v) {
             std::vector<Fine> f(P.size()); double best = 1e9; for (int r = 0; r < 5; r++) { auto t = std::chrono::steady_clock::now(); for (size_t i = 0; i < P.size(); i += 256) fineQuad(&P[i], &Q[i], &W[i], &f[i], 256); best = std::min(best, std::chrono::duration<double>(std::chrono::steady_clock::now() - t).count()); }
             for (size_t i = 0; i < P.size(); i += 37) worst = std::max(worst, fabsf(f[i].h - fine(P[i], Q[i], W[i]).h));
             printf("fine ground, quads of level %-2d      %6.0f ns/vertex\n", level, best / P.size() * 1e9); }
+        T("game's crater mod, live (3 layers)", [&](size_t i) { return stockAt(0, p[i], 1); });
+        T("game's crater mod, stock (2 layers)", [&](size_t i) { return stockAt(1, p[i], 1); });
         printf("largest difference between the two ways: %.5f m\n", worst);
     }
 }
