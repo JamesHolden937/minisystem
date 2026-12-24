@@ -3,11 +3,17 @@
 Design, commands and traps: `CLAUDE.md`. Visual layers: `notes/visuals.md`. Our own planets: `notes/procPlanets.md`. The long history up to 2026-12-20 (every
 earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
-**Next step: the user picks how battered the next Mun is** (1, 2 or 3; Claude recommends 2). Then finish it and put it in the game: `notes/mun.md`, "The next version".
-The feature size goal for every body: `notes/procPlanets.md`, "Size of features". `procMun.py` no longer builds the installed map (that was commit 3a6be28), and its default output is the installed
-map's file `logs/procMun/mun.npz`: use `--out` until the choice is made.
+**Next step: the user looks at the third Mun in the game** and says what to change. The feature size goal for every body: `notes/procPlanets.md`, "Size of features".
 
-## 2026-12-24 11:50: our own Mun -- second version installed in the live game, tested on kscale1, user has not looked at it yet
+## 2026-12-24: our own Mun, third version -- installed in the live game, tested on kscale1, user has not looked at it in the game yet
+- User picked strength 2 of three: "get #2 into my game". Smaller features, separate seas, ray craters, dark-floored craters, more battered; highest point 14.1 km (was 20.4).
+- How, sizes against the real Moon, places: `notes/mun.md` ("Sizes and battering", "The map"). Pictures: `logs/procMun/battered/`, `logs/munTour/{g3,n6}/`.
+- Also changed: rocks up to 20 km height (`MiniSystemMun.cfg`), twice to four times as many wide craters in the fine ground on lava, sea and biome names moved to the new places.
+- `procMun.py` with its defaults builds the installed map (`logs/procMun/mun.npz`).
+- Undo to the second version: `backups/mun-before-battered/` (cfg, plugin, `Mun` folder). Saves: `backups/saves-before-battered/`. No craft was at the Mun.
+- **Not checked:** the same list as below. Rocks and frame rate were seen at one landing spot only (sea, -17, -25).
+
+## 2026-12-24 11:50: our own Mun, second version -- replaced by the third
 - User, after the first version: "The rugged highlands are too perlin noise like. also I swear vram usage went up, but maybe it's just me. also there's some flickering on the night side sometimes."
 - **Highlands** rebuilt without noise: worn craters on craters, ejecta swells, mountain rings as cliffs. Some great craters and canyons moved (6, 60 lost its canyon).
 - **Night flicker** fixed: sunlight went through the Mun on far slopes; a small shader now shadows them. Flickering pixels down to the stars' own.

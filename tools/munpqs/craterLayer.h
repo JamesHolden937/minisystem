@@ -71,10 +71,11 @@ ERO_FN Pile lay(Pile P, const Crater& q, V3 d, float share, float n) {
     return P;
 }
 
-// how many craters the ground carries, 1 = the highlands (0.62 of the two places in a cell, on average). Lunar highlands: 0.07 craters wider than D km per km2, times D^-2. The seas are younger:
-// a tenth of that at 2 km, but as many below about 150 m, where new craters destroy old ones as fast as they form.
-static const float SEA[CLASSES] = {0.12f, 0.2f, 0.36f, 0.62f, 0.9f, 1.f};
-ERO_FN float shareOf(int k, float lava, float steep) { return mix(1, SEA[k], lava) * (1 - 0.9f * smooth(0.30f, 0.62f, steep)); }
+// how many craters the ground carries, 1 = the highlands (0.62 of the two places in a cell, on average). Lunar highlands: 0.07 craters wider than D km per km2, times D^-2. The Mun is
+// more battered than that, on land and on its seas, as stock's is: the wide classes carry on from the map's craters (BATTERED in procMun.py). Below about 150 m new craters destroy old ones as fast
+// as they form, so there both carry the same.
+static const float LAND[CLASSES] = {1.5f, 1.4f, 1.25f, 1.1f, 1.f, 1.f}, SEA[CLASSES] = {0.5f, 0.52f, 0.6f, 0.75f, 0.92f, 1.f};
+ERO_FN float shareOf(int k, float lava, float steep) { return mix(LAND[k], SEA[k], lava) * (1 - 0.9f * smooth(0.30f, 0.62f, steep)); }
 // height a class adds on average per metre of its smallest diameter where the share is 1: taken off again, so the layer averages zero (from demo.py stats)
 static const float MEAN = -0.0014f;
 static const float RIDGES = 3.2f, GROOVES = 0.2f;       // what the landforms below add on average, m
