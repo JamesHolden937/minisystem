@@ -26,8 +26,9 @@ R = 500e3                 # Mun radius at x2.5, m
 DENSITY = 0.07            # craters wider than D km, per km2: DENSITY * D^-2 (lunar highlands are about 0.05)
 D_MIN, D_MAX = 2.5, 150.  # km; wider ones are the hand-counted basins below
 BIG = 40                   # extra craters 25-130 km: a pure power law leaves too few landmarks
-H_LO, H_MID, H_HI = 400., 6500., 14500.   # limits and median, m above the radius; the fine ground digs up to 200 m below the lowest
-DEEPEN = 1.2               # crater depth and rim over the lunar values. At 1.7 relief of every width was 1.4-1.7 x the real Moon's
+H_LO, H_MID, H_HI = 400., 7000., 16500.   # limits and median, m above the radius; the fine ground digs up to 200 m below the lowest
+DEEPEN = 1.05              # crater depth and rim over the lunar values. Small craters are many, so even at true depth narrow relief is 1.6 x the real Moon's
+RELIEF = 1.3               # the same again for wide features: basins, mountain rings, great craters' rims (deeper floors made a canyon 7.5 km deep), craters over 30 km, fading out down to 10 km
 FILL = 91                  # percentile of the sagged basin floor the lava rises to
 CREEP = 300.               # m; how far dust creep blurs the ground between one basin and the next
 BASIN = 0.67               # basins, seas and their shores over the first design's: large features shrink with the planet
@@ -145,6 +146,10 @@ def hash01(i, j, k, seed):
     return ((n ^ (n >> 16)) & 0xffff).astype(cp.float32) / 65535
 
 
+def deepen(D):
+    return DEEPEN * (1 + (RELIEF - 1) * smooth(10, 30, D))
+
+
 def ring_noise(rng, n=360, smoothing=2):
     """A random periodic function of azimuth, 0..1; returns f(az)."""
     v = rng.random(n)
@@ -175,7 +180,7 @@ class Mun:
         self.fine = f(250, 3, 70, 0.7)
         self.warp = f(5, 6, 60, 0.6) * 1.6
         self.warp2 = f(18, 5, 65, 0.6) * 1.6
-        H = 5500 * f(1.3, 4, 10, 0.5) + 2200 * f(5, 7, 20)
+        H = 5500 * f(1.3, 4, 10, 0.5) + 2200 * RELIEF * f(5, 7, 20)
         self.base = H.astype(np.float32)        # the ground without its small relief; basins deepen it
         ridge = 1 - 2 * np.abs(f(20, 5, 80, 0.6))
         # no small relief here: ridged noise looked like noise, not like highlands (the user saw it). Craters on craters, ejecta and mountain blocks make it
@@ -377,8 +382,8 @@ class Mun:
         simple = D < 15
         depth = (0.196 * D ** 1.01 if simple else 1.044 * D ** 0.301) * 1000
         rim = (0.036 * D ** 1.014 if simple else 0.236 * D ** 0.399) * 1000
-        depth *= DEEPEN * (0.25 + 0.75 * fresh) * rng.uniform(0.75, 1.2)
-        rim *= DEEPEN * (0.3 + 0.7 * fresh)
+        depth *= deepen(D) * (0.25 + 0.75 * fresh) * rng.uniform(0.75, 1.2)
+        rim *= deepen(D) * (0.3 + 0.7 * fresh)
         floor = rim - depth
         if simple:
             power = rng.uniform(1.7, 2.8)
@@ -539,13 +544,13 @@ class Mun:
         idx, dist, az = self.g.patch(lat, lon, min(rad * 2.8, np.pi))
         r = dist / rad * (1 + 0.16 * self.warp[idx] + 0.05 * self.warp2[idx])
         end = smooth(2.75, 2.1, dist / rad)                         # everything is over before the patch ends: its edge was a cliff along two meridians
-        depth = 4600 * (D / 300) ** 0.35 * age
+        depth = 4600 * RELIEF * (D / 300) ** 0.35 * age
         prof = -depth * (1 - smooth(0.35, 1.05, r))
         side = rng.uniform(0, 6.3)                                  # oblique impact: one side stands much higher
         lean = 1 + 0.35 * np.cos(az - side)
         hills = []
         for ring in rings:
-            height = 4000 * age * (D / 400) ** 0.3 * (1.0 if ring == 1.0 else 0.6 * rng.uniform(0.7, 1.3))
+            height = 4000 * RELIEF * age * (D / 400) ** 0.3 * (1.0 if ring == 1.0 else 0.6 * rng.uniform(0.7, 1.3))
             wander, arcs = ring_noise(rng, 11, 1), ring_noise(rng, 17, 1)
             at_ring = ring * (1 + 0.3 * (wander(az) - 0.5) + 0.07 * self.warp2[idx])
             arc = smooth(0.12, 0.45, arcs(az + 0.2 * self.warp[idx]) + 0.25 * self.warp2[idx])
@@ -561,7 +566,7 @@ class Mun:
         if sculpt:
             furrow = ring_noise(rng, 200, 1)
             f = furrow(az + 0.09 * self.warp2[idx]) - 0.5
-            prof += 2800 * age * f * smooth(0.95, 1.2, r) * (1 - smooth(1.4, 2.6, r)) * end * np.clip(0.6 + self.warp[idx], 0, 1.3)
+            prof += 2800 * RELIEF * age * f * smooth(0.95, 1.2, r) * (1 - smooth(1.4, 2.6, r)) * end * np.clip(0.6 + self.warp[idx], 0, 1.3)
         lobes = ring_noise(rng, 23, 1)(az + 0.15 * self.warp[idx])
         blanket = smooth(0.95, 1.1, r) * (1 - smooth(1.5, 2.5, r / (0.6 + 0.8 * lobes))) * end
         # the ejecta is rock from its own depth: each great impact leaves a province of its own tone and hue
@@ -572,7 +577,7 @@ class Mun:
         self.T[idx] += (rng.choice((-1, 1)) * rng.uniform(0.3, 0.7) * province).astype(np.float32)
         # the ejecta came in along the radius: long low swells pointing at the basin, breaking up outwards
         swell = ring_noise(self.extra, 420, 2)(az + 0.05 * self.warp2[idx]) - 0.5
-        prof += blanket * age * (500 * (D / 400) ** 0.3 + 420 * swell * np.clip(1 + 1.2 * self.warp2[idx], 0, 2))
+        prof += blanket * age * RELIEF * (500 * (D / 400) ** 0.3 + 420 * swell * np.clip(1 + 1.2 * self.warp2[idx], 0, 2))
         erase = 0.85 * min(age, 1) * (1 - smooth(1.0, 2.0, r))
         H[idx] += (erase * (self.base[idx] - H[idx]) + prof).astype(np.float32)
         self.base[idx] += (-depth * (1 - smooth(0.35, 1.05, r))).astype(np.float32)
@@ -637,7 +642,7 @@ class Mun:
         wob = sum(rng.normal(0, 0.035 / k ** 0.6) * np.cos(k * az + rng.uniform(0, 6.3)) for k in range(2, 9))
         r = dist / rad * (1 + wob + 0.035 * self.warp2[idx] + 0.02 * n)
         ground = float(np.median(H[idx][(r > 1.0) & (r < 1.5)]))
-        depth, rim = 2600 * (D / 150) ** 0.4, 1500 * (D / 150) ** 0.4
+        depth, rim = 2600 * (D / 150) ** 0.4, 1500 * RELIEF * (D / 150) ** 0.4
         wall = np.clip((r - 0.8) / 0.2, 0, 1)
         steps = wall * 3 + 0.7 * self.warp2[idx] + 0.3 * b                                   # the wall slumped inwards in three broken terraces
         terrace = np.clip((np.floor(steps) + smooth(0.3, 1.0, steps - np.floor(steps))) / 3, 0, 1)

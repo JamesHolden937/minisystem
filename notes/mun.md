@@ -9,7 +9,7 @@ Installed in the live game since 2026-12-24 ("In the game", at the end). Rules f
   pickleball" again.
 - The live (TPR) Mun looks "fairly realistic" to the user; absolute layout is "not super important"; no "jnsq trap" (too different).
 - Feature sizes: small ones real, large ones scaled down (`procPlanets.md`, "Size of features"). How close it gets: "Sizes and battering".
-- Limits: heights no greater than TPR's (they are now a third lower); no near/far-side split or copied lunar layout.
+- Limits: heights no greater than TPR's (they are now a fifth lower); no near/far-side split or copied lunar layout.
 
 ## What the stock Mun is remembered for [P, the map was built on it]
 1. Pure grey (1.6 % saturation).
@@ -51,12 +51,12 @@ How it is made, oldest first (each step reads what the earlier ones left):
 | dark / pale brightness (10th / 90th percentile) | 0.50 | 0.47 | 0.41 |
 | saturation | 2.0 % | 1.6 % | 5.2 % |
 | median brightness | 122 | 110 | 128 |
-| under 5 deg / over 15 deg | 33 / 26 % | 39 / 12 % | 32 / 29 % |
+| under 5 deg / over 15 deg | 32 / 26 % | 39 / 12 % | 32 / 29 % |
 
-Heights 0.4-14.1 km (TPR 4.0-20.6), highest at -1.4, 1.3, under Kerbin; lava covers 14 %. Only seed 1 has been looked at.
+Heights 0.4-16.0 km (TPR 4.0-20.6), highest at 0.9, -5.6, under Kerbin; lava covers 14 %. Only seed 1 has been looked at.
 
-**Places, seed 1** (lat, lon): great craters 16, -37; -4, 52; -4, -143; -13, 146; 14, -111; -39, -101; 63, -55; twins 23, 139. Ray crater -21, -34. Ringed basin -67, 10. Canyons: -4, -143 to 6, -167 (178 km long, 5.7 km deep); -13, 146 to -3, 129; -39, -101 to
--29, -118; 63, -55 to 49, -69. Seas: `OCEAN` and `SEAS` in
+**Places, seed 1** (lat, lon): great craters 16, -37; -4, 52; -4, -143; -13, 146; 14, -111; -39, -101; 63, -55; twins 23, 139. Ray crater -21, -34. Ringed basin -67, 10. Canyons: -4, -143 to 6, -167 (178 km long, 6.6 km deep); 16, -37 to 24, -64
+(177 km, 4.2 km deep); -39, -101 to -32, -120; 63, -55 to 49, -69. Seas: `OCEAN` and `SEAS` in
 `export.py`. The script prints great craters and canyons. The great craters, ray craters and battering each have their own generator, later additions draw from `Mun.extra`: so a change in one leaves
 the others in place. A change of heights still moves the great craters, and then the names in `export.py`. Longitude 0 faces Kerbin.
 
@@ -79,11 +79,11 @@ the others in place. A change of heights still moves the great craters, and then
 - The 48-pixel `thumbs` show faults that the large globe hides; `slopes` catches land that is too smooth.
 
 ### Files (not in git)
-`logs/procMun/`: `mun.npz` (now, = `battered/2.npz`), `bigFeatures.npz` (second version, 2026-12-24, commit 3a6be28), `noisyHighlands.npz` (first, until 2026-12-24), `blotchy.npz` (before the fjords), `start.npz` (the liked version the user asked to go back to); pictures
+`logs/procMun/`: `mun.npz` (now), `battered/2.npz` (third version, commit c0d5ab3), `bigFeatures.npz` (second version, 2026-12-24, commit 3a6be28), `noisyHighlands.npz` (first, until 2026-12-24), `blotchy.npz` (before the fjords), `start.npz` (the liked version the user asked to go back to); pictures
 `stockBlotchyFjords.png`, `closes.png`, `sides.png`, `shine.png`. Older code: `git show 78f0835:tools/procMun.py` (start), `72210ab:` (a rewrite the user
 rejected: "looked a lot better at the start of the session").
 
-## Sizes and battering (2026-12-24, third version, installed)
+## Sizes and battering (2026-12-24, third and fourth version; the fourth is installed)
 User: "I feel like in general our mun feels not battered enough, but would battering it too much make it not mun?" Three strengths were put beside stock's; the user picked the middle one:
 "get #2 into my game". Maps and pictures: `logs/procMun/battered/{1,2,3}.npz`, `globes.png`, `close.png`.
 
@@ -92,20 +92,23 @@ User: "I feel like in general our mun feels not battered enough, but would batte
 | real Moon | 31 | 48 | 93 | 155 | 232 | 303 | 4.1 deg | |
 | second version | 49 | 80 | 159 | 260 | 354 | 417 | 7.1 | 20.4 km |
 | 1 | 46 | 72 | 133 | 198 | 252 | 305 | 6.2 | 14.1 km |
-| **2, installed** | 52 | 81 | 146 | 211 | 258 | 310 | 7.7 | 14.1 km |
+| **2, third version** | 52 | 81 | 146 | 211 | 258 | 310 | 7.7 | 14.1 km |
 | 3 | 60 | 91 | 161 | 224 | 260 | 305 | 9.6 | 14.2 km |
+| **2, relief raised, installed** | 51 | 79 | 147 | 224 | 291 | 359 | 7.9 | 16.0 km |
 | TPR | 80 | 109 | 184 | 257 | 317 | 358 | 9.6 | 20.6 km |
 | stock x2.5 | 51 | 68 | 115 | 172 | 261 | 399 | 6.9 | 17.6 km |
 
-- **Sizes:** crater depth 1.2 x lunar instead of 1.7 (`DEEPEN`), 40 extra big craters instead of 150 (`BIG`), worn ones up to 25 km instead of 60, basins and shores a third smaller (`BASIN`). The great dark
-  craters keep their size [P]: they carry most of the Mun's look and count as large features. Lowest ground 400 m, median 6.5 km.
+- **Sizes:** crater depth 1.05 x lunar (`DEEPEN`; 1.7 in the second version, 1.2 in the third), 40 extra big craters instead of 150 (`BIG`), worn ones up to 25 km instead of 60, basins and shores a third smaller (`BASIN`). The great dark
+  craters keep their size [P]: they carry most of the Mun's look and count as large features. Lowest ground 400 m, median 7.0 km.
 - **Separate round seas:** the great basins keep apart. Before, they merged into one ocean on the side facing Kerbin, which looked like the real Moon, not the Mun. Lava covers 14 %.
 - **Battering** (`BATTERED`): worn craters under the seas' age, later ones on land and on lava, and hits on each great crater's rim and floor.
 - **Dark floors** (`SPECKLE`): stock looks spotted from afar because its small craters are dark. Craters of one grey do not show from orbit, however many there are. Most floors stay near the
   ground's grey and a few are dark, so that it is no pickleball.
 - **Ray craters** [U: "the TPR mun has those really bright spots, ours has none, should we add those?"]: one of 46 km at -21, -34 in the sea facing Kerbin, three of 21-31 km, 45 small ones. The first map
   had some, but the cap on pale ground hid them: rays now go on after the cap (`glow`).
-- Against the goal: relief over 24 km wide is within about 12 % of the real Moon's. Narrower features are still 1.4 to 1.7 times too tall, because of the battering the user chose.
+- **Relief a bit over real** (`procPlanets.md`): the third version stood 1.7 x the Moon at 3 km wide but only 1.0 at 96 km. `RELIEF` 1.3 raises basins, mountain rings, great craters' rims and craters over
+  30 km; small craters got shallower to keep the slopes. Now 1.65 x at 3 km falling to 1.2 x at 96 km; narrow relief comes from the number of craters the user chose, not from their depth.
+  Tried: `RELIEF` 1.5 or `DEEPEN` 1.2 put 29 % of the ground over 15 deg instead of 24 %. Great craters with floors 1.3 x deeper cut a canyon 7.5 km deep, so only their rims are raised.
 
 ## The fine ground: `tools/munpqs/` (2026-12-24; user has not judged the look)
 User: "we need to do custom cratered PQS first ... stop when you get a working offline prototype".
@@ -129,9 +132,9 @@ For a small quad the craters are listed once and laid over all its vertices toge
 
 | | land | lava |
 |---|---|---|
-| height added: mean / rms | -1.3 / 22 m | +0.4 / 12 m |
-| median slope over 17 m: map alone -> with layer | 9.6 -> 12.3 deg | 1.8 -> 3.8 deg |
-| steepest 1 % | 30 -> 34 deg | 28 -> 29 deg |
+| height added: mean / rms | -1.3 / 22 m | -0.1 / 13 m |
+| median slope over 17 m: map alone -> with layer | 9.5 -> 12.0 deg | 1.4 -> 3.3 deg |
+| steepest 1 % | 31 -> 34 deg | 25 -> 27 deg |
 
 The real Moon is flatter: 7.5 deg on land, 2.0 on lava over 17 m (from memory, no source found; the Hurst exponents 0.95 and 0.76 are from Rosenburg et al. 2011).
 Our land is steeper because of the map's battering, not the layer.
@@ -165,7 +168,7 @@ point. Limits of the comparison: algorithm from BurstPQS's source, but our C++ p
 **Weak spots:** from 60 m up the ground is soft, because vertices are 12.8 m apart (`maxLevel` 13 would halve that; textures and rocks help in game); lava near the
 coasts is smooth between 200 m and 2 km; no crater chains or secondaries.
 
-## In the game (2026-12-24; third version installed live; the user has not looked at it in the game yet)
+## In the game (2026-12-24; fourth version installed live; the user has not said how it looks yet)
 ```
 tools/munpqs/plugin/build.sh                               # munGround.dll (clang, lld) and MiniSystemMunGround.dll (csc)
 tools/munpqs/plugin/night/build.sh                         # night.bundle, the night-shadow shader: Unity 2019.4.18f1, 25 s
@@ -177,7 +180,7 @@ tools/munpqs/plugin/night/build.sh                         # night.bundle, the n
 - **How:** no Burst port. The viewer's own C++ (`munMap.h`, `craterLayer.h`) is compiled to a Windows DLL, which BurstPQS's worker threads call once per quad (`MunGround.cs`) and the
   game calls point by point for everything else. `ground.bin` (48 MB) holds height, colour and lava. The orbit maps are the same ground averaged over 5 x 5 points a pixel.
 - `MiniSystemMun.cfg` takes TPR's Mun mods out and puts `MunGround` in. **Undo: delete that one file from the game.** It needs its own `cacheFile`.
-- **Checked on kscale1:** game heights = offline heights over 2000 points (largest gap 3 mm); no errors of ours in the log; 60 s at 883 m/s, 18 km above the ground: at the 60 Hz cap; so was one landing
+- **Checked on kscale1:** game heights = offline heights over 2000 points (largest gap 4 mm); no errors of ours in the log; 60 s at 883 m/s, 18 km above the ground: at the 60 Hz cap; so was one landing
   spot among rocks, and the only slow frames were in the 5 s after a load (up to 1.9 s). First version only: a probe landed at six kinds of place, both seas and a pole included, and biomes matched the seas. TPR's Mun was not timed.
 - TPR's Mun ran without BurstPQS (it does not know `VoronoiCratersRegional`), so its terrain was built on the main thread. Ours runs with it.
 - Longitude 0 faces Kerbin (`initialRotation` 277.4; TPR's 230 gives 47). Libration about 1 deg in longitude, 20 in latitude.
@@ -197,7 +200,7 @@ tools/munpqs/plugin/night/build.sh                         # night.bundle, the n
 - KSP's shadows end a few km from the camera. Beyond that, slopes facing the Sun were lit up to about 34 deg past the edge of night, right through the Mun, and glittered as the craft moved.
 - `NightShadow` (in `MunGround.cs`, shader in `plugin/night/`) multiplies the Mun's own shadow into the Sun's shadow mask (`LightEvent.AfterScreenspaceMask`). High ground keeps the Sun longer, by the
   dip of the horizon. Only at the Mun and only for the ground up close; from about 65 km up the orbit view takes over, which was as steady as TPR's.
-- Pixels changing from picture to picture, Sun 15 deg below the horizon: 25 km up 0.42-0.50 % -> 0.19-0.24 %, 66 km up 0.60-0.76 % -> 0.27-0.33 %. What is left is the stars. Third version: 0.22-0.27 % and 0.28-0.39 %.
+- Pixels changing from picture to picture, Sun 15 deg below the horizon: 25 km up 0.42-0.50 % -> 0.19-0.24 %, 66 km up 0.60-0.76 % -> 0.27-0.33 %. What is left is the stars. Third and fourth version: 0.21-0.27 % and 0.27-0.39 %.
 - TPR's bodies have the same gap in principle; not looked at.
 
 **GPU memory** [U: "I swear vram usage went up"]: not from the Mun. kscale1 at six spots: 9.8-10.1 GB with ours, 10.2-10.3 GB with TPR's; no growth over repeated loads. Orbit maps have the same size and

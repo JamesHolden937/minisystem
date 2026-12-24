@@ -17,6 +17,9 @@ craters, all that), but keep large scale scaled down (we have to, or a north ame
 features to not be unusually massive".
 - Real size: single mountains, smaller craters, and the like. Scaled down: continents, and by the same reasoning seas and great basins [P].
 - Where one ends and the other begins is not decided.
+- **Heights a bit over real** [U, 2026-12-24: "we should probably have a rule that relief should be a bit higher than realistic"]: about 1.2 to 1.6 times the real body's relief at the same width in
+  km, at every width alike; widths stay real. Why [P]: these worlds are small, so the horizon is near (at the Mun 0.54 of the Moon's distance) and a mountain of real height sinks behind it sooner and looks
+  flatter. Why no more: "unusually massive", and slopes too steep to land on. Raise the wide features first: narrow ones make the slopes.
 - So never stretch a stock or TPR feature x2.5: that is what made them look too big. Compare with the real body in km, not as a share of the radius.
 - Real Moon to compare with [U: "you can also use the real moon as a reference"]: `~/kspfarm/rssro/game/GameData/Sol-Textures/PluginData/03_Earth-System/03-01_Luna/Kopernicus/Luna_VertexHeight.dds`
   (read only; 16384x8192, 16 bit, 128-byte header, 0-65535 = 0-19905.8 m; which way up and where longitude 0 lies is not checked).

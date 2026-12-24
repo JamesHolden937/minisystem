@@ -3,13 +3,19 @@
 Design, commands and traps: `CLAUDE.md`. Visual layers: `notes/visuals.md`. Our own planets: `notes/procPlanets.md`. The long history up to 2026-12-20 (every
 earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
-**Next step: the user looks at the third Mun in the game** and says what to change. The feature size goal for every body: `notes/procPlanets.md`, "Size of features".
+**Next step: the user looks at the Mun in the game** and says what to change. Rules for every body: `notes/procPlanets.md`, "Size of features" (now also: heights a bit over real).
 
-## 2026-12-24: our own Mun, third version -- installed in the live game, tested on kscale1, user has not looked at it in the game yet
+## 2026-12-24: our own Mun, fourth version -- installed in the live game, tested on kscale1
+- User: "I think we should probably have a rule that relief should be a bit higher than realistic ... if agree, re-generate the mun based on that principle." Agreed; rule and reasons are in
+  `procPlanets.md`, numbers in `notes/mun.md` ("Sizes and battering"). Same places as the third version; mountains and basin walls taller, highest point 16.0 km (was 14.1), slopes unchanged.
+- Pictures: `logs/munTour/{g4,n7}/` (`sheet.png`: third version left, fourth right).
+- Undo to the third version: `backups/mun-before-relief/`. Saves: `backups/saves-before-relief/`. No craft was at the Mun.
+- `munTour.py low` can crash with "not enough values to unpack": the game had not written its log yet; run it again. Don't run two `demo.py` commands at once: both compile the same file.
+
+## 2026-12-24: our own Mun, third version -- replaced by the fourth
 - User picked strength 2 of three: "get #2 into my game". Smaller features, separate seas, ray craters, dark-floored craters, more battered; highest point 14.1 km (was 20.4).
 - How, sizes against the real Moon, places: `notes/mun.md` ("Sizes and battering", "The map"). Pictures: `logs/procMun/battered/`, `logs/munTour/{g3,n6}/`.
 - Also changed: rocks up to 20 km height (`MiniSystemMun.cfg`), twice to four times as many wide craters in the fine ground on lava, sea and biome names moved to the new places.
-- `procMun.py` with its defaults builds the installed map (`logs/procMun/mun.npz`).
 - Undo to the second version: `backups/mun-before-battered/` (cfg, plugin, `Mun` folder). Saves: `backups/saves-before-battered/`. No craft was at the Mun.
 - **Not checked:** the same list as below. Rocks and frame rate were seen at one landing spot only (sea, -17, -25).
 
