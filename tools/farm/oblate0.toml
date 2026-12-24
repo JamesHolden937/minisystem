@@ -1,0 +1,11 @@
+# Recipe for oblate0: mini0 (see mini0.toml) plus the plain squashed Tylo of tools/oblateTylo.py, to test what KSP makes of the shape.
+#   kspfarm create oblate0 --recipe tools/farm/oblate0.toml --group minisystem --port 50240 ; then tools/farm/oblateTest.py
+from = "~/kspfarm/base"
+res = "160x100"
+agent = true                                        # FarmAgent: `kspfarm do`, `script`, `start --load`
+# base/ ships an old Kopernicus (1.0.247) without its KSPTextureLoader dependency, so Kopernicus never loads there and
+# the game runs the stock system: use the live install's copies.
+add_mod = ["~/KSP-Retooled/GameData/Kopernicus", "~/KSP-Retooled/GameData/KSPTextureLoader",
+           "~/KSP-Retooled/GameData/BurstPQS"]
+saves = "~/krpcLab/saves"
+step = ['rm -rf GameData/MiniSystem && ln -sfn "$HOME/minisystem/GameData/MiniSystem" GameData/MiniSystem && mkdir -p GameData/OblateTylo && cp "$HOME"/minisystem/test/OblateTylo/*.cfg GameData/OblateTylo/']

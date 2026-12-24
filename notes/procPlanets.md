@@ -75,9 +75,18 @@ heights; lumpy ones separately. Mun first. No in-game test until the user asks.
 ## Body identities (discussion 2026-12-23; ideas, nothing built)
 - User: too many stock bodies look like "gray rocks with holes on them"; every body should be interesting and worth visiting, keeping the stock vibe.
 - User's ideas: Dres gets an equatorial ridge like Iapetus; Tylo an oblate spheroid with 1 g at the equator and about 1.5 g at the poles; Vall a mountainous
-  snowball with cracks and shiny flat ice at their bottom. Not settled: Tylo's exact gravity.
-- Oblate Tylo, computed (KSP: point-mass gravity plus spin; ground level everywhere): equator 1500 km, poles 1366 km, day 4974 s, GM 2.746e13 (x1.55), equator
-  speed 1895 m/s. With today's GM: 0.64 / 0.96 g, day about 6200 s. Untested: altitude readings, warp limits, low-space border, landed ships at that spin.
+  snowball with cracks and shiny flat ice at their bottom.
+- **Tylo, numbers chosen by the user (2026-12-23):** 2 g at the poles, spin such that the ground leans at most 10 deg, mass below Eve's; 25 % wider than tall.
+  `tools/oblateTylo.py` solves it: equator 1500 km, poles 1200 km, GM 2.8243e13 (55 % of Eve, x1.60 today), day 6203.3 s, 1.12 g at the equator; steepest lean
+  10.0 deg at latitude 40, always downhill towards the poles. Ideal landing: 2820 m/s at the equator with the spin (5860 against), 4850 at the poles.
+  User: mid latitudes may be made inhospitable to landing, to encourage exploring on the ground.
+- **Tested in KSP** (oblate0, plain ball without terrain; `tools/farm/oblateTest.py`): felt gravity as designed at five latitudes; ground within 1 m; landed ships
+  stay put, also through 800 s of x100-class warp (factor 4); an orbit 15 km above the equator ground is stable and warps. Upright probe holds on 7 and 10 deg; a bare
+  probe lying on its side crept downhill at 0.8 m/s at one of eight spots (likely rolling). KSP counts altitude from the poles' level: the equator ground reads
+  300 km. Needed: `inverseRotThresholdAltitude`, PQS / ScaledVersion fades above 300 km (values in the script).
+- Shape: five stacked `VertexHeightOblate` (cos^2 .. cos^10) fit the ellipsoid to 1.4 m. This Kopernicus has no VertexHeightOblateAdvanced.
+- `check.py` with the new mass: ALL OK; tightest Tylo-Vall x1.09 (was 1.27), SOI x1.21. The check knows nothing of the 300 km bulge.
+- Not tested: legged landers, rovers, tall ships, real terrain on top, Parallax, the ground-to-orbit mesh switch up close, science altitude borders, polar low orbits.
 - Proposed by Claude, not judged: Minmus as a captured, evaporating comet (terraced shores, pits); craters as the main feature only on Mun and Tylo.
 - Clash seen in the stock pictures: stock Eeloo already is a pale ball with a network of brown cracks, so cracked Vall needs Eeloo to change (or differ clearly).
 - TPR's Ike has an equatorial bulge (`VertexHeightOblate`, 5.6 km, pow 20): same mod could make the Dres ridge; remove it from Ike then.
@@ -86,3 +95,8 @@ heights; lumpy ones separately. Mun first. No in-game test until the user asks.
 - User's reactions to the stock pictures (2026-12-23): Gilly looks like a mini Bop and solid, should almost certainly not be solid; coastlines on all ocean
   worlds "really dull"; Duna "could definitely use shield volcanoes"; Dres and Vall "really need help"; Pol and Ike ok but unclear what they are meant to be;
   Moho "just looks like a dirt ball".
+- Pol (proposed, not judged): dead; frozen sulphur fountains as spikes, sulphur pools between. Gilly: rubble pile. Ike: shattered and re-assembled. Moho: scorched metal,
+  lava plains with columns, long cliffs. Duna: 3-4 shield volcanoes, one giant (12-15 km would break the "keep maximum heights" rule: ask).
+- Vall mountains (proposed): tilted ice slabs along the cracks, plume snow, straight slide marks; no branching valleys. Whether Vall takes Eeloo's cracks: unanswered.
+- Laythe: user wants a freezing archipelago, "frigid, beautiful, and isolated", clearly alien landforms, but not as little land as 5 %. Proposed: ring islands (flooded
+  calderas), giant tidal steps, stone towers, arcs; about 12 % land, clustered (current map 24 %, Kerbin 46 %).
