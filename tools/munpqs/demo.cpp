@@ -2,9 +2,12 @@
 //   demo MAP top OUT LAT LON KM LAYER [SUN]            straight down, Sun low in the west
 //   demo MAP view OUT LAT LON HEADING ALT_M LAYER [SUN] what a pilot sees ALT_M above the ground
 //   demo MAP stats [LAYER] | bench | seams
+//   demo MAP points IN OUT                             unit vectors (3 doubles each) -> height (double) and colour (4 floats) each, as the game's DLL gives them
+//   demo MAP orbit OUT W S                             the whole ground, layer included, averaged over S x S points per pixel -> OUT.h32, OUT.rgba in MiniBake's layout
 // LAYER: 0 = the map alone, 1 = with the fine ground; for comparison the game's own crater mod: 2 = as in the live Mun (TPR), 3 = as in stock. SUN = degrees above the horizon.
 #include "craterLayer.h"
 #include "stockCraters.h"
+#include "munMap.h"
 #include <vector>
 #include <cstdio>
 #include <cstdlib>
@@ -16,24 +19,9 @@ using namespace mun;
 static const double PI = 3.14159265358979;
 static const float VERTEX = 12.8f;                    // m between PQS vertices at level 12, taking 15 cells per quad side
 
-// ---- the planet map (4096 x 2048: height m, brightness, lava), read with a cubic B-spline: smooth, and it gives the slope for free
-struct Map {
-    int w, h; std::vector<float> H, T, L;
-    bool load(const char* f) { FILE* i = fopen(f, "rb"); if (!i) return false; int d[2]; if (fread(d, 4, 2, i) != 2) return false; w = d[0]; h = d[1];
-        for (auto* a : {&H, &T, &L}) { a->resize((size_t)w * h); if (fread(a->data(), 4, a->size(), i) != a->size()) return false; } fclose(i); return true; }
-    size_t id(int r, int c) const { if (r < 0) { r = -1 - r; c += w / 2; } if (r >= h) { r = 2 * h - 1 - r; c += w / 2; } return (size_t)r * w + ((c % w) + w) % w; }
-    void at(V3 n, Ground& G, float& tone) const {
-        double lat = atan2(n.y, hypot(n.x, n.z)), lon = atan2(n.z, n.x), x = (lon / PI + 1) * 0.5 * w - 0.5, y = (0.5 - lat / PI) * h - 0.5;
-        int i = (int)floor(x), j = (int)floor(y); float f = (float)(x - i), g = (float)(y - j);
-        auto wt = [](float t, float* a, float* d) { float s = 1 - t; a[0] = s * s * s / 6; a[1] = (3 * t * t * t - 6 * t * t + 4) / 6; a[2] = (3 * s * s * s - 6 * s * s + 4) / 6; a[3] = t * t * t / 6;
-            d[0] = -s * s / 2; d[1] = (3 * t * t - 4 * t) / 2; d[2] = (-3 * s * s + 4 * s) / 2; d[3] = t * t / 2; };
-        float ax[4], dx[4], ay[4], dy[4], q = 0, hx = 0, hy = 0, t = 0, l = 0; wt(f, ax, dx); wt(g, ay, dy);
-        for (int J = 0; J < 4; J++) for (int I = 0; I < 4; I++) { size_t k = id(j + J - 1, i + I - 1); float v = H[k], a = ax[I] * ay[J]; q += a * v; hx += dx[I] * ay[J] * v; hy += ax[I] * dy[J] * v; t += a * T[k]; l += a * L[k]; }
-        float cl = std::max(0.002f, sqrtf(n.x * n.x + n.z * n.z)), px = (float)(PI * RADIUS / h);
-        V3 e{-n.z / cl, 0, n.x / cl}, N = cross(e, n) * -1.f; if (N.y < 0) N = N * -1.f;
-        G.h = q; G.g = e * (hx / (px * cl)) - N * (hy / px); G.lava = l; tone = t;
-    }
-};
+struct Map : Base { std::vector<char> file;
+    bool load(const char* f) { FILE* i = fopen(f, "rb"); if (!i) return false; fseek(i, 0, SEEK_END); file.resize(ftell(i)); rewind(i); bool ok = fread(file.data(), 1, file.size(), i) == file.size(); fclose(i); return ok && open(file.data()) && file.size() == 16 + (size_t)w * h * 6; }
+    void at(V3 n, Ground& G, float& tone) const { D3 d{n.x, n.y, n.z}; Look l; Base::at(&d, &G, &l, 1); tone = (l.r + l.g + l.b) / 3; } };
 static Map MAP;
 struct Patch { V3 n, e, N; };
 static Patch patchAt(double lat, double lon) { double a = lat * PI / 180, o = lon * PI / 180;
@@ -106,7 +94,20 @@ int main(int c, char** v) {
     std::string cmd = v[2]; auto A = [&](int i, double d) { return c > i ? atof(v[i]) : d; };
     if (cmd == "top") top(v[3], A(4, 0), A(5, 0), A(6, 20), A(7, 1), A(8, 20));
     else if (cmd == "view") view(v[3], A(4, 0), A(5, 0), A(6, 0), A(7, 500), A(8, 1), A(9, 22));
-    else if (cmd == "stats") {
+    else if (cmd == "points") {
+        FILE* i = fopen(v[3], "rb"); fseek(i, 0, SEEK_END); size_t n = ftell(i) / 24; rewind(i); std::vector<double> d(n * 3), h(n); std::vector<float> c(n * 4); if (fread(d.data(), 24, n, i) != n) return 1; fclose(i);
+        for (size_t o = 0; o < n; o += QUAD) ground(MAP, &d[3 * o], (int)std::min<size_t>(QUAD, n - o), &h[o], &c[4 * o]);
+        FILE* f = fopen(v[4], "wb"); fwrite(h.data(), 8, n, f); fwrite(c.data(), 16, n, f); fclose(f);
+    } else if (cmd == "orbit") {
+        // pixel (x, y): longitude 90 - 360 x / W, latitude 180 y / H - 90 (south first), as Kittopia and MiniBake have it; the average is over the pixel round that point
+        int W = (int)A(4, 4096), H = W / 2, s = (int)A(5, 4); std::vector<float> h((size_t)W * H); std::vector<uint8_t> c((size_t)W * H * 4);
+        #pragma omp parallel for schedule(dynamic, 4)
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x += 256 / (s * s)) { int per = 256 / (s * s), m = std::min(per, W - x) * s * s; double d[768], z[256] = {}; float q[1024];
+            for (int i = 0; i < m; i++) { int k = i % (s * s); double lon = (90 - 360. / W * (x + i / (s * s) + (k % s + .5) / s - .5)) * PI / 180, lat = std::max(-90., std::min(90., 180. / H * (y + (k / s + .5) / s - .5) - 90)) * PI / 180; d[3 * i] = cos(lat) * cos(lon); d[3 * i + 1] = sin(lat); d[3 * i + 2] = cos(lat) * sin(lon); }
+            ground(MAP, d, m, z, q);
+            for (int i = 0; i < m / (s * s); i++) { double a = 0, b[3] = {0, 0, 0}; for (int k = i * s * s; k < (i + 1) * s * s; k++) { a += z[k]; for (int e = 0; e < 3; e++) b[e] += q[4 * k + e]; } size_t at = (size_t)y * W + x + i; h[at] = a / (s * s); for (int e = 0; e < 3; e++) c[4 * at + e] = (uint8_t)(255 * b[e] / (s * s) + .5); c[4 * at + 3] = 255; } }
+        std::string o = v[3]; FILE* f = fopen((o + ".h32").c_str(), "wb"); fwrite(h.data(), 4, h.size(), f); fclose(f); f = fopen((o + ".rgba").c_str(), "wb"); fwrite(c.data(), 1, c.size(), f); fclose(f);
+    } else if (cmd == "stats") {
         // random patches all over: what the layer adds on average, and how steep the ground is over several distances
         std::mt19937 rng(5); std::uniform_real_distribution<double> U(0, 1); const int NP = 240, N = 220; struct R { double sum = 0, sq = 0, tone = 0, lava = 0; long n = 0; std::vector<float> s[2][6]; }; std::vector<R> all(NP);
         std::vector<Patch> P; for (int i = 0; i < NP; i++) P.push_back(patchAt(asin(2 * U(rng) - 1) * 180 / PI, U(rng) * 360 - 180));
@@ -125,7 +126,7 @@ int main(int c, char** v) {
         for (int kind = 0; kind < 3; kind++) { float w = 0, tiny = 0;
             #pragma omp parallel for reduction(max : w, tiny) firstprivate(rng, G, U)
             for (int t = 0; t < 16; t++) { rng.seed(100 * kind + t); G.reset(); for (int i = 0; i < 100000; i++) { double x, y, z; if (kind == 0) { x = G(rng); y = G(rng); z = G(rng); } else { x = 1; y = 1 + U(rng) * 1e-6; z = kind == 1 ? U(rng) : 1 + U(rng) * 2e-3; if (kind == 2) y = 1 + U(rng) * 2e-3; if (i & 1) std::swap(x, z); if (i & 2) x = -x; if (i & 4) y = -y; if (i & 8) std::swap(y, z); }
-                double a = G(rng), b = G(rng), e = G(rng); auto at = [&](double s) { double k = RADIUS / sqrt(x * x + y * y + z * z), X = x * k + s * a, Y = y * k + s * b, Z = z * k + s * e, q = RADIUS / sqrt(X * X + Y * Y + Z * Z); D3 p{X * q, Y * q, Z * q}; Ground g{0, {0, 0, 0}, 0}; return fine(p, upAt(p), g).h; };
+                double a = G(rng), b = G(rng), e = G(rng); auto at = [&](double s) { double k = RADIUS / sqrt(x * x + y * y + z * z), X = x * k + s * a, Y = y * k + s * b, Z = z * k + s * e, q = RADIUS / sqrt(X * X + Y * Y + Z * Z); D3 p{X * q, Y * q, Z * q}; Ground g{0, {0, 0, 0}, (float)(t & 1)}; return fine(p, upAt(p), g).h; };
                 double l = sqrt(a * a + b * b + e * e); float h0 = at(0); w = std::max(w, fabsf(h0 - at(0.5 / l))); tiny = std::max(tiny, fabsf(h0 - at(0.01 / l))); } } printf("%-13s largest height change over 0.5 m: %.2f m, over 1 cm: %.3f m\n", names[kind], w, tiny); }
         // cells must be wide enough that a crater stays within half of one
         double least = 9; for (int i = 0; i < 400; i++) for (int j = 0; j < 400; j++) { int N = CELLS0; double u = i / 200.0 - 1, q = j / 200.0 - 1, e = 1.0 / N; D3 a = pointOn(0, u, q), b = pointOn(0, u + e, q), d = pointOn(0, u, q + e); double p[3] = {b.x - a.x, b.y - a.y, b.z - a.z}, r[3] = {d.x - a.x, d.y - a.y, d.z - a.z};

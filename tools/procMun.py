@@ -631,7 +631,7 @@ class Mun:
             big = n < 3                                                  # a few great sheets first, tongues over them
             length = (rng.uniform(200e3, 330e3) if big else rng.uniform(50e3, 190e3)) / R
             ell, axis = rng.uniform(1.2, 2.6), rng.uniform(0, 6.3)
-            idx, dist, az = self.g.patch(float(lat), float(lon), length * 2)
+            idx, dist, az = self.g.patch(float(lat), float(lon), min(np.pi, length * ell * 2.5))     # all it can reach: a smaller patch cuts it off along a meridian
             r = dist / length * np.sqrt((np.cos(az - axis) / ell) ** 2 + (np.sin(az - axis) * ell ** 0.4) ** 2)
             finger = ring_noise(rng, 90, 1)
             r *= 1 + 0.9 * (finger(az + 0.3 * self.warp[idx]) - 0.5) + 0.4 * self.warp2[idx] + 0.13 * self.rough[idx]

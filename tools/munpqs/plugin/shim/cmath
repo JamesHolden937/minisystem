@@ -1,0 +1,14 @@
+// The few C and C++ library parts the layer uses, as compiler builtins: the DLL is built for Windows without any Windows headers or C runtime.
+#pragma once
+typedef unsigned int uint32_t; typedef unsigned short uint16_t; typedef unsigned char uint8_t; typedef unsigned long long size_t;
+#define fabsf __builtin_fabsf
+#define fabs __builtin_fabs
+#define sqrtf __builtin_sqrtf
+#define sqrt __builtin_sqrt
+#define floorf __builtin_floorf
+namespace std {
+template <class T> static inline __attribute__((always_inline)) constexpr const T& min(const T& a, const T& b) { return b < a ? b : a; }
+template <class T> static inline __attribute__((always_inline)) constexpr const T& max(const T& a, const T& b) { return a < b ? b : a; }
+static inline __attribute__((always_inline)) double floor(double x) { return __builtin_floor(x); }
+}
+using std::floor;

@@ -11,26 +11,27 @@ import os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image, ImageDraw
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = f"{HERE}/../.."; OUT = f"{ROOT}/logs/munpqs"; EXE = f"{OUT}/demo"; RAW = f"{OUT}/map.raw"
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = f"{HERE}/../.."; OUT = f"{ROOT}/logs/munpqs"; EXE = f"{OUT}/demo"; RAW = f"{OUT}/ground.bin"
 SRC = os.environ.get("MUN", f"{ROOT}/logs/procMun/mun.npz")
 os.makedirs(OUT, exist_ok=True)
 subprocess.run(["g++", "-O3", "-march=x86-64-v3", "-ffast-math", "-fno-finite-math-only", "-fopenmp", "--param", "max-completely-peeled-insns=4000", "-std=c++17", "-o", EXE, f"{HERE}/demo.cpp"], check=True)
-stamp = f"{os.path.abspath(SRC)} {os.path.getmtime(SRC)} poles evened"
+stamp = f"{os.path.abspath(SRC)} {os.path.getmtime(SRC)} ground.bin 1"
 
 
 def even_poles(a):
     """Near the poles the map's pixels are only metres wide and hold spikes as wide as one pixel: blur each row to about the 767 m the rest of the
-    map resolves. Nothing changes below 60 degrees. Whatever exports the map to the game must do this too."""
+    map resolves. Nothing changes below 60 degrees."""
     h, w = a.shape; cl = np.cos((0.5 - (np.arange(h) + 0.5) / h) * np.pi)[:, None]; t = np.clip((0.5 - cl) / 0.35, 0, 1)
     k = np.arange(w // 2 + 1)[None]; f = np.exp(-0.5 * (k * 600 * t / (500e3 * cl)) ** 2)
     return np.where(cl < 0.5, np.fft.irfft(np.fft.rfft(a, axis=1) * f, n=w, axis=1), a)
 
 
-if not os.path.exists(RAW) or not os.path.exists(RAW + ".src") or open(RAW + ".src").read() != stamp:
-    z = np.load(SRC)
+if not os.path.exists(RAW) or not os.path.exists(RAW + ".src") or open(RAW + ".src").read() != stamp:      # format: munMap.h
+    z = np.load(SRC); H = even_poles(z["height"]); lo, hi = float(H.min()), float(H.max())
+    byte = lambda a: np.clip(np.rint(even_poles(a.astype(np.float64))), 0, 255).astype(np.uint8)
     with open(RAW, "wb") as f:
-        np.array(z["height"].shape[::-1], np.int32).tofile(f)
-        for a in (z["height"], z["color"].mean(-1), z["lava"] / 255): even_poles(a).astype(np.float32).tofile(f)
+        np.array(H.shape[::-1], np.int32).tofile(f); np.array([lo, hi], np.float32).tofile(f); np.rint((H - lo) / (hi - lo) * 65535).astype("<u2").tofile(f)
+        np.dstack([byte(z["color"][..., 0]), byte(z["color"][..., 1]), byte(z["color"][..., 2]), byte(z["lava"])]).tofile(f)
     open(RAW + ".src", "w").write(stamp)
 
 

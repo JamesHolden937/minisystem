@@ -10,7 +10,13 @@
 #include <cstdint>
 #include <algorithm>
 #define ERO_FN static inline __attribute__((always_inline))   // inlined whole, so the compiler can run 8 vertices per instruction
+#ifdef __clang__
+#define ERO_UNROLL _Pragma("clang loop unroll(full)")
+#define ERO_IVDEP _Pragma("clang loop vectorize(assume_safety) vectorize_width(8)")
+#else
 #define ERO_UNROLL _Pragma("GCC unroll 8")
+#define ERO_IVDEP _Pragma("GCC ivdep")
+#endif
 namespace ero {
 struct V3 { float x, y, z; };
 ERO_FN V3 operator+(V3 a, V3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }

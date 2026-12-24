@@ -21,7 +21,7 @@ static const Vor STOCK[2][3] = {{{100, 824, 625, 0.1f, 3, 120, BOWL1, JIT1, 9, 7
                                 {{22, 824, 1250, 0.1f, 3, 120, BOWL1, JIT1, 9, 7}, {50, 462, 500, 0.1f, 2, 300, BOWL2, JIT2, 8, 7}, {0, 0, 0, 0, 0, 0, nullptr, nullptr, 0, 0}}};               // stock's, x2.5
 static double nearest(double x, double y, double z, int seed) {      // distance to the nearest point, in cells
     int X = (int)x - !(x > 0), Y = (int)y - !(y > 0), Z = (int)z - !(z > 0); double d[128];
-    #pragma GCC ivdep
+    ERO_IVDEP
     for (int c = 0; c < 125; c++) { int k = X + c % 5 - 2, j = Y + c / 5 % 5 - 2, i = Z + c / 25 - 2; uint32_t base = 1619u * k + 31337u * j + 6971u * i + 1013u * seed;
         auto val = [](uint32_t n) { n &= 0x7FFFFFFF; n = (n >> 13) ^ n; return 1.0 - (int)((n * (n * n * 60493u + 19990303u) + 1376312589u) & 0x7FFFFFFF) / 1073741824.0; };
         double a = k + val(base) - x, b = j + val(base + 1013) - y, e = i + val(base + 2026) - z; d[c] = a * a + b * b + e * e; }

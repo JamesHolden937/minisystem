@@ -31,6 +31,11 @@ physical scale**, not a map by eye.
   not high-passed against the mesh, so if large features look double-lit, high-pass the heights first.
 - After a terrain change: delete `TPR/Cache/*_mini.bin`, re-bake, convert, reinstall.
 
+### Relief shows twice from orbit (found 2026-12-24; fixed for the Mun only)
+Parallax's scaled shader adds the height map to Kopernicus's orbit mesh (`TPR/Cache/*_mini.bin`) along the mesh's normals. That mesh already carries the heights, so they count twice, and at longitude 90
+(the map's edge), where the normals of twin vertices differ, the surface splits open. Measured on the Mun: limb 379 px, 379.1 expected for double height, 367.7 for single.
+Fix: `sphericalModel = True` in `ScaledVersion`, with a new `cacheFile`. Dres's, Tylo's and Minmus's meshes also carry relief and differing normals, so they should show the same; not looked at in game.
+
 ### Gloss: why airless bodies look like plastic (Parallax shader source on GitHub, 2026-12-23; result not seen in game)
 - **Decided 2026-12-23: the Mun has no gloss, dark or pale** (user: "do what is realistic"). Real moon dust is matt everywhere: maria and highlands are both
   crushed to dust, which scatters light back towards the Sun and gives no highlight. Dark areas differ in colour only.

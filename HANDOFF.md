@@ -3,17 +3,18 @@
 Design, commands and traps: `CLAUDE.md`. Visual layers: `notes/visuals.md`. Our own planets: `notes/procPlanets.md`. The long history up to 2026-12-20 (every
 earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
-**Next step: the user judges the Mun's fine ground** (first section); then the plugin.
+**Next step: the user looks at the new Mun in the live game** (first section).
 
-## 2026-12-23: the procedural Mun -- map approved, crater PQS layer works offline, nothing in the game
-- User: "we need to do custom cratered PQS first. start working on that, stop when you get a working offline prototype". Done and stopped there.
-- `tools/munpqs/` (`craterLayer.h`, `demo.cpp`, `demo.py`); pictures `logs/munpqs/{tops,views,descent}.png`. How, numbers, lessons, weak spots, next steps: `notes/mun.md`, "The fine
-  ground".
-- Checked: averages zero (-0.2 / +0.2 m), no jumps at cube edges or corners, both poles clean, 102 ns per vertex on the finest quads. Not checked: anything in Burst or KSP.
-- Compared with the game's own crater mod (`demo.py versus`, table in `notes/mun.md`): ours has more sizes, old and young craters, believable walls.
-- **Waiting for the user:** does it look right? If yes: a BurstPQS plugin with the same code, plus the map export (which must smooth the polar pixels, `even_poles`).
-- The map: `notes/mun.md`; user on the fjord-like shores: "I think they look good". Script `tools/procMun.py`, viewer `tools/renderBody.py`.
-- **No game test until the user asks.** Unchecked: which longitude faces Kerbin; whether TPR's Mun has the arches and memorial; the base map's final width.
+## 2026-12-24 10:20: our own Mun -- installed in the live game, tested on kscale1, user has not looked yet
+- User: "Is there anything other than craters you should add to the pqs? If so add it. When done get it in the live game for me to test".
+- Added to the ground: wrinkle ridges, lava flow edges, grooves. The whole procedural Mun (map, ground, orbit maps, biomes) now replaces TPR's through one config and one plugin.
+- How it works, what was checked with numbers, what was not, faults found: `notes/mun.md`, "In the game". Pictures: `logs/munTour/{b,d}/`.
+- Undo: delete `MiniSystemMun.cfg` from the live `GameData/MiniSystem`. Saves from before: `backups/saves-before-procMun/`. No save had a vessel at the Mun.
+- **Not checked:** arches, monoliths and memorial; the change from orbit view to ground while descending; a real landing; `maxLevel` 13.
+- **Found, not fixed: the other bodies' relief shows twice from orbit** (`notes/visuals.md`, "Relief shows twice"). Proposed to the user, no answer yet.
+- krpcLab's pinned copy still has TPR's Mun.
+- Traps: kscale1's GPU estimate rose to 12.2 GB after today's runs, just over what is free with the desktop on. A new mod folder in an instance makes the farm treat it as unmeasured and add
+  more margin. `kspfarm restart` has no `--no-wait`: use `stop`, then `start --no-wait`, and poll `kspfarm do kscale1 status` (menu after 25 to 70 s).
 
 ## 2026-12-23: the Mun's gloss removed -- installed in the live game, not seen in game
 - User: "should the dark areas be more glossy? vice versa? neither? do what is realistic". Answer: neither; moon dust is matt everywhere. Applied to today's Mun,
@@ -59,8 +60,8 @@ Method and numbers for each: `notes/visuals.md`.
 - farmSync fails to rebuild trainer0/viz0 (another project's recipe: `GameData/ContractPacks/GAP` missing).
 
 ## Open, in order
-1. User's verdict on the Mun's fine ground; then the plugin.
-2. User's look at the clouds and the matt Mun in game.
+1. User's verdict on the new Mun in game.
+2. User's look at the clouds in game.
 3. **CommNet: the live `saves/default` still has `DSNModifier = 1` (checked 2026-12-23); the design wants 0.02**, so ground stations reach 50x too far there. Game
    closed: `python3 tools/setDsn.py ~/KSP-Retooled/saves/default`. Never measured in flight.
 4. krpcLab's farm runs the current x2.5 patch, but its notes still describe x0.2: `~/krpcLab/{README,CLAUDE}.md`,
