@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Lit previews of a generated body (cupy). Lambert light and cast shadows; no Parallax ground textures.
+"""Lit previews of a generated body (cupy). Parallax's light formula and cast shadows; no ground textures.
 
   .venv/bin/python tools/renderBody.py Mun logs/procMun/mun.npz [what ...]     -> logs/procMun/<what>.png
 what:
   sides      six globes: four longitudes and both poles (default)
   compare    current game (the baked Parallax maps) above, generated below
+  shine      three sides with Parallax's own gloss for the Mun above, with matt dust below
   thumbs     each side shrunk to 48 px and enlarged again: does it still read as a place?
   slopes                                   print how steep the ground is at 1.5 km scale, current and generated (no picture)
   close LAT LON [KM]                       straight down, low Sun from the west
@@ -22,6 +23,9 @@ from PIL import Image, ImageDraw
 
 Image.MAX_IMAGE_PIXELS = None
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# How Parallax lights the ground from orbit: colour x lambert^HAPKE + GLOSS x highlight^POWER (its shader source, CalculateLighting).
+GAME = dict(hapke=0.88, gloss=0.3, power=15)      # Parallax's own values for the Mun: rather glossy
+DUST = dict(hapke=0.6, gloss=0.02, power=15)      # what we would set: moon dust is matt and hardly darkens towards the edge
 KERBIN = 5.98            # half the angle Kerbin fills in the Mun's sky, degrees (1500 km at 14.4 Mm)
 
 
@@ -57,8 +61,8 @@ class Scene:
         n = cp.sqrt((P * P).sum(0))
         return self.at(self.H, cp.arcsin(cp.clip(P[2] / n, -1, 1)), cp.arctan2(P[1], P[0])), n - self.R
 
-    def light(self, lat, lon, sun, shadow=True, reach=120e3):
-        """Colour x Lambert x shadow at points; sun = unit vector in body axes."""
+    def light(self, lat, lon, sun, shadow=True, reach=120e3, view=None, look=DUST):
+        """Lit colour with cast shadows; sun and view (towards the viewer; the highlight needs it) = unit vectors in body axes."""
         d = np.pi / self.h
         cl = cp.maximum(cp.cos(lat), 0.03)
         se = (self.at(self.H, lat, lon + d / cl) - self.at(self.H, lat, lon - d / cl)) / (2 * d * self.R)
@@ -79,9 +83,14 @@ class Scene:
                 clear = cp.minimum(clear, cp.clip((z - g) / (0.01 * t) + 1, 0, 1))
                 t *= 1.12
             lit = lit * clear
-        return cp.stack([self.at(c, lat, lon) for c in self.C], -1) * lit[..., None]
+        out = cp.stack([self.at(c, lat, lon) for c in self.C], -1) * (lit ** look["hapke"])[..., None]
+        if view is not None:
+            half = np.asarray(sun) + np.asarray(view)
+            half /= np.linalg.norm(half)
+            out += (255 * look["gloss"] * cp.clip(sum(n[i] * float(half[i]) for i in range(3)), 0, 1) ** look["power"] * (lit > 0))[..., None]
+        return out
 
-    def globe(self, lat0, lon0, S=800, sun=(-0.62, 0.38, 0.69), gain=1.2):
+    def globe(self, lat0, lon0, S=800, sun=(-0.62, 0.38, 0.69), gain=1.2, look=DUST):
         y, x = cp.meshgrid(cp.linspace(1.01, -1.01, S), cp.linspace(-1.01, 1.01, S), indexing="ij")
         ok = x * x + y * y < 1
         z = cp.sqrt(cp.clip(1 - x * x - y * y, 0, 1))
@@ -91,7 +100,7 @@ class Scene:
         front = np.array([np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)])
         P = [x * right[i] + y * up[i] + z * front[i] for i in range(3)]
         L = sun[0] * right + sun[1] * up + sun[2] * front
-        img = self.light(cp.arcsin(cp.clip(P[2], -1, 1)), cp.arctan2(P[1], P[0]), L / np.linalg.norm(L)) * gain
+        img = self.light(cp.arcsin(cp.clip(P[2], -1, 1)), cp.arctan2(P[1], P[0]), L / np.linalg.norm(L), view=front, look=look) * gain
         img[~ok] = 0
         return cp.asnumpy(cp.clip(img, 0, 255)).astype(np.uint8)
 
@@ -198,6 +207,8 @@ if __name__ == "__main__":
     elif kind == "compare":
         old = Scene(*current(body), radius)
         im = np.concatenate([np.concatenate([label_on(s.globe(*v), f"{n} lon {v[1]}") for v in SIDES[:4]], 1) for n, s in (("current", old), ("new", new))])
+    elif kind == "shine":
+        im = np.concatenate([np.concatenate([label_on(new.globe(*v, look=k), f"{n} lon {v[1]}") for v in SIDES[:3]], 1) for n, k in (("Parallax default", GAME), ("dust", DUST))])
     elif kind == "thumbs":
         rows = []
         for s in (Scene(*current(body), radius), new):

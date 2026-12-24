@@ -24,7 +24,7 @@ heights; lumpy ones separately. Mun first. No in-game test until the user asks.
 - Test per body [P]: a 48-pixel picture without a name must be recognised; same signature colour, one signature shape, same signature experience. Sheet: `logs/procMun/stockVsJnsq.png`.
 - Live game (TPR) against stock, colour maps: signature colours kept on nearly all. Drifted: Bop (52 -> 137 brightness) and Dres (68 -> 126), both far paler than stock. `logs/procMun/stockVsLiveMaps.png`.
 
-### Mun: answer [P, not judged yet]
+### Mun: answer [P; the user let the third version be built on it, 2026-12-23]
 - Keep: (1) pure grey, 1.7 % saturation (start version 5 %, rewrite 8 %); (2) craters everywhere, also inside the dark areas; (3) a few huge, round, dark, flat-floored craters, three of
   them with a canyon for a tail; (4) dark = low, pale = high, mottled borders without a line; (5) crater pairs in dark smudges; (6) rugged pale poles; (7) stone arches and Armstrong memorial
   (players name them; whether TPR's Mun still has them is unchecked); (8) the first landing: looks flat, then the lander tips or slides.
@@ -37,28 +37,33 @@ heights; lumpy ones separately. Mun first. No in-game test until the user asks.
   withdrawn: user finds absolute layout unimportant.)
 - Slopes, same scale: stock 39 % under 5 deg, 12 % over 15; start version 35 / 27; rewrite 57 / 15; TPR now 32 / 29. So stock already is gentle, by its flat basins.
 
-## Mun prototype (offline; nothing in game reads it). Rewritten 2026-12-23; the older one: `git show 78f0835:tools/procMun.py`
-- **User's verdict on the rewrite: "looked a lot better at the start of the session"** (78f0835); dark and light too stark, orbit view "quite plastic", wants a good roughness map.
-  Parallax's orbit shader lists colour, bump and height maps, no roughness map; whether it takes gloss from an alpha channel is unchecked. The preview has no gloss, so its plastic look is smooth shapes.
-- `tools/procMun.py [--seed N] [--out F]` -> `.npz` (4096x2048: height, colour, lava mask; 15-25 s, cupy). `tools/renderBody.py Mun F WHAT` -> `WHAT.png` beside it:
-  `sides`, `thumbs`, `compare`, `close LAT LON KM`, `ground LAT LON HEADING ALT`, `slopes`. Lambert light and cast shadows, no Parallax materials.
-- **Identity (user, 2026-12-23):** not too much like the Moon, less intimidating (first stop, not the end goal), but never "a grey pickleball again"; everything must look
-  logical, "not placed by noise". So: welcome = easy places to land beside dramatic scenery, not softness everywhere.
-- **The history** (docstring of the script): every landmark has a cause. Great impact from the east -> one high range on its west rim, shattered ground opposite. A comet torn by Kerbin's
-  tides -> a string of basins on the side facing Kerbin. Lava fills them; pools overflow along the cheapest route -> channels; the western one had to cut through high ground -> canyon.
-- **What makes it look right, learned by trying:**
-  - Polka dots / pickleball come from equal marks everywhere: dark floors in every small crater, equal crater sizes, smooth land between holes. Cure: few middle sizes, crowded old land
-    beside land buried by ejecta, dim old-lava country with blurred borders.
-  - Coasts must come from lava level against real relief. Lava kept inside its basin makes discs; let it drown about 20 % beyond the rim.
-  - Age = diffusion of height and colour between epochs, not a "freshness" factor per crater.
-  - Mountains: random massifs, then stripes down the slope (`spurs`), before the lava so that it enters the valleys. Voronoi edges look like mud cracks, value noise like camouflage.
-  - The 48-pixel thumbnail (`thumbs`) shows faults that the large globe hides. `slopes` caught land that was far too smooth.
-- **Numbers, seed 1** (1.5 km scale, 65 N to 65 S): lava 16 % of the globe, 97 % of it under 5 deg; land 48 % under 5 and 18 % over 15 deg. Whole current Mun: 32 % and 29 %.
-  Land is therefore still gentler than today's. Heights 4.2-20.4 km, as now. Canyon about 620 km long, cut up to 8 km deep.
-- **Places, seed 1** (lat, lon): easiest landing -5, 72 (Kerbin 18 deg up over the range); great sea 6, 103; canyon 4, -88; giant crater -25, 175; twin craters -60, 18;
-  pale plain 65, -26; western basin 24, -124. **Assumes lon 0 faces Kerbin: not checked in game**; if not, roll the maps. The Mun's 20 deg tilt makes Kerbin sway north and south.
-- Seeds 1-4 all gave a sound Mun (3 and 4 seen before the last roughening).
-- Weak spots: the south has the least to show; the giant crater's terraces still look a little like rings; pixels are 767 m, so the ground is blurry from the cockpit; golf has no place yet.
+## Mun prototype (offline; nothing in game reads it). Third version, 2026-12-23
+- **Philosophy [U]:** "make it feel like the mun, but also feel real and believable ... keep the vibe, but make it believable". Also: things must look logical, "not placed by noise"; less
+  intimidating than the Moon (first stop), but no "grey pickleball". The user found the start-of-session version (`78f0835`) "mostly fine" and the rewrite (`72210ab`) worse. This version = `78f0835` refined.
+- `tools/procMun.py [--seed N] [--out F]` -> `.npz` (4096x2048 height and colour; 35 s, cupy; two runs agree to 2 mm). `tools/renderBody.py Mun F WHAT` -> `WHAT.png` beside it:
+  `sides`, `thumbs`, `compare`, `shine`, `close LAT LON KM`, `ground LAT LON HEADING ALT`, `slopes`. Parallax's orbit light formula and cast shadows, no ground textures.
+- **From the Mun:** pure grey; seven great round craters with flat dark floors plus a pair in one smudge (`GREAT`, `TWINS`: stock's places as starting points, each moves to the nearest pale
+  open ground); up to four of them with a canyon tail; dark = low, pale = high, blotchy borders. **From the Moon:** the causes. Lava fills a great crater, spills towards lower ground and cuts
+  the canyon (its bed only falls); small impacts mix dust across old borders (`garden`: displaced mixing at 5-55 km, not a blur), younger craters stay crisp; loose rock slides above 34 deg.
+- **Numbers, seed 1:** dark/pale brightness (10th / 90th percentile) 0.46, stock 0.47; saturation 2.2 %, stock 1.6, start version 5.1; brightness median 134, stock 110, live 128. Under 5 deg 37 %, over
+  15 deg 24 % (stock 39 / 12, live 32 / 29). Heights 4.0-20.6 km as now. Lava 20 %. "Too stark" came from hard borders and colour, not from the range: the start version already had 0.49.
+- **Places, seed 1** (lat, lon, km): great craters 19, 4 (190); 6, 60 (162); -32, 165 (207); -19, 136 (143); 46, -116 (131); -51, -110 (121); 58, -33 (111); pair 38, 133. Canyons from 19, 4 (170 km long,
+  3.9 km deep, ends at the great sea), 46, -116, 58, -33 (best seen from above the north pole), -51, -110. Mountains 5, -165. Which longitude faces Kerbin is still unchecked.
+- **Learned by trying:**
+  - Coasts come from lava level against real relief. Age = diffusion of height and colour between epochs, not a "freshness" factor per crater.
+  - Rockfall must be a conserving flux between neighbours that stops on gentle ground; the first version blurred everything into cotton lumps. Slide first, then cut gullies.
+  - Height limits: sink whole highlands and shrink whole ranges; a plain soft limit planes the summits flat.
+  - Swirls opposite the last impact (real on the Moon) looked like noise: removed. When a pattern looks wrong, snapshot one patch after every build step; two guesses at the cause were wrong before that.
+  - The 48-pixel thumbnail (`thumbs`) shows faults that the large globe hides.
+- Weak spots: pixels are 767 m, so the ground is blurry from the cockpit; the pale land at 40, -15 between dark seas is still the starkest place; walls of the great craters are a little even.
+- Seeds 1-4 all give a sound Mun (4 with the final tones, 2 and 3 just before them).
+
+### Why the Mun looks like plastic from orbit in the game (Parallax's shader source read on GitHub, 2026-12-23; not tested in game)
+- `Gameslinx/Parallax-Continued`, `ParallaxScaled.shader` + `ParallaxGlobalFunctions.cginc`: light = colour map x lambert^`_Hapke` + highlight^`_SpecularPower` x `_SpecularIntensity` + sky reflection x `_EnvironmentMapFactor`,
+  the last two times the **ground texture's** alpha. The line that would mix in the colour map's alpha is commented out: **a roughness map for the orbit view is impossible with this shader.**
+- Live values for the Mun: `_Hapke 0.88`, `_SpecularPower 15`, `_SpecularIntensity 0.3`, `_EnvironmentMapFactor 1`: a broad sheen and a ball's shading.
+- **[P] Fix, not applied:** in the Mun's `ParallaxScaledProperties` a `TerrainMaterialOverride` (orbit only) with `_Hapke` about 0.6, `_SpecularIntensity` about 0.02 and a low `_EnvironmentMapFactor`.
+  Preview: `logs/procMun/shine.png` (it leaves out the ground texture's alpha and the reflection, so the real sheen may be weaker or stronger). Would help today's Mun and other airless bodies too.
 
 ## Parallax Continued, orbit to ground
 - The Mun's scaled mode is `FromTerrain`: ground textures, blend and reflectance settings apply from orbit too. Shininess/roughness are per body;
