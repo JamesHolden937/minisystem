@@ -49,7 +49,7 @@ lumpy ones separately. "make the kerbol system get another layer of realism". Mu
 
 ## Making orbit and ground match (Parallax) [P, user has not said yes]
 The Mun's scaled mode is `FromTerrain`: ground textures, blend and reflectance settings apply from orbit too. Gloss is per body; per-place variety comes only
-from colour, height and bump maps. Why it looks like plastic, and the fix: `visuals.md`, "Gloss from orbit".
+from colour, height and bump maps. The Mun has none, on purpose: `visuals.md`, "Gloss".
 1. Export height as 16-bit and colour, 8192+ wide.
 2. Use them as the PQS height and vertex colour maps; remove TPR's `Munheight5`, rilles, `_VC1-3` craters, offset, flattening and large noise
    (`TPR/KopernicusFiles/03-1_Mun.cfg`; `MiniSystemTerrain.cfg` multiplies them by 2.5).

@@ -31,7 +31,7 @@ Big craters in the stock map (lat, lon, read by eye): 14, -111; 64, -57; -40, -9
 .venv/bin/python tools/renderBody.py Mun F WHAT            # -> WHAT.png beside F: sides, thumbs, compare, shine, slopes,
                                                            #    close LAT LON KM, ground LAT LON HEADING ALT
 ```
-Two runs agree to 2 mm. The preview has Parallax's orbit light formula and cast shadows, but no ground textures.
+Two runs agree to 2 mm. The preview has cast shadows but no ground textures, and Parallax's light formula without Deferred: the live game's differs (`visuals.md`, "Gloss").
 
 How it is made, oldest first (each step reads what the earlier ones left):
 - Highlands, then old craters and great basins interleaved.

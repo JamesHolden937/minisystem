@@ -31,14 +31,18 @@ physical scale**, not a map by eye.
   not high-passed against the mesh, so if large features look double-lit, high-pass the heights first.
 - After a terrain change: delete `TPR/Cache/*_mini.bin`, re-bake, convert, reinstall.
 
-### Gloss from orbit: why airless bodies look like plastic (shader source read on GitHub, 2026-12-23; not tested in game)
-- `Gameslinx/Parallax-Continued`, `ParallaxScaled.shader` + `ParallaxGlobalFunctions.cginc`: light = colour map x lambert^`_Hapke`
-  + highlight^`_SpecularPower` x `_SpecularIntensity` + sky reflection x `_EnvironmentMapFactor`, the last two times the **ground texture's** alpha. The line that
-  would mix in the colour map's alpha is commented out: **a roughness map for the orbit view is impossible with this shader.**
-- Live values for the Mun: `_Hapke 0.88`, `_SpecularPower 15`, `_SpecularIntensity 0.3`, `_EnvironmentMapFactor 1`: a broad sheen and a ball's shading.
-- **Proposed, not applied** (user has not answered): in a body's `ParallaxScaledProperties` a `TerrainMaterialOverride` (orbit only) with `_Hapke` about 0.6,
-  `_SpecularIntensity` about 0.02 and a low `_EnvironmentMapFactor`. Helps today's Mun and other airless bodies too. Preview:
-  `logs/procMun/shine.png`; it leaves out the ground texture's alpha and the reflection, so the real sheen may be weaker or stronger.
+### Gloss: why airless bodies look like plastic (Parallax shader source on GitHub, 2026-12-23; result not seen in game)
+- **Decided 2026-12-23: the Mun has no gloss, dark or pale** (user: "do what is realistic"). Real moon dust is matt everywhere: maria and highlands are both
+  crushed to dust, which scatters light back towards the Sun and gives no highlight. Dark areas differ in colour only.
+- `MATT` in `tools/bake/convert.py` writes `_SpecularIntensity 0` and `_EnvironmentMapFactor 0` into the Mun's `ShaderProperties`. That is the ground material;
+  the orbit view inherits it, so both match. Other bodies keep Parallax's gloss, except Pol and Eeloo, which TPR sets to 0 from orbit.
+- **The live game has the Deferred mod, so Parallax's deferred pass draws both views, orbit too (`Camera ScaledSpace`):**
+  smoothness = `_SpecularPower`^0.215 x sqrt(1.73 x `_SpecularIntensity`) x ground texture's alpha; reflectance = `_SpecularIntensity` / pi. Parallax's Mun (15, 0.3)
+  gave smoothness 1.29 x alpha and reflectance 0.095, about twice bare rock's. Alpha was not measured (the textures sit in a 2 GB bundle).
+- **`_Hapke` does nothing with Deferred.** Only the forward pass uses it: colour map x lambert^`_Hapke` + highlight^`_SpecularPower` x `_SpecularIntensity` x alpha +
+  sky reflection x `_EnvironmentMapFactor` x alpha. `renderBody.py` and `logs/procMun/shine.png` use that forward formula.
+- The line that would mix in the colour map's alpha is commented out: **a roughness map for the orbit view is impossible with this shader.**
+- The Mun's loose rocks have their own gloss (`_SpecularPower 80`, `_SpecularIntensity 0.08`), left alone.
 
 ## Clouds: `tools/procClouds.py` -> `MiniSystemClouds.cfg`, `PluginData/Clouds`
 EVE stretches lon/lat maps over the sphere, so stock maps give structures 2.5x too wide. New maps keep stock kilometre sizes.

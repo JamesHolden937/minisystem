@@ -21,6 +21,9 @@ CFG = os.path.join(ROOT, "GameData", "MiniSystem", "MiniSystemParallax.cfg")
 HEIGHT16 = {"Kerbin", "Laythe"}
 BODIES = ["Moho", "Eve", "Gilly", "Kerbin", "Mun", "Minmus", "Duna", "Ike", "Dres", "Laythe", "Vall", "Tylo", "Bop", "Pol", "Eeloo"]
 HAS_BUMP = set(BODIES)
+# Bodies covered in dry dust: no gloss at all, neither on dark nor on pale ground (real moon dust is matt everywhere). Set on the ground
+# material, which the orbit view inherits, so both match. Parallax's own Mun: _SpecularIntensity 0.3, _EnvironmentMapFactor 1.
+MATT = {"Mun"}
 FOURCC = {"DXT1": 827611204, "DXT5": 894720068}
 
 
@@ -152,7 +155,10 @@ def write_cfg(info):
              "@ParallaxTerrain:LAST[MiniSystem]:NEEDS[ParallaxStock]", "{"]
     for body, (lo, hi, ocean) in info.items():
         p = f"MiniSystem/PluginData/Parallax/{body}"
-        lines += [f"    @Body[{body}]", "    {", "        @ParallaxScaledProperties", "        {",
+        lines += [f"    @Body[{body}]", "    {"]
+        if body in MATT:
+            lines += ["        @ShaderProperties", "        {", "            %_SpecularIntensity = 0", "            %_EnvironmentMapFactor = 0", "        }"]
+        lines += ["        @ParallaxScaledProperties", "        {",
                   f"            %minTerrainAltitude = {lo:.3f}", f"            %maxTerrainAltitude = {hi:.3f}",
                   "            @Material", "            {",
                   f"                %_ColorMap = {p}_Color.dds",

@@ -23,9 +23,10 @@ from PIL import Image, ImageDraw
 
 Image.MAX_IMAGE_PIXELS = None
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# How Parallax lights the ground from orbit: colour x lambert^HAPKE + GLOSS x highlight^POWER (its shader source, CalculateLighting).
+# How Parallax lights the ground from orbit without the Deferred mod: colour x lambert^HAPKE + GLOSS x highlight^POWER (its shader source,
+# CalculateLighting). The live game has Deferred, which ignores HAPKE: notes/visuals.md, "Gloss".
 GAME = dict(hapke=0.88, gloss=0.3, power=15)      # Parallax's own values for the Mun: rather glossy
-DUST = dict(hapke=0.6, gloss=0.02, power=15)      # what we would set: moon dust is matt and hardly darkens towards the edge
+DUST = dict(hapke=0.6, gloss=0.02, power=15)      # moon dust: matt, hardly darkens towards the edge
 KERBIN = 5.98            # half the angle Kerbin fills in the Mun's sky, degrees (1500 km at 14.4 Mm)
 
 

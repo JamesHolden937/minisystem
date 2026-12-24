@@ -3,7 +3,13 @@
 Design, commands and traps: `CLAUDE.md`. Visual layers: `notes/visuals.md`. Our own planets: `notes/procPlanets.md`. The long history up to 2026-12-20 (every
 earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
-**Next step: build the Mun's custom PQS layer offline** (first section).
+**Next step: build the Mun's custom PQS layer offline** (second section).
+
+## 2026-12-23: the Mun's gloss removed -- installed in the live game, not seen in game
+- User: "should the dark areas be more glossy? vice versa? neither? do what is realistic". Answer: neither; moon dust is matt everywhere. Applied to today's Mun,
+  from orbit and on the ground. Facts, and what Deferred changes: `notes/visuals.md`, "Gloss".
+- Undo: empty `MATT` in `tools/bake/convert.py`, and remove the Mun's `@ShaderProperties` block from `MiniSystemParallax.cfg` (repo and live).
+- Not tested: the look. Not asked: the other airless bodies (Moho, Gilly, Minmus, Ike, Dres, Tylo, Bop...), which keep Parallax's gloss.
 
 ## 2026-12-23: procedural Mun -- global map approved offline, custom PQS layer next, nothing in the game
 - User on the fjord-like shores (their idea): "I think they look good". Before that: "if you think it's good we can move onto custom PQS"; Claude judged it
@@ -11,8 +17,6 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 - **Next: the PQS layer, offline in C++ first** (ground pictures, ns per vertex): small craters from about 2 km to 40 m, gullies on steep slopes, fine
   roughness, all averaging zero. Then a BurstPQS plugin, then a frame-rate test. Plan and facts: `notes/mun.md`, last section.
 - Philosophy, how the map is made, numbers, places, lessons, files: `notes/mun.md`. Script: `tools/procMun.py`; viewer: `tools/renderBody.py`.
-- **"Plastic" from orbit is probably mostly Parallax's gloss setting.** A roughness map is impossible in its orbit shader; a small config change would make the Mun
-  dusty. Offered to the user twice, no answer yet, not applied: `notes/visuals.md`, "Gloss from orbit".
 - **No game test until the user asks.** Unchecked: which longitude faces Kerbin; whether TPR's Mun has the arches and memorial; the base map's final width.
 
 ## 2026-12-23: what each world should be -- under discussion, nothing built
@@ -54,7 +58,7 @@ Method and numbers for each: `notes/visuals.md`.
 
 ## Open, in order
 1. The Mun's PQS layer, offline.
-2. User's look at the clouds in game.
+2. User's look at the clouds and the matt Mun in game.
 3. **CommNet: the live `saves/default` still has `DSNModifier = 1` (checked 2026-12-23); the design wants 0.02**, so ground stations reach 50x too far there. Game
    closed: `python3 tools/setDsn.py ~/KSP-Retooled/saves/default`. Never measured in flight.
 4. krpcLab's farm runs the current x2.5 patch, but its notes still describe x0.2: `~/krpcLab/{README,CLAUDE}.md`,
