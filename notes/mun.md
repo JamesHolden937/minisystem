@@ -8,6 +8,8 @@ Installed in the live game since 2026-12-24 ("In the game", at the end). Rules f
 - Everything must look logical, "not placed by noise". Less intimidating than the Moon (it is a first stop, not the end goal), but never "a grey
   pickleball" again.
 - The live (TPR) Mun looks "fairly realistic" to the user; absolute layout is "not super important"; no "jnsq trap" (too different).
+- Feature sizes: small ones real, large ones scaled down (`procPlanets.md`, "Size of features"). **The installed Mun does not meet this yet:** relief 25-400 km wide is 10-17 % stronger than TPR's.
+  Causes: great craters sized from stock's map x2.5 (`GREAT`), 150 extra craters of 25-130 km (`BIG`), worn ones up to 60 km (`CROWD`), depth 1.7 x lunar (`DEEPEN`), basins of 184-827 km.
 - Limits: keep about the current maximum heights; no near/far-side split or copied lunar layout.
 
 ## What the stock Mun is remembered for [P, the map was built on it]

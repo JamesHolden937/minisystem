@@ -11,6 +11,16 @@ lumpy ones separately. "make the kerbol system get another layer of realism". Mu
 | `erosionNoise.md` | Kerbin's noise layer prototype |
 | `worlds.md` | what each world should be; squashed Tylo |
 
+## Size of features [U, 2026-12-24]
+**Small features at their real size in km, large ones scaled down with the planet.** User: "the goal is to get small scale features to realistic sizes (so like individual mountains, smaller
+craters, all that), but keep large scale scaled down (we have to, or a north america sized continent would take up half of kerbin)". And: "half the reason I'm doing this is because I want
+features to not be unusually massive".
+- Real size: single mountains, smaller craters, and the like. Scaled down: continents, and by the same reasoning seas and great basins [P].
+- Where one ends and the other begins is not decided.
+- So never stretch a stock or TPR feature x2.5: that is what made them look too big. Compare with the real body in km, not as a share of the radius.
+- Real Moon to compare with [U: "you can also use the real moon as a reference"]: `~/kspfarm/rssro/game/GameData/Sol-Textures/PluginData/03_Earth-System/03-01_Luna/Kopernicus/Luna_VertexHeight.dds`
+  (read only; 16384x8192, 16 bit, 128-byte header, 0-65535 = 0-19905.8 m; which way up and where longitude 0 lies is not checked).
+
 ## First question for every body [U]
 **"What do you think players remember and love about the stock [one]? Keep that, redo everything else."**
 - Look at stock, not TPR: `tools/stockMaps.py Body` gives the real stock maps offline (from Parallax's bundle); `renderBody.py Mun
