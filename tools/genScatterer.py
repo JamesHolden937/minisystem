@@ -2,7 +2,7 @@
 """GameData/MiniSystem/MiniSystemScatterer.cfg: scattering on the SIZE-times larger planets (TPR's Quarter scale keeps stock heights and coefficients).
 
 Optical depth: zenith ~ beta*H, ground horizon ray ~ beta*sqrt(2 pi R H). With R x2.5 the horizon path is x1.58 longer: horizon clouds/terrain go tan at noon.
-Measured on the farm (KSC noon, same view, tools/ notes in HANDOFF.md):
+Measured on the farm (KSC noon, same view; more in notes/visuals.md):
  - clear sky overhead matches stock only if beta*H is kept: stock coefficients give (56,102,158) vs stock-scale (55,100,157); beta/3.2 gives dark navy (20,45,95).
  - heights x2.5 + beta/2.5 (RSS-like, zenith kept, horizon = stock) makes the limb as thick as stock (rejected: should look proportionally thinner).
  - extinctionTint, extinctionThickness, cloudScatteringMultiplier and noonSunlightExtinctionStrength do nothing to the horizon clouds: the volumetric cloud

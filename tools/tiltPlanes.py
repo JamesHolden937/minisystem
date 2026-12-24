@@ -1,6 +1,6 @@
 """Choose planet inclinations and LANs (<= IMAX deg each, Kerbin fixed at 0) so within-group transfers cost more plane change.
 Groups: prograde (Moho Kerbin Dres), retrograde (Eve Duna Jool Eeloo).  Cost of a pair ~ relative inclination x transfer apoapsis speed
-(best case, at the nodes; tools/README in HANDOFF).  Prints the best arrangement and the pair table."""
+(best case, at the nodes).  Prints the best arrangement and the pair table."""
 import json, itertools, sys
 import numpy as np
 IMAX = float(sys.argv[1]) if len(sys.argv) > 1 and '=' not in sys.argv[1] else 10.0

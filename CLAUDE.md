@@ -2,7 +2,8 @@
 
 KSP mod (Kopernicus/ModuleManager patches on TPR, plus one small plugin) that makes the Kerbol system compact. Read `HANDOFF.md` first; rewrite it
 last (`~/.claude/docs/handoff.md`). KSP rules: `~/.claude/docs/ksp.md`. File-by-file overview: `README.md`. Clouds, atmosphere, terrain, Parallax,
-effects: `notes/visuals.md`, before touching any of them.
+effects: `notes/visuals.md`, before touching any of them. Our own planets (procedural Mun, custom PQS, what each world should be; offline so far):
+`notes/procPlanets.md`, which says which file covers what.
 
 This mod changes the game itself. It is not an autopilot, so the "cheaty" rule doesn't apply.
 
@@ -41,6 +42,7 @@ This mod changes the game itself. It is not an autopilot, so the "cheaty" rule d
 - `dvAll.py`, `tiltPlanes.py` and `scaleTry.py` still read the pre-x2.5 dump, and `dvAll.py` knows neither retrograde nor near bodies: don't quote its
   absolute numbers. `minisystem.py`, `moonDv*.py`, `joolEeloo.py`, `planB.py`, `kerbinScale2.py`, `installKerbinScale2Test.py` and `cascadeTest.py`
   are early studies, not part of the pipeline.
+- `procMun.py`, `renderBody.py`, `stockMaps.py`, `oblateTylo.py` and `erosion/` belong to our own planets: nothing in the mod uses them yet.
 - Farm instances (skill `kspfarm`; recipes in `tools/farm/`):
   - **kscale1** (kRPC 50220): the live game with this repo's MiniSystem linked in. Use it for anything visual.
   - **mini0** (50200): small and fast, for dumps and `verify.py`.

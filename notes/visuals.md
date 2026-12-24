@@ -31,6 +31,15 @@ physical scale**, not a map by eye.
   not high-passed against the mesh, so if large features look double-lit, high-pass the heights first.
 - After a terrain change: delete `TPR/Cache/*_mini.bin`, re-bake, convert, reinstall.
 
+### Gloss from orbit: why airless bodies look like plastic (shader source read on GitHub, 2026-12-23; not tested in game)
+- `Gameslinx/Parallax-Continued`, `ParallaxScaled.shader` + `ParallaxGlobalFunctions.cginc`: light = colour map x lambert^`_Hapke`
+  + highlight^`_SpecularPower` x `_SpecularIntensity` + sky reflection x `_EnvironmentMapFactor`, the last two times the **ground texture's** alpha. The line that
+  would mix in the colour map's alpha is commented out: **a roughness map for the orbit view is impossible with this shader.**
+- Live values for the Mun: `_Hapke 0.88`, `_SpecularPower 15`, `_SpecularIntensity 0.3`, `_EnvironmentMapFactor 1`: a broad sheen and a ball's shading.
+- **Proposed, not applied** (user has not answered): in a body's `ParallaxScaledProperties` a `TerrainMaterialOverride` (orbit only) with `_Hapke` about 0.6,
+  `_SpecularIntensity` about 0.02 and a low `_EnvironmentMapFactor`. Helps today's Mun and other airless bodies too. Preview:
+  `logs/procMun/shine.png`; it leaves out the ground texture's alpha and the reflection, so the real sheen may be weaker or stronger.
+
 ## Clouds: `tools/procClouds.py` -> `MiniSystemClouds.cfg`, `PluginData/Clouds`
 EVE stretches lon/lat maps over the sphere, so stock maps give structures 2.5x too wide. New maps keep stock kilometre sizes.
 
@@ -58,7 +67,8 @@ No farm instance may run meanwhile (GPU memory). Nothing of the mods' textures g
   connected cloud and clear blobs. A type map tied too strongly to coverage turns every puff into a tower.
 - **Tall clouds (Kerbin)**: `checkTowers.py` compares count and width of tall clouds with stock. The type map sets cloud height, so fine texture in
   it makes thin columns ("too vertical"): stock's towers are ~10 km wide, ours were 1.4 km spikes, ten times as many. `TOP_KM`/`TOP_W` (storm
-  layer) and `TYPE_KM` (low clouds) remove peaks narrower than 6 and 4 km. Both layers had it: judge by screenshots, not one layer's numbers.
+  layer) and `TYPE_KM` (low clouds) remove peaks narrower than 6 and 4 km. Storm towers per million km2
+  398 -> 37 (stock 41), median width 1.4 -> 8.5 km (stock 10.7). Both layers had it: judge by screenshots, not one layer's numbers.
   Laythe's base type map uses the same code without this step (`TYPE_KM` has only Kerbin): not measured with this check, not changed.
 - Volumetric clouds fade out above ~200 km (`scaledFadeStartAltitude`) and in map view; `renderGlobe.py` previews a whole planet.
 - Rejected: Voronoi cells (uniform holes), pure noise (soft blobs), round clear holes.

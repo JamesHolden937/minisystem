@@ -46,5 +46,5 @@ node sim/compare.mjs                                             # docs/compare.
 python3 -m http.server -d docs                                   # http://localhost:8000
 ```
 
-Design rules and facts: [`CLAUDE.md`](CLAUDE.md). Clouds, atmosphere, terrain: [`notes/visuals.md`](notes/visuals.md). Current state and
-open items: [`HANDOFF.md`](HANDOFF.md).
+Design rules and facts: [`CLAUDE.md`](CLAUDE.md). Clouds, atmosphere, terrain: [`notes/visuals.md`](notes/visuals.md). Our own procedural planets
+(planned, not in the mod): [`notes/procPlanets.md`](notes/procPlanets.md). Current state and open items: [`HANDOFF.md`](HANDOFF.md).

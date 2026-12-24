@@ -151,7 +151,7 @@ STRUCT = {}
 INTERMITTENCY = float(os.environ.get('INTERMITTENCY', 1.1))
 
 
-# per-body painting (tuned to that body's stock map: blob-size shares and per-scale contrast, see HANDOFF)
+# per-body painting (tuned to that body's stock map: blob-size shares and per-scale contrast, see notes/visuals.md)
 PAINT_BODY = dict(Laythe=dict(deck0=0.63, deck1=0.75))
 BLUR20 = dict(Kerbin=0.7, Laythe=0.3)
 TOP_KM, TOP_W = (3.0, 12.0, 6.0), 0.7      # storm core type: smoothing, large-scale cut-off, narrowest core (km); weight of base cover (checkTowers.py)
