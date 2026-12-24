@@ -74,7 +74,7 @@ heights; lumpy ones separately. Mun first. No in-game test until the user asks.
 
 ## Body identities (discussion 2026-12-23; ideas, nothing built)
 - **Readable version of all this, with open decisions and checks:** https://claude.ai/artifact/VUAgFUaShruce4mwNtiiRw (Claude doc "Minisystem world design", 2026-12-23, the user's;
-  they may edit it, so read it before designing a body). It also lists the real-life references proposed (Lowell's canals, Shoemaker-Levy 9, Pluto's heart, Philae, Ceres), not judged.
+  they may edit it, so read it before designing a body). Its "Reference list" holds every reference with its status, and draft report texts.
 - User: too many stock bodies look like "gray rocks with holes on them"; every body should be interesting and worth visiting, keeping the stock vibe.
 - User's ideas: Dres gets an equatorial ridge like Iapetus; Tylo an oblate spheroid with 1 g at the equator and about 1.5 g at the poles; Vall a mountainous
   snowball with cracks and shiny flat ice at their bottom.
@@ -109,7 +109,12 @@ heights; lumpy ones separately. Mun first. No in-game test until the user asks.
 - **Running joke [U]:** hints, "subtle but obvious", that the system was made for kerbals, and by someone (pokes fun at the principle of mediocrity); Hitchhiker's Guide reference: fjords on Kerbin.
   [P] deadpan science reports deny it; natural runway on Laythe, bench on Duna's summit, Mohole = globe's axle hole, blank patch on Eeloo; An earlier civilisation: dropped.
 - **References [U, rule]: one per franchise.** Hitchhiker's Guide = one tiny stretch of fjords on Kerbin's equator, where they can't form; the rest of Kerbin must make sense.
-  The Expanse = Eve's Eros-shaped rock (so never tie the Dres wormhole to it). No others so far.
+  The Expanse = Eve's Eros-shaped rock (so never tie the Dres wormhole to it).
+- **Real-life references [U]:** no strict limit per world; mixed difficulty, so "almost nobody gets all of them, but there's something most people get".
+  Decided: tiny biome "Cornfield" on Kerbin (Cornfield Bomber, 1970; aircraft parts in the surface sample); Mars Climate Orbiter's unit mix-up on Duna; golf on the Mun (form open).
+  Rejected: Lowell's canals, Pluto's heart (too obvious), a 4.45x crater pair (too obscure), the "hole in one" crater on Duna (golf is the Mun's).
+  [P] must work as terrain or a plain joke if missed; at most one obvious per world; spread out. The other proposals are in the doc. History is from memory: check before writing game text.
+  Biome size limit: one pixel of a 4096-wide map is 2.3 km on Kerbin.
 - **Kerbin** [U] a bit greener than Earth, must please others too. [P] keep the continents, KSC's coast, crater bay; better coasts and mountains.
 - **Moho** [U] the Mohole is what people remember. Live TPR map has only a dent about 40 km wide at the north pole. [P] shaft 5 km wide, 10 km deep; scarps (shrinking squeezes: no open cracks); lava plains; pale pits.
 - **Eve** [U] alien paradise, hostile to kerbals; thick primordial sea ("Explodium Sea" in game); half-buried Eros-shaped rock as an Expanse nod; land may be biological if it is dead biomass; not disgusting.
