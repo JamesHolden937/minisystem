@@ -6,7 +6,18 @@ heights; lumpy ones separately. Mun first. No in-game test until the user asks.
 ## First question for every body [U, 2026-12-23]
 **"What do players remember and love about the stock one? Keep that, redo everything else."** Look at stock, not TPR: `tools/stockMaps.py Body` gives the real stock maps offline
 (from Parallax's bundle), `renderBody.py Mun logs/stockMaps/Body/map.npz sides` shows them.
-Then compare layouts, not only looks: TPR's Mun turned out to be stock's layout drawn realistically (below).
+**Layout is not identity** [U]: "I doubt people memorize that". The goal [U]: "make the kerbol system get another layer of realism".
+
+### Why JNSQ feels off (looked at 2026-12-23: its GitHub readme, wiki, wiki pictures; not played, forum behind a bot check)
+- It says so itself. Wiki home: "urged to forget what you know about the stock planets"; it removes the stock system's "whimsical" illogic and lists Eve no longer being purple. Readme: for players who
+  don't care for "stockalike". 14 of its 30 bodies are new (wiki list without the Sun), many are real ones: Lindor = Saturn/Neptune, Huygen = Titan, Nara = Planet 9; Kerbin's year is 365 days.
+- **Signature colours gone** (globe pictures, stock tour against wiki; light differs, so only the big gaps count): saturation Eve 24 -> 7 %, Laythe 39 -> 6 %, Jool 41 -> 20 %, Tylo 12 -> 2 %,
+  Eeloo 8 -> 1 %; Vall and Minmus much darker. Bodies look more alike: colour distance to the nearest neighbour 0.028 -> 0.020.
+- **Signature shapes gone:** Minmus' mint hills and glassy flats, Eeloo's brown cracks, Vall's bright veins, Dres' white-rimmed craters, Bop's lumpiness (now "round").
+- **Signature experience gone:** Tylo has air and 0.32 g ("cannot keep its reputation as a gravity bully"), Duna too little air for chutes alone, Eeloo has air.
+- Lesson [P]: JNSQ used realism to *correct* the worlds. Use it to *explain* them: keep the strange fact, find the physics that allows it. Realism goes into surface, light, erosion, variety of scale.
+- Test per body [P]: a 48-pixel picture without a name must be recognised; same signature colour, one signature shape, same signature experience. Sheet: `logs/procMun/stockVsJnsq.png`.
+- Live game (TPR) against stock, colour maps: signature colours kept on nearly all. Drifted: Bop (52 -> 137 brightness) and Dres (68 -> 126), both far paler than stock. `logs/procMun/stockVsLiveMaps.png`.
 
 ### Mun: answer [P, not judged yet]
 - Keep: (1) pure grey, 1.7 % saturation (start version 5 %, rewrite 8 %); (2) craters everywhere, also inside the dark areas; (3) a few huge, round, dark, flat-floored craters, three of
@@ -17,8 +28,8 @@ Then compare layouts, not only looks: TPR's Mun turned out to be stock's layout 
 - Big craters in the stock map (lat, lon; read by eye): 14, -111; 64, -57; -40, -95; -10, -169; with canyon tails: 4, -33 (north), 6, 60 (west), -20, 135 (north). Pair: 19, 137 and 18, 146.
 - **Correction, measured:** the live (TPR) Mun follows stock's layout. All seven big stock craters above are low ground there too, in the same places; correlation with stock, blurred to
   8 deg: height +0.65, colour +0.71 without any shift (start version -0.08 / -0.16, rewrite +0.10 / -0.20). Six of the seven are dark; the one at -10, -169 has a pale ray crater in it.
-- [U] likes the live Mun's look and finds it "fairly realistic", hard to get with the stock look; does not want "the jnsq trap" (too different). [P] so: stock's layout decides *where*, realism decides *how*;
-  test = correlation with stock at least the live Mun's.
+- [U] likes the live Mun's look and finds it "fairly realistic", hard to get with the stock look; does not want "the jnsq trap" (too different). (Proposal "same layout as stock"
+  withdrawn: user finds absolute layout unimportant.)
 - Slopes, same scale: stock 39 % under 5 deg, 12 % over 15; start version 35 / 27; rewrite 57 / 15; TPR now 32 / 29. So stock already is gentle, by its flat basins.
 
 ## Mun prototype (offline; nothing in game reads it). Rewritten 2026-12-23; the older one: `git show 78f0835:tools/procMun.py`
