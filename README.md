@@ -16,7 +16,7 @@ GitHub Pages. Gilly and Minmus orbit the Sun in this design and are not on it.
 | `MiniSystemComms.cfg` | antenna ranges | `tools/genPatch.py` |
 | `MiniSystemAeroFX.cfg` | re-entry effects at the higher speeds | `tools/genPatch.py` |
 | `MiniSystemTerrain.cfg`, `MiniSystemOrbit.cfg` | terrain and orbit-view meshes at the new size | `tools/terrainScale.py` |
-| `MiniSystemMun.cfg`, `PluginData/Mun`, `MiniSystemMunGround.dll` | our own Mun instead of TPR's: ground, orbit maps, biomes | `tools/procMun.py`, `tools/munpqs/{export.py,plugin/build.sh}` |
+| `MiniSystemMun.cfg`, `PluginData/Mun`, `MiniSystemMunGround.dll` | our own Mun instead of TPR's: ground, orbit maps, biomes, shadow on its night side | `tools/procMun.py`, `tools/munpqs/{export.py,plugin/build.sh,plugin/night/build.sh}` |
 | `MiniSystemParallax.cfg`, `PluginData/Parallax` | orbit-view maps baked from that terrain | `tools/bake/` |
 | `MiniSystemClouds.cfg`, `PluginData/Clouds` | cloud maps at stock kilometre scale | `tools/procClouds.py` |
 | `MiniSystemScatterer.cfg` | atmosphere scattering at the new size | `tools/genScatterer.py` |

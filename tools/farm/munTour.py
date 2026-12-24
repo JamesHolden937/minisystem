@@ -4,6 +4,8 @@
   munTour.py globe OUT [LON..]     from 1.4 radii up over these longitudes, Sun 35 deg behind the camera
   munTour.py ground OUT NAME LAT LON HEADING [SUN [HOUR]]   landed there: views from 9 km, 2.5 km, 300 m and 25 m away. SUN = its height above the horizon, deg; HOUR am or pm
   munTour.py low LABEL [KM]        60 s of flight KM (23) above the sphere, north to south over highland and sea; prints the frame times FrameLog.cs wrote
+  munTour.py night OUT LABEL [KM..]     flicker: from these heights over the night side, 15 and 60 deg past its edge, 8 pictures each;
+                                   says how many pixels change from picture to picture and saves the largest change per pixel. Also the GPU memory in use at each step.
 Pictures go to OUT/. The time in the save is moved so that the Sun stands as asked."""
 import math, os, re, subprocess, sys, time
 import numpy as np
@@ -86,6 +88,19 @@ if __name__ == "__main__":
                 if abs((now - lon + 180) % 360 - 180) < 3: break
                 c.close()
             cam(sc, 0, 90, 60); snap(sc, f"{out}/globe_{lon:.0f}.png", 8); print(f"globe over longitude {now:.1f}, Sun at {sun(sc)[1]:.1f}", flush=True); c.close()
+    elif cmd == "night":
+        from subprocess import check_output
+        out, label = a[:2]; os.makedirs(out, exist_ok=True); near = {}
+        def vram(): return sum(int(l.split()[3]) for l in check_output(["nvidia-smi", "pmon", "-c", "1", "-s", "m"], text=True).splitlines() if "KSP" in l)
+        for km in map(float, a[2:] or ("700", "150", "60", "25")):
+            def put(mna): return re.sub(r"SMA = [\d.]+", f"SMA = {R + km * 1e3}", orbit(mna, st.UT), count=1)
+            c, sc = load("m_night", put(0)); ang = lambda: (latlon(sc.active_vessel.position(sc.bodies["Mun"].reference_frame))[1] - sun(sc)[1] + 180) % 360 - 180
+            have = ang(); c.close()
+            for away in (105, 150):
+                c, sc = load("m_night", put(math.radians(away - have) % (2 * math.pi)))
+                cam(sc, 90, 90 if km > 400 else 25, 60); time.sleep(6); print(f"{label} {km:.0f} km: Sun {ang():.0f} deg away, GPU memory {vram()} MB", flush=True)
+                for i in range(8): sc.ui_visible = False; time.sleep(0.15); do("screenshot", os.path.abspath(f"{out}/{label}_{km:.0f}_{away}_{i}.png"))
+                c.close()
     elif cmd == "low":
         km = float(a[1]) if len(a) > 1 else 23; ut, sla, slo, rate = clock(); text = orbit(0, ut); text = re.sub(r"SMA = [\d.]+", f"SMA = {R + km * 1e3}", text); text = re.sub(r"INC = 0\n", "INC = 90\n", text)
         c, sc = load("m_low", text); v = sc.active_vessel; cam(sc, 180, 10, 40); time.sleep(8); log = os.path.expanduser(f"~/kspfarm/minisystem/{INST}/KSP.log"); start = os.path.getsize(log); t0 = sc.ut; time.sleep(60)

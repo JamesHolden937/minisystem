@@ -3,18 +3,23 @@
 Design, commands and traps: `CLAUDE.md`. Visual layers: `notes/visuals.md`. Our own planets: `notes/procPlanets.md`. The long history up to 2026-12-20 (every
 earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
-**Next step: the user looks at the new Mun in the live game** (first section).
+**Next step: the user looks at the Mun's new highlands and night side in the live game** (first section).
 
-## 2026-12-24 10:20: our own Mun -- installed in the live game, tested on kscale1, user has not looked yet
-- User: "Is there anything other than craters you should add to the pqs? If so add it. When done get it in the live game for me to test".
-- Added to the ground: wrinkle ridges, lava flow edges, grooves. The whole procedural Mun (map, ground, orbit maps, biomes) now replaces TPR's through one config and one plugin.
-- How it works, what was checked with numbers, what was not, faults found: `notes/mun.md`, "In the game". Pictures: `logs/munTour/{b,d}/`.
-- Undo: delete `MiniSystemMun.cfg` from the live `GameData/MiniSystem`. Saves from before: `backups/saves-before-procMun/`. No save had a vessel at the Mun.
-- **Not checked:** arches, monoliths and memorial; the change from orbit view to ground while descending; a real landing; `maxLevel` 13.
+## 2026-12-24 11:50: our own Mun -- second version installed in the live game, tested on kscale1, user has not looked at it yet
+- User, after the first version: "The rugged highlands are too perlin noise like. also I swear vram usage went up, but maybe it's just me. also there's some flickering on the night side sometimes."
+- **Highlands** rebuilt without noise: worn craters on craters, ejecta swells, mountain rings as cliffs. Some great craters and canyons moved (6, 60 lost its canyon).
+- **Night flicker** fixed: sunlight went through the Mun on far slopes; a small shader now shadows them. Flickering pixels down to the stars' own.
+- **GPU memory:** our Mun uses 0.1 to 0.45 GB less than TPR's at the same spots. The game was updated the same day; that was not measured.
+- Also fixed: a straight cliff up to 400 m high along longitudes -63 and 146.
+- How, numbers, places: `notes/mun.md` ("The map", "In the game"). Pictures: `logs/munTour/{g2,n2,n5}/`.
+- Undo to the first version: `backups/mun-before-highlands/` (cfg, plugin, `Mun` folder). Undo to TPR's: delete `MiniSystemMun.cfg` from the live game. Saves: `backups/saves-before-highlands/`. The live
+  save had one craft in orbit at the Mun (35 km), none landed: terrain changes would bury or drop a landed one.
+- **Not checked:** arches, monoliths and memorial; the change from orbit view to ground while descending; a real landing; `maxLevel` 13; the night shadow in IVA and on the map screen.
 - **Found, not fixed: the other bodies' relief shows twice from orbit** (`notes/visuals.md`, "Relief shows twice"). Proposed to the user, no answer yet.
 - krpcLab's pinned copy still has TPR's Mun.
-- Traps: kscale1's GPU estimate rose to 12.2 GB after today's runs, just over what is free with the desktop on. A new mod folder in an instance makes the farm treat it as unmeasured and add
-  more margin. `kspfarm restart` has no `--no-wait`: use `stop`, then `start --no-wait`, and poll `kspfarm do kscale1 status` (menu after 25 to 70 s).
+- Traps: a new mod folder in a farm instance makes the farm treat it as unmeasured and refuse to start (GPU margin): put helper DLLs in the instance's `GameData/FarmAgent/` (`FrameLog.cs` for `munTour.py
+  low`) and delete them after. `kspfarm restart` has no `--no-wait`: `stop`, then `start --no-wait`, poll `kspfarm do kscale1 status` (menu after 25 to 70 s). Unity needs its own `compatlibs` on
+  `LD_LIBRARY_PATH` (`night/build.sh` does it).
 
 ## 2026-12-23: the Mun's gloss removed -- installed in the live game, not seen in game
 - User: "should the dark areas be more glossy? vice versa? neither? do what is realistic". Answer: neither; moon dust is matt everywhere. Applied to today's Mun,

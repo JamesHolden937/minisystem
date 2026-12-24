@@ -6,8 +6,8 @@
 Philosophy (user): keep the Mun's vibe, make it believable. From the Mun: pure grey, craters everywhere, a few great round craters with
 dark flat floors, canyons leading out of them, a pair of craters in one dark smudge, low = dark and high = pale, meeting in shores so crooked that they blend from afar.
 From the real Moon: how each of those comes about.
-Coherence comes from features reading each other (see build()), not from a fixed layout. Order, oldest first: highlands; basins and old
-craters interleaved; valleys down to the basins; lava seas that drown them; one ringed basin; great craters that fill with lava and drain through canyons to lower ground; ridges,
+Coherence comes from features reading each other (see build()), not from a fixed layout. Order, oldest first: broad swells; basins, worn craters and old
+craters interleaved until no level ground is left between them; valleys down to the basins; lava seas that drown them; one ringed basin; great craters that fill with lava and drain through canyons to lower ground; ridges,
 graben, rilles, domes; a little dust mixing; young craters and rays; rockfall on whatever stands too steep.
 --seed moves and reshapes everything.
 Crater shapes follow lunar measurements (Pike 1977); Mun's surface gravity equals the Moon's, so the simple/complex transition is kept.
@@ -29,6 +29,8 @@ BIG = 150                  # extra craters 25-130 km: a pure power law leaves to
 H_LO, H_MID, H_HI = 4030., 11000., 20630.   # limits and median, m above the radius: about the current Mun's (x2.5)
 DEEPEN = 1.7               # crater depth and rim over the lunar values, so they read in game
 FILL = 91                  # percentile of the sagged basin floor the lava rises to
+CREEP = 300.               # m; how far dust creep blurs the ground between one basin and the next
+CROWD = 0.17               # old worn craters on top of DENSITY, same law, 6-60 km: the highlands are craters on craters, with no level ground left between
 OLD = 0.85                # share of craters formed before the maria
 HUE = 0.25                # strength of the brown/blue tint: stock's Mun is 1.6 % saturated, the live one 5 %
 TONE = 0.93                # overall brightness: stock's median is 110, the live Mun's 128
@@ -161,6 +163,7 @@ def offset(lat, lon, bearing, ang):
 class Mun:
     def __init__(self, w, seed):
         self.rng = np.random.default_rng(seed)
+        self.extra = np.random.default_rng(seed + 7000)        # draws added later, so that they move nothing older
         self.g = g = Grid(w)
         self.seed = seed * 1000
         f = self.noise
@@ -171,15 +174,13 @@ class Mun:
         H = 5500 * f(1.3, 4, 10, 0.5) + 2200 * f(5, 7, 20)
         self.base = H.astype(np.float32)        # the ground without its small relief; basins deepen it
         ridge = 1 - 2 * np.abs(f(20, 5, 80, 0.6))
-        rugged = np.clip(0.45 + 2.8 * f(2.6, 5, 90), 0, 1.5)
-        H += 600 * (ridge - ridge.mean()) * rugged
+        # no small relief here: ridged noise looked like noise, not like highlands (the user saw it). Craters on craters, ejecta and mountain blocks make it
         self.H = H.astype(np.float32)
-        self.smoothing = np.clip(1 - rugged, 0, 1)
         self.A = (150 + 13 * f(2.5, 7, 30, 0.65) + 7 * f(30, 5, 40, 0.7) + 3 * ridge).astype(np.float32)
         self.T = np.clip(f(2.0, 6, 45, 0.65) * 0.9, -0.6, 0.6)      # hue: -1 bluish .. 1 rusty brown
         self.mare, self.rock = np.zeros_like(self.H), np.zeros_like(self.H)      # lava cover; mountain rock
         self.patchy = f(4, 5, 95, 0.6)
-        self.block = f(26, 4, 110, 0.5) * 1.7      # massifs about 20 km across, for mountain rings
+        self.block = f(26, 4, 110, 0.5) * 1.7      # blocks about 20 km across
         self.w, self.h, self.px = w, w // 2, np.pi * R / (w // 2)
         self.cl = cp.maximum(cp.asarray(g.clat), 1e-3)[:, None]
         self.X, self.Y = cp.asarray(g.clat)[:, None] * cp.asarray(g.clon), cp.asarray(g.clat)[:, None] * cp.asarray(g.slon)
@@ -240,9 +241,9 @@ class Mun:
         wave = longest
         for _ in range(octaves):
             stripe, steep = self.stripes(H, wave, max(wave * 0.3, 2000))
-            gain = amount * wave * 0.16 * smooth(0.10, 0.45, steep) * uneven
+            gain = amount * wave * 0.16 * smooth(0.18, 0.5, steep) * uneven
             if mountains is not None:
-                gain *= mountains if wave > 7e3 else 0.45 + 0.55 * mountains
+                gain *= mountains if wave > 7e3 else 0.25 + 0.75 * mountains
             H = H + (gain * (stripe - 0.15)).astype(cp.float32)
             wave *= 0.5
         return H
@@ -255,10 +256,10 @@ class Mun:
         # hills first, for bays, headlands and islands of every size; then valleys, crowded on one stretch and missing on the next: evenly
         # spaced inlets made a round sea look like a gear wheel
         cut = 1500 * mask * cp.asarray(self.noise(7, 5, 120, 0.6))
-        for k, (wave, depth) in enumerate(((62e3, 1700), (31e3, 1200), (15e3, 650), (7.5e3, 320), (3.8e3, 140))):
+        for k, (wave, depth) in enumerate(((62e3, 1700), (31e3, 1200), (15e3, 650), (7.5e3, 170), (3.8e3, 50))):
             uneven = cp.asarray(np.clip(0.7 + 2.6 * self.noise(5 + 3 * k, 3, 130 + k), 0, 2.0))
             stripe, steep = self.stripes(way + cut, wave, wave * 0.45)
-            cut = cut + (depth * uneven * mask * smooth(0.008, 0.035, steep) * (smooth(0.0, 0.5, cp.abs(stripe)) - 0.65)).astype(cp.float32)
+            cut = cut + (depth * uneven * mask * smooth(0.02, 0.06, steep) * (smooth(0.0, 0.5, cp.abs(stripe)) - 0.65)).astype(cp.float32)
         return H + cut
 
     def rockfall(self, H, rounds=40, repose=REPOSE):
@@ -403,7 +404,7 @@ class Mun:
             inner += (0.25 * depth - 350 * np.exp(-(crack / 0.12) ** 2)) * smooth(0.8, 0.5, r)
         outer = rim * np.maximum(r, 1) ** -3.0 * (1 - smooth(1.8, reach, r)) * (1 + 0.5 * n)
         if D > 8:
-            outer += np.minimum(0.3 * rim, 220) * self.fine[idx] * np.exp(-((r - 1.35) / 0.45) ** 2)
+            outer += np.minimum(0.12 * rim, 90) * self.fine[idx] * np.exp(-((r - 1.35) / 0.45) ** 2)
         if D > 35 and fresh > 0.4:        # radial ejecta ridges
             streaks = ring_noise(rng, 240, 1)
             outer += 0.35 * rim * fresh * (streaks(az + 0.12 * self.warp2[idx]) - 0.5) * np.exp(-((r - 1.5) / 0.5) ** 2) * (r > 1)
@@ -526,47 +527,94 @@ class Mun:
         rad = D * 500 / R
         idx, dist, az = self.g.patch(lat, lon, min(rad * 2.8, np.pi))
         r = dist / rad * (1 + 0.16 * self.warp[idx] + 0.05 * self.warp2[idx])
+        end = smooth(2.75, 2.1, dist / rad)                         # everything is over before the patch ends: its edge was a cliff along two meridians
         depth = 5200 * (D / 300) ** 0.35 * age
         prof = -depth * (1 - smooth(0.35, 1.05, r))
-        massif = np.clip(0.8 + 1.0 * self.warp2[idx] + 0.5 * self.block[idx], 0.1, 1.7)
-        peaks = np.clip(1 - np.abs(self.block[idx]), 0, 1)
         side = rng.uniform(0, 6.3)                                  # oblique impact: one side stands much higher
-        lean = 1 + 0.55 * np.cos(az - side)
+        lean = 1 + 0.35 * np.cos(az - side)
+        hills = []
         for ring in rings:
             height = 5000 * age * (D / 400) ** 0.3 * (1.0 if ring == 1.0 else 0.6 * rng.uniform(0.7, 1.3))
             wander, arcs = ring_noise(rng, 11, 1), ring_noise(rng, 17, 1)
             at_ring = ring * (1 + 0.3 * (wander(az) - 0.5) + 0.07 * self.warp2[idx])
-            arc = smooth(0.22, 0.6, arcs(az + 0.2 * self.warp[idx]) + 0.25 * self.warp2[idx])
-            x = r - at_ring
-            wall = np.exp(-(x / np.where(x < 0, 0.07, 0.18 if ring >= 1 else 0.11)) ** 2)
-            prof += 1.15 * height * wall * arc * lean * massif * (0.45 + 0.8 * peaks ** 2)
+            arc = smooth(0.12, 0.45, arcs(az + 0.2 * self.warp[idx]) + 0.25 * self.warp2[idx])
+            range_, wall = 0, 0
+            for tall, shift in self.blocks(D * ring):               # two rows of mountain blocks, overlapping end to end
+                x = r - at_ring - shift(az + 0.03 * self.warp2[idx]) - 0.035 * self.warp2[idx] - 0.012 * self.rough[idx]        # landslides bite into the edge
+                w = np.where(x < 0, np.exp(-(x / 0.035) ** 2), np.exp(-np.abs(x) / (0.13 if ring >= 1 else 0.07)))     # a cliff towards the basin, a long back slope
+                range_, wall = np.maximum(range_, w * tall(az + 0.03 * self.warp2[idx])), np.maximum(wall, w)
+            prof += 1.05 * height * range_ * np.clip(1 + 0.5 * self.warp2[idx], 0.5, 1.4) * arc * lean
             self.rock[idx] = np.maximum(self.rock[idx], (wall * arc).astype(np.float32))
-            # loose blocks and short ridges between and beyond the arcs
-            prof += 0.45 * height * np.exp(-(x / 0.2) ** 2) * smooth(0.05, 0.45, self.patchy[idx] + 0.6 * self.warp2[idx]) * peaks ** 2
-            self.A[idx] += (16 * age * wall * arc * massif).astype(np.float32)
+            hills.append((ring, height, at_ring, arc))
+            self.A[idx] += (16 * age * range_ * arc).astype(np.float32)
         if sculpt:
             furrow = ring_noise(rng, 200, 1)
             f = furrow(az + 0.09 * self.warp2[idx]) - 0.5
-            prof += 4200 * age * f * smooth(0.95, 1.2, r) * (1 - smooth(1.4, 2.6, r)) * np.clip(0.6 + self.warp[idx], 0, 1.3)
+            prof += 4200 * age * f * smooth(0.95, 1.2, r) * (1 - smooth(1.4, 2.6, r)) * end * np.clip(0.6 + self.warp[idx], 0, 1.3)
         lobes = ring_noise(rng, 23, 1)(az + 0.15 * self.warp[idx])
-        blanket = smooth(0.95, 1.1, r) * (1 - smooth(1.5, 2.5, r / (0.6 + 0.8 * lobes)))
+        blanket = smooth(0.95, 1.1, r) * (1 - smooth(1.5, 2.5, r / (0.6 + 0.8 * lobes))) * end
         # the ejecta is rock from its own depth: each great impact leaves a province of its own tone and hue
         province = smooth(0.8, 1.1, r) * (1 - smooth(1.3, 2.6, r / (0.5 + lobes) * (1 + 0.2 * self.warp2[idx])))
-        province *= np.clip(0.8 + 1.4 * self.patchy[idx] + 0.5 * self.warp2[idx], 0, 1.3) * (1 - self.mare[idx]) * min(age, 1)
+        province *= np.clip(0.8 + 1.4 * self.patchy[idx] + 0.5 * self.warp2[idx], 0, 1.3) * (1 - self.mare[idx]) * min(age, 1) * end
         tone = rng.choice((-1, 1)) * rng.uniform(14, 30)
         self.A[idx] += (tone * province).astype(np.float32)
         self.T[idx] += (rng.choice((-1, 1)) * rng.uniform(0.3, 0.7) * province).astype(np.float32)
-        prof += blanket * (500 * age * (D / 400) ** 0.3 + 380 * self.rough[idx] * age)
+        # the ejecta came in along the radius: long low swells pointing at the basin, breaking up outwards
+        swell = ring_noise(self.extra, 420, 2)(az + 0.05 * self.warp2[idx]) - 0.5
+        prof += blanket * age * (500 * (D / 400) ** 0.3 + 420 * swell * np.clip(1 + 1.2 * self.warp2[idx], 0, 2))
         erase = 0.85 * min(age, 1) * (1 - smooth(1.0, 2.0, r))
         H[idx] += (erase * (self.base[idx] - H[idx]) + prof).astype(np.float32)
         self.base[idx] += (-depth * (1 - smooth(0.35, 1.05, r))).astype(np.float32)
+        for ring, height, _, _ in hills:
+            self.hills(lat, lon, rad * ring, 0.4 * height)
         self.T[idx] += (0.8 * erase * (-0.35 - self.T[idx] + 0.5 * self.warp2[idx])).astype(np.float32)
         cover = erase * self.mare[idx]
         self.A[idx] += (cover * (146 - self.A[idx])).astype(np.float32)
         self.mare[idx] *= 1 - erase
         spokes = ring_noise(rng, 140, 1)(az + 0.12 * self.warp[idx] + 0.05 * self.warp2[idx])
-        apron = smooth(0.95, 1.15, r) * (1 - smooth(1.3, 2.7, r))
+        apron = smooth(0.95, 1.15, r) * (1 - smooth(1.3, 2.7, r)) * end
         self.A[idx] += (26 * min(age, 1) ** 2 * apron * (spokes - 0.35) * np.clip(1 + self.warp2[idx], 0, 2) * (1 - self.mare[idx])).astype(np.float32)
+
+    def blocks(self, D):
+        """Mountain blocks along a ring of diameter D (km), as two rows: (height 0..1.3, offset from the ring) by azimuth. A range on the Moon is a chain of separate massifs
+        25-70 km long with saddles between them, not a noisy ridge."""
+        e, rows, a = self.extra, [], np.linspace(0, 2 * np.pi, 4096, endpoint=False)
+        for row in range(2):
+            n = max(5, int(np.pi * D / e.uniform(55, 80)))
+            at = (np.arange(n) + e.uniform(-0.3, 0.3, n) + 0.5 * row) * 2 * np.pi / n
+            half, tall, shift = e.uniform(0.5, 0.95, n) * 2 * np.pi / n, e.uniform(0.45, 1.25, n) * (e.random(n) < 0.9) * (0.7 if row else 1), e.uniform(-0.03, 0.03, n) + (0.09 if row else 0)
+            high, off = np.zeros(4096), np.zeros(4096)
+            for c, l, t, o in zip(at, half, tall, shift):
+                x = np.abs((a - c + np.pi) % (2 * np.pi) - np.pi) / l
+                bump = t * (1 - smooth(0.45, 1.0, x))
+                off = np.where(bump > high, o, off)
+                high = np.maximum(high, bump)
+            k = np.exp(-0.5 * (np.minimum(np.arange(4096), 4096 - np.arange(4096)) / (4096 / n * 0.12)) ** 2)
+            off = np.fft.irfft(np.fft.rfft(off) * np.fft.rfft(k / k.sum()), 4096)
+
+            def by(v):
+                v = np.append(v, v[0])
+
+                def f(az):
+                    q = (az % (2 * np.pi)) / (2 * np.pi) * 4096
+                    i = np.minimum(q.astype(np.int32), 4095)
+                    return v[i] + (v[i + 1] - v[i]) * (q - i)
+                return f
+            rows.append((by(high), by(off)))
+        return rows
+
+    def hills(self, lat, lon, ring, height):
+        """Single hills scattered along a ring: what stuck out of the ejecta. Many small, few large, most of them drawn out along the ring."""
+        e = self.extra
+        for _ in range(int(ring * R / 1000 * 0.35)):
+            a = e.uniform(0, 6.3)
+            p = offset(lat, lon, a, ring * (1 + e.normal(0.06, 0.16)))
+            size = min(3.5 * e.random() ** -0.6, 16) * 1000 / R                   # radius
+            idx, dist, az = self.g.patch(p[0], p[1], size * 3)
+            stretch, turn = e.uniform(1.0, 2.2), a + np.pi / 2 + e.normal(0, 0.5)
+            r = dist / size * np.sqrt((np.cos(az - turn) / stretch) ** 2 + (np.sin(az - turn) * stretch ** 0.5) ** 2)
+            tall = min(height, 0.30 * size * R) * e.uniform(0.35, 1.0)
+            self.H[idx] += (tall * (1 - smooth(0.0, 1.35, r))).astype(np.float32)
 
     def great(self, lat, lon, D):
         """A great old crater: low scalloped rim, slumped walls, and a wide flat floor of dark lava whose ash dusts the land outside in
@@ -769,14 +817,29 @@ def build(w=4096, seed=1):
             la, lo = offset(float(lat[i]), float(lon[i]), U(0, 6.3), d * 420 / R)
             m.crater(la, lo, d * U(0.7, 1), float(f))
 
+    def crowd(stages):
+        """One stage's share of the worn craters, drawn apart from the rest so that they move nothing."""
+        e, m.rng = m.extra, m.extra
+        k = int(CROWD * area * (6. ** -2 - 60. ** -2) / stages)
+        d, (la, lo), f = sizes(e, k, 6., 60.), places(e, k), e.uniform(0.12, 0.45, k)
+        keep = e.random(k) < np.array([np.clip(0.75 + 1.6 * float(at(g, m.patchy, p)), 0.25, 1) for p in zip(la, lo)])     # crowded here, open there
+        d, la, lo, f = d[keep], la[keep], lo[keep], f[keep]
+        bulk = (d < SMALL) & (np.abs(la) < np.radians(71))
+        for i in np.flatnonzero(~bulk)[np.argsort(-d[~bulk])]:
+            m.crater(float(la[i]), float(lo[i]), float(d[i]), float(f[i]))
+        m.small_craters(la[bulk], lo[bulk], d[bulk], f[bulk])
+        m.rng = rng
+
     # old craters and basins interleaved: each basin wipes the craters round it, later craters collect on top
     cuts = np.linspace(0, nold, len(order) + 2).astype(int)
     for k, i in enumerate([None] + order):
         if i is not None:
             la, lo, d = plan[i]
             m.basin(la, lo, d, U(0.6, 0.85), sculpt=d > 400)
+        m.H = cp.asnumpy(m.gauss(cp.asarray(m.H), CREEP))          # dust creep between one basin and the next: the oldest craters end up softest
+        crowd(len(order) + 1)
         stamp_all(np.arange(cuts[k], cuts[k + 1]), np.minimum(fresh, 0.6))
-    rock_work()
+    rock_work(0.35)
     bull = plan[showcase]
 
     # lava: the basins whose floors ended lowest, until the seas cover about a fifth
@@ -805,7 +868,7 @@ def build(w=4096, seed=1):
         q *= 1 + 0.2 * m.warp + 0.07 * m.warp2
         level = np.percentile(m.H[q < 0.9][::7], 30)
         m.H -= (smooth(1.3, 0.2, q) * (0.4 * (m.H - level) + 500)).astype(np.float32)        # sag under the lava's weight
-        coast = smooth(0.45, 0.75, q) * smooth(1.9, 1.15, q) * np.clip(0.95 + 0.9 * m.warp, 0.25, 1.4)
+        coast = smooth(0.45, 0.75, q) * smooth(1.6, 1.1, q) * np.clip(0.95 + 0.9 * m.warp, 0.25, 1.4)
         m.H = cp.asnumpy(m.valleys(cp.asarray(m.H), cp.asarray(coast, cp.float32)))
         level = np.percentile(m.H[q < 0.9][::7], FILL)
         warm = rng.random() < 0.5
@@ -905,7 +968,7 @@ def build(w=4096, seed=1):
         m.T[idx] += (fade * (1.0 - m.T[idx])).astype(np.float32)
 
     # billions of years of small impacts mix the dust: old borders soften a little
-    rock_work()
+    rock_work(0.25)
     m.A, m.T = (cp.asnumpy(m.garden(cp.asarray(a, cp.float32))) for a in (m.A, m.T))
 
     young = [i for i in range(nold, n) if D[i] < 26 or all(angle((lat[i], lon[i]), c) > (0.9 * d + D[i]) * 500 / R for c, d, _ in greats)]
@@ -919,12 +982,6 @@ def build(w=4096, seed=1):
                 p = offset(la, lo, a, q + (j + U(-0.3, 0.3)) * size * 850 / R)
                 if rng.random() < 0.85:
                     m.crater(*p, size * U(0.5, 1.2), U(0.4, 0.7), ell=U(1.1, 1.6), axis=a)
-
-    # opposite the last great impact its shock waves meet: jumbled ground
-    anti = (-bull[0], float((bull[1] + 2 * np.pi) % (2 * np.pi) - np.pi))
-    idx, dist, az = g.patch(anti[0], anti[1], 0.75)
-    fade = np.exp(-(dist / 0.3 * (1 + 0.3 * m.warp[idx])) ** 2)
-    m.H[idx] += (fade * 900 * (0.5 - np.abs(m.warp2[idx] + 0.4 * m.rough[idx]))).astype(np.float32)
 
     # landmarks: one great ray crater and two lesser ones, well apart, plus a scatter of small faint ones
     rayed = []
@@ -941,7 +998,7 @@ def build(w=4096, seed=1):
         d = U(5, 18)
         m.crater(p[0], p[1], d, 1.0)
         m.rays(p[0], p[1], d, U(0.2, 0.5), reach=U(4, 8))
-    m.H = cp.asnumpy(m.rockfall(m.spurs(m.rockfall(cp.asarray(m.H), 25), 0.28, longest=6e3, octaves=2), 4))
+    m.H = cp.asnumpy(m.rockfall(m.spurs(m.rockfall(cp.asarray(m.H), 25), 0.12, longest=6e3, octaves=2), 4))
     H, A = m.H, m.A
     # highlands: high ground is paler, and here and there old lava buried under ejecta shows as dim patches
     high = 1 - m.mare
@@ -953,7 +1010,7 @@ def build(w=4096, seed=1):
     steep = cp.asnumpy(cp.degrees(cp.arctan(cp.hypot(se, sn))))
     A += (24 * smooth(14, 32, steep) - 4) * (1 - 0.3 * m.mare)                      # dust slides off steep slopes and bares fresh pale rock
     A += (5 * m.fine + 4 * m.rough) * (1 - 0.3 * m.mare)
-    H += (80 * m.fine + 40 * m.rough) * (1 - 0.85 * m.mare) * np.clip(0.55 + 1.3 * m.patchy + 0.6 * m.warp2, 0.08, 1.3)
+    H += (14 * m.fine + 10 * m.rough) * (1 - 0.85 * m.mare) * np.clip(0.55 + 1.3 * m.patchy + 0.6 * m.warp2, 0.08, 1.3)
     d = H - np.median(H)
 
     def limit(d, share, top=H_HI - H_MID, low=H_MID - H_LO):

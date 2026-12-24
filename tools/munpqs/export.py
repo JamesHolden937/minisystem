@@ -18,7 +18,7 @@ BIOMES = dict(Lowlands=(64, 64, 64), Midlands=(128, 128, 128), Highlands=(192, 1
               SeaOfDreams=(246, 212, 42), ObscuredSea=(0, 166, 132), RingedSea=(235, 133, 31), LittleFarsideSea=(250, 233, 148), CrescentSea=(127, 89, 63), CloverCrater=(0, 127, 70), TechoCrater=(178, 0, 255))
 # lat, lon -> the sea or crater whose lava lies there (seed 1). The first four share one ocean, split between them by distance
 OCEAN = dict(GreatCentralOcean=(-5, 5), WesternOcean=(0, -65), NorthernSea=(50, -40), SouthernSea=(-45, -30))
-SEAS = dict(SeaOfDreams=(12, 139), ObscuredSea=(-30, 160), CircleSea=(5, 58), RingedSea=(28, -2), LittleFarsideSea=(-1, -139), CrescentSea=(-20, 131), CloverCrater=(38, 137), TechoCrater=(31, 138))
+SEAS = dict(SeaOfDreams=(12, 139), ObscuredSea=(-30, 160), CircleSea=(5, 58), RingedSea=(11, 7), LittleFarsideSea=(-1, -139), CrescentSea=(-20, 131), CloverCrater=(38, 137), TechoCrater=(31, 138))
 
 
 def vec(la, lo): la, lo = np.radians(la), np.radians(lo); return np.stack([np.cos(la) * np.cos(lo), np.sin(la), np.cos(la) * np.sin(lo)], -1)
