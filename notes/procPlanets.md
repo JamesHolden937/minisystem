@@ -73,6 +73,8 @@ heights; lumpy ones separately. Mun first. No in-game test until the user asks.
 - Weak spots: grasslands are gentle, benches in badlands show as short broken cliffs, dune crests have sharp kinks, colours are only for the pictures.
 
 ## Body identities (discussion 2026-12-23; ideas, nothing built)
+- **Readable version of all this, with open decisions and checks:** https://claude.ai/artifact/VUAgFUaShruce4mwNtiiRw (Claude doc "Minisystem world design", 2026-12-23, the user's;
+  they may edit it, so read it before designing a body). It also lists the real-life references proposed (Lowell's canals, Shoemaker-Levy 9, Pluto's heart, Philae, Ceres), not judged.
 - User: too many stock bodies look like "gray rocks with holes on them"; every body should be interesting and worth visiting, keeping the stock vibe.
 - User's ideas: Dres gets an equatorial ridge like Iapetus; Tylo an oblate spheroid with 1 g at the equator and about 1.5 g at the poles; Vall a mountainous
   snowball with cracks and shiny flat ice at their bottom.

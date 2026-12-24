@@ -5,7 +5,7 @@ moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
 ## 2026-12-23: what each body should be -- under discussion, nothing built
 - Ideas, numbers and stock reference pictures (all 16 bodies): `notes/procPlanets.md`, "Body identities". Tylo's squashed shape
-  has its numbers and passed a plain test in KSP; it is not in the mod yet.
+  has its numbers and passed a plain test in KSP; it is not in the mod yet. The whole design, with open decisions, is in the doc linked under "Body identities" in `notes/procPlanets.md`.
 
 ## 2026-12-23: erosion-like PQS noise for Kerbin -- offline prototype, user has not judged it
 - User: wants a better noise layer than the PQS's for the planned height maps, cheap, erosion-like, per biome; "use a simple standalone renderer, not Ksp".

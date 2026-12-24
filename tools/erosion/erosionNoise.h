@@ -1,7 +1,7 @@
 // Erosion-like terrain noise, evaluated point by point: no neighbours, no simulation, no textures, so it can run as a PQS vertex mod (Burst).
 // Everything is a function of p = point on the sphere in metres (3D, so no poles or seams). Header only, plain floats, no branches on noise values.
 //
-// The idea (after Clay John's and Rune Skovbo Johansen's gully filters): lay stripes that run DOWN the slope the terrain already has, add them as
+// The idea (after Clay John, Fewes's and Rune Skovbo Johansen's gully filters): lay stripes that run DOWN the slope the terrain already has, add them as
 // ridges and gullies, then repeat at half the size using the new slope, so small gullies branch off big ones. New here: the stripes are carried by the
 // 4 corners of a 3D simplex cell instead of 16 cells of a 2D grid, so it works on a sphere and costs about as much as one gradient-noise octave.
 // The same stripe kernel, steered by wind or ice flow instead of the slope, makes dunes, drumlins, sastrugi and crevasses.
