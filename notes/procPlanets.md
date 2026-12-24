@@ -82,7 +82,7 @@ heights; lumpy ones separately. Mun first. No in-game test until the user asks.
   User: mid latitudes may be made inhospitable to landing, to encourage exploring on the ground.
 - **Tested in KSP** (oblate0, plain ball without terrain; `tools/farm/oblateTest.py`): felt gravity as designed at five latitudes; ground within 1 m; landed ships
   stay put, also through 800 s of x100-class warp (factor 4); an orbit 15 km above the equator ground is stable and warps. Upright probe holds on 7 and 10 deg; a bare
-  probe lying on its side crept downhill at 0.8 m/s at one of eight spots (likely rolling). KSP counts altitude from the poles' level: the equator ground reads
+  probe lying on its side crept downhill at 0.8 m/s at one of ten spots (lat 20, lon 30; repeatable; likely rolling, not confirmed). KSP counts altitude from the poles' level: the equator ground reads
   300 km. Needed: `inverseRotThresholdAltitude`, PQS / ScaledVersion fades above 300 km (values in the script).
 - Shape: five stacked `VertexHeightOblate` (cos^2 .. cos^10) fit the ellipsoid to 1.4 m. This Kopernicus has no VertexHeightOblateAdvanced.
 - `check.py` with the new mass: ALL OK; tightest Tylo-Vall x1.09 (was 1.27), SOI x1.21. The check knows nothing of the 300 km bulge.
