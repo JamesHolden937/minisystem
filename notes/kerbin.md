@@ -83,6 +83,13 @@ shore, simulated rain, spread 60 km along by the waves; rank). All averaged alon
 - **In the live game the space center stands on a flat square of about 15 km, a peninsula** (measured on mini0, `tools/farm/kscGround.py`, `logs/procKerbin/spaceCenterShore.png`): the game stamps a height picture there (`MapDecalTangent`
   "KSC", radius 7500, in TPR's `03_Kerbin.cfg`), on top of a small boxy cape in stock's own map. **When our Kerbin goes into the game that stamp must go or shrink**, or the square comes back.
 
+**Rivers: weak, found 2026-12-25** (`tools/kerbin/riverCheck.py`, `logs/procKerbin/rivers.png`)
+- Stock has few: one branching system of over 1000 km in the northwest (40 N, 155 to 136 W), one of about 500 km from a lake in the southeast (25 S, 75 E), short stubs elsewhere; all are ground below sea level.
+- `planet.py` does not know them: 18 % of their length lies within 15 km of one of our rivers of 4 km3 a year or more; any land point 12 %. Its own rivers run in straight lines and 45 degree corners over flat ground (`flow.cpp` floods flats), so where
+  they reach the sea there, and the sand they bring, is a guess.
+- `region.py` finds its rivers a second time on its own eroded ground, and lets them hold water by drained area (2200 km2), not by rain. The two networks do not match.
+- Proposed, no answer yet: stock's rivers kept as the great ones, one network for everything, more rivers where the rain is, water only in their lower courses.
+
 **Mountains: origin x carving.** Origin gives the plan (which way ridges run, where the steep side is), climate gives the shapes cut into it.
 - Origin, one per range (102 ranges of stock's mountain biome), from its shape and its distance to water: under 3500 km2: lone mountain; within 150 km of a gulf or strait: tilted blocks, steep towards the water (a young
   rift); within 260 km of the open sea and longish: coast range with volcanoes in a row; long and inland: folded ranges, parallel ridges; else a high massif. Highlands with no range near: old worn hills. Deserts and
