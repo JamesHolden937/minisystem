@@ -127,22 +127,34 @@ def rules(blend=11.):
     return {n: up(kind == q) for q, n in enumerate(kinds) if bool((kind == q).any())}
 
 
-def streams(x, y, sea=None):
+def streams(x, y, d=None):
     """The planet's rivers (rivers.py) in this square: for every pixel the distance in km to the nearest one's middle, and there its bed (m, 0 = holds water at sea level), water, basin, half width.
-    The curves are exact, the pixels only look up which piece is nearest."""
+    The curves are exact, the pixels only look up which piece is nearest. d: km from the shore; with it a river whose end is still on our land winds on to our sea."""
     z = np.load(f"{BASE}/rivers.npz")
     p, first, into = z["points"], z["first"], z["into"]
     a, b = flat(p[:, 0], p[:, 1])
     half, px = N * DX / 2e3, DX / 1e3
     X, Y, V, last = [], [], [], []
+    if d is not None:
+        D = cp.asnumpy(d); GY, GX = (cp.asnumpy(g) for g in cp.gradient(soft(d, 4e3 / DX)))
     for i in range(len(into)):
         s = slice(first[i], first[i + 1])
         if (np.hypot(a[s] - CX, b[s] - CY) > 1.5 * half + 60).all():
             continue
         u, v, q = a[s].astype(float), b[s].astype(float), p[s, 2:6].astype(float)
-        if into[i] < 0:                                                 # on into the sea: our shore may lie further out than stock's
-            k = min(12, len(u) - 1); e, f = u[-1] - u[-1 - k], v[-1] - v[-1 - k]; m = max(np.hypot(e, f), 1e-6); t = np.arange(1, 41) * .4
-            u, v, q = np.append(u, u[-1] + e / m * t), np.append(v, v[-1] + f / m * t), np.concatenate([q, np.repeat(q[-1:], 40, 0)])
+        if into[i] < 0 and d is not None:                               # our shore may lie further out than stock's: wind on down to it, and stop there
+            at = lambda f, e, n: f[int(np.clip((n - CY + half) / px, 0, N - 1)), int(np.clip((e - CX + half) / px, 0, N - 1))]
+            e, n = u[-1], v[-1]; k = min(12, len(u) - 1); a_ = np.arctan2(e - u[-1 - k], n - v[-1 - k]); more, wet = [], 0
+            for t in range(90):
+                if abs(e - CX) > half or abs(n - CY) > half or wet > 3:
+                    break
+                wet = wet + 1 if at(D, e, n) < -.3 else 0
+                turn = np.arctan2(-at(GX, e, n), -at(GY, e, n)) - a_
+                a_ += .16 * np.arctan2(np.sin(turn), np.cos(turn))
+                b_ = a_ + (0 if wet else 1.0 * np.sin(2 * np.pi * t * .4 / 9.5 + i) * min(t / 8, 1))
+                e, n = e + .4 * np.sin(b_), n + .4 * np.cos(b_); more.append((e, n))
+            if more:
+                more = np.array(more); u, v, q = np.append(u, more[:, 0]), np.append(v, more[:, 1]), np.concatenate([q, np.repeat(q[-1:], len(more), 0)])
         X.append(u); Y.append(v); V.append(q); last.append(np.arange(len(u)) == len(u) - 1)
     if not X:
         return None
@@ -186,6 +198,11 @@ def inputs():
         land |= cp.hypot((x - ISLAND[0]) / 1.4, y - ISLAND[1] - .3 * (x - ISLAND[0])) < ISLAND[2]
         land |= cp.hypot(x - ISLET[0], y - ISLET[1]) < ISLET[2]
     was, px = land, DX / 1e3
+    k, _n = label(land)                                                 # small islands keep their own shape: the kinds would swallow them or lay their own bars round them
+    small = land & (cp.bincount(k.ravel()) < 1500e6 / DX ** 2)[k]
+    edge = cp.zeros((N, N), bool); edge[[0, -1]] = True; edge[:, [0, -1]] = True
+    rim = cp.unique(k[edge]); small &= ~cp.isin(k, rim)                 # what the square's border cuts may be large
+    land = land & ~small
     d = soft((distance_transform_edt(land) - distance_transform_edt(~land)).astype(cp.float32) * px, 1.5 / px) if not bool(land.all()) else cp.full((N, N), 60, cp.float32)
     # every kind of coast that the rules put here, each worked out for the whole square, then blended
     weights, me = rules(), sys.modules[__name__]
@@ -212,13 +229,11 @@ def inputs():
         if 3.8 < here < 6.7:
             break
         move += float(np.clip(here, 4.2, 6.2)) - here
-    k, _n = label(land)                                                 # small islands keep their own shape: the kinds' smoothing would swallow them
-    small = land & (cp.bincount(k.ravel()) < 1500e6 / DX ** 2)[k]
     own = soft((distance_transform_edt(small) - distance_transform_edt(~small)).astype(cp.float32) * px, .9 / px) + .5 * noise(9, 95) + .3 * noise(4, 96) if bool(small.any()) else -99.
     d = cp.maximum(cp.where(cp.abs(new) > 25, d, new), own)
     chalk = sum(weights.get(n, 0) for n in ("cliffs", "ice")) / total * step(1., .92, HILL)      # white cliffs, grey rock where mountains stand behind
     rugged = cp.broadcast_to(cp.asarray(1 - more.pop("low"), cp.float32), d.shape) * (.75 + .25 * step(-.25, .45, noise(75, 1) + .35 * noise(30, 2)))
-    flow, sea_d = streams(x, y), d
+    flow, sea_d = streams(x, y, d), d
     if flow:                                                            # rivers that hold water are arms of the sea, a kilometre or two wide
         flow["holds"] = (flow["bed"] <= 0).astype(cp.float32)
         d = cp.where(flow["holds"] > .5, cp.minimum(d, flow["off"] - flow["wide"]), d)

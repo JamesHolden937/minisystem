@@ -77,21 +77,21 @@ shore, spread 60 km along by the waves; rank). All averaged along the shore; a k
 - **The generator obeys these rules** (`rules()` in `region.py`, 2026-12-25): every kind of shore that the rules put in a square is worked out by `shores.py` for the whole square, then blended by nearest shore over 11 km. Cliffs grow with
   the land behind, 40 to 400 m. Deltas: one fan per great river, sized by its water, opening where the traced river comes down. Samples stand where a kind is purest on a mainland (`samples` in `planet.npz`), not at chosen places.
 - **The space center** [U, 2026-12-25: "what happens if you don't hand shape space center coast, I'm fine with that"]: nothing of its shore is shaped by hand any more. By rule: strip islands
-  and lagoons in front of it and for 250 km to the north, a long straight beach to the south with a river mouth some 40 km away. Forced: level ground at 64 m within 2.4 km, fading out by 6.5; and stock's shore is
+  and lagoons in front of it and for 250 km to the north, a long straight beach to the south; a river winds into the lagoon some 30 km north. Forced: level ground at 64 m within 2.4 km, fading out by 6.5; and stock's shore is
   moved out by 5 km there **before** the coast is built (`move` in `region.py`), so that it ends up 4 km off and the lagoon forms in front of it; moved afterwards, it filled the lagoon in.
-  Two of stock's small islands (one with the old airfield) are put back because the smoothing would lose them.
+  Two of stock's small islands (one with the old airfield) are put back because the smoothing would lose them; islands under 1500 km2 keep their own shape everywhere, or the strip recipe lays bars round them.
 - **In the live game the space center stands on a flat square of about 15 km, a peninsula** (measured on mini0, `tools/farm/kscGround.py`, `logs/procKerbin/spaceCenterShore.png`): the game stamps a height picture there (`MapDecalTangent`
   "KSC", radius 7500, in TPR's `03_Kerbin.cfg`), on top of a small boxy cape in stock's own map. **When our Kerbin goes into the game that stamp must go or shrink**, or the square comes back.
 
 **Rivers: one network for the whole planet** (`tools/kerbin/rivers.{py,cpp}`, 2026-12-25; 30 s) [U: "yes, but your rivers look very straight and geometric right now", to more rivers than stock, stock's kept]
 - **Which places are rivers:** runoff (simulated rain less evaporation) runs over land that keeps rising by biome, and the water wears it down until valleys stand (stream power, 2048 x 1024). Traced from 4 km3 a year up: 239 reach the sea,
-  62 of them with over 15 km3; 69,000 km in all. No river within 40 km of the space center (a swell of hard rock turns them aside).
+  62 of them with over 15 km3; 69,000 km in all. A swell of hard rock turns rivers away from the space center: none within 25 km.
 - **Stock's great river** in the northwest (over 1000 km, 40 N, 155 to 136 W) stays: its channel starts at sea level, so the water finds it; 92 % of stock's long river length has ours within 9 km. The "river" in the southeast (28 S, 78 E) is a
   chain of long lakes in stock's height map and stays that.
 - **Water only at sea level** (KSP): rivers under 8 km3 a year hold none; from 22 km3 they are cut down as far up as they would run under 34 m. 15,000 km hold water, 3200 of it stock's. Above that the bed is a green valley floor.
 - **Shape:** traced cells are smoothed, moved by noise that depends on the place only (so junctions stay joined), and given meanders of about 11 widths where the ground is flat. Directions within 3 deg of the grid's eight: 13 %, as chance
   gives. Length against the straight line over 50 km: 1.5 (Earth's mostly 1.1 to 2). Half width 0.42 to 1.1 km: a bit over real, a 576 m pixel cannot hold less.
-- **In the ground** (`streams()` in `region.py`): rivers with water are arms of the sea with green banks; above, the eroded land drains into the given bed. `check.py`: unbroken from pixel to pixel.
+- **In the ground** (`streams()` in `region.py`): rivers with water are arms of the sea with green banks, and wind on to our shore where it lies further out than stock's; above, the eroded land drains into the given bed. `check.py`: unbroken from pixel to pixel.
 - **Sand** is now sediment: `mud()`, Syvitski and Milliman's formula (water, basin, height, warmth). On 18 real rivers its spread is a factor 3.7, water alone 4.7 (without the Yellow river 3.1 and 3.7); absolute values about 2 times too high,
   only the ranks are used. The space center's coast: top 10 %.
 - To do: rivers end bluntly where their water begins; a painted stream bed above that would hide it.
