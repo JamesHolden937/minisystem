@@ -3,7 +3,14 @@
 Design, commands and traps: `CLAUDE.md`. Visual layers: `notes/visuals.md`. Our own planets: `notes/procPlanets.md`. The long history up to 2026-12-20 (every
 earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
-**Next step: the user looks at the Mun in the game** and says what to change. Rules for every body: `notes/procPlanets.md`, "Size of features" (now also: heights a bit over real).
+**Next step: the user decides on the Mun's mesh level** (proposed: 12, rocks per km2 as now), then smaller craters (5-40 m), which need it. Rules for every body: `notes/procPlanets.md`, "Size of features".
+
+## 2026-12-24: the ground is flat from close up -- cause found, cost measured, nothing changed in the game
+- User: "the current mun is good, but from the ground it can be flat and boring". The skyline is not the reason: from ground under 5 deg its highest point is 5.3 deg up (median), the real Moon's 4.3.
+- **The game draws the Mun at mesh level 9 (points ~100 m apart), not 12**: `settings.cfg`'s terrain preset overrides the config, so the craters under some 300 m are not there.
+- Level 12 costs 0.3 to 0.8 ms a frame at 3200x1800 (6-7 ms in all; 60 Hz allows 16.7), level 13 up to 1.1. Only if the rocks are thinned to match; otherwise they multiply by 4 per level.
+- Numbers, traps, what is not checked: `notes/mun.md`, "Mesh level". Tool: `tools/farm/meshLevel.py`. kscale1 is back to 1600x900 without the test plugin.
+- Other ideas given to the user: rocks round fresh craters and at the foot of slopes, landmarks worth landing at.
 
 ## 2026-12-24: flowchart of how the Mun is generated
 - User asked for it: every step's inputs, settings and measured outputs. `logs/procMun/munPipeline.html` (not in git), also published as a private artifact, "How the Mun is made".
@@ -32,7 +39,7 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 - How, numbers, places: `notes/mun.md` ("The map", "In the game"). Pictures: `logs/munTour/{g2,n2,n5}/`.
 - Undo to the first version: `backups/mun-before-highlands/` (cfg, plugin, `Mun` folder). Undo to TPR's: delete `MiniSystemMun.cfg` from the live game. Saves: `backups/saves-before-highlands/`. The live
   save had one craft in orbit at the Mun (35 km), none landed: terrain changes would bury or drop a landed one.
-- **Not checked:** arches, monoliths and memorial; the change from orbit view to ground while descending; a real landing; `maxLevel` 13; the night shadow in IVA and on the map screen.
+- **Not checked:** arches, monoliths and memorial; the change from orbit view to ground while descending; a real landing; the night shadow in IVA and on the map screen.
 - **Found, not fixed: the other bodies' relief shows twice from orbit** (`notes/visuals.md`, "Relief shows twice"). Proposed to the user, no answer yet.
 - krpcLab's pinned copy still has TPR's Mun.
 - Traps: a new mod folder in a farm instance makes the farm treat it as unmeasured and refuse to start (GPU margin): put helper DLLs in the instance's `GameData/FarmAgent/` (`FrameLog.cs` for `munTour.py

@@ -34,7 +34,7 @@ height maps, cheap, erosion-like, per biome; "use a simple standalone renderer, 
 
 ## In the game
 - Kerbin's finest vertices are about 38 m apart (radius 1500 km, `maxLevel` 12, assuming 15 cells per quad side), so the smallest gullies are about
-  100-200 m wide; finer needs `maxLevel` 13+.
+  100-200 m wide; finer needs `maxLevel` 13+. In the game Kerbin runs at level 10, about 150 m (`mun.md`, "Mesh level").
 - Needs height **and slope** of the map per vertex (cubic B-spline gives both), biome weights per vertex, and a plugin PQSMod with a BurstPQS job
   (Kopernicus cannot do this by cfg).
 - **Next, if the user likes the look:** Kerbin's eroded height map, then the PQSMod. The Mun's layer (`mun.md`) comes first and needs the same plumbing.
