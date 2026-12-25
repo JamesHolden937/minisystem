@@ -47,7 +47,11 @@ Rules for every body: `procPlanets.md`. The Mun has its own file: `mun.md`.
     only, no fast warp or burn, once per ship, survivable exits, off switch. Needs plugin code.
 - **Laythe** [U] a freezing archipelago, "frigid, beautiful, and isolated", clearly alien landforms, but not as little land as 5 %; coastlines on all ocean worlds
   are "really dull". [P] ring islands (flooded calderas), giant tidal steps, stone towers, arcs; about 12 % land, clustered (current map 24 %, Kerbin 46 %).
-  [P, 2026-12-24] Ring islands go to Kerbin (Earth has them); Laythe keeps only shapes Earth lacks: tidal steps, towers, arcs. Black rock and ice, no green, no pale beaches. Jool is 52 deg wide in
+  **Land layout [user asked 2026-12-24 whether changing it is safe; P: yes].** Stock (`logs/stockMaps/Laythe/layout.png`: land above, biomes below) has 5.8 % land, nearly all of it rings, broken rings, arcs and
+  crescents of flooded craters, standing round one huge empty sea. That pattern is Laythe; single islands are not. Keep: Crescent Bay's island (about lat 35, lon 160), the broken ring with Crater Island in its middle (15, -65),
+  the clean ring (35, 73; about 270 km wide), the empty DeGrasse Sea, all ten biome names. Redraw everything else as more rings and arcs up to the 12 %.
+  So ring islands are Laythe's signature, and Kerbin's sample at 15, 119.7 should go (the note of the same day that gave them to Kerbin was wrong).
+  Also only here: tidal steps, towers. Black rock and ice, no green, no pale beaches. Jool is 52 deg wide in
   its sky (15,000 km radius at 33,980 km), about 100 times our Moon's width, and stays on one side: use it as the light and the skyline.
 - **Vall** [U] (with Dres) "really need help"; a mountainous snowball with cracks and shiny flat ice at their bottom. [P] tilted ice slabs along the cracks, plume snow,
   straight slide marks, no branching valleys. **Unanswered:** stock Eeloo already is a pale ball with brown cracks, so one of the two must change.

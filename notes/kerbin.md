@@ -14,7 +14,7 @@ Started 2026-12-24. **The space center region and eight samples of coast exist o
 - Coast: "we have an entire planet so we should do all sorts of coastline. straight coastlines, fjords, weird gulf of mexico strip of islands thing, and other things". Then: "we have thouosands of kilos of
   coastline, don't cram it all here. do what makes sense here". So: one kind per long stretch, each where stock's map already hints at it; the space center keeps a plain coast.
 - "how do we make kerbin feel beautiful but just not enough?" Claude proposed taming it; the user chose instead to make Laythe really alien (`worlds.md`, Principles). So nothing here gets toned down for
-  contrast: ring islands and 400 m cliffs stay.
+  contrast; the 400 m cliffs stay. Only the ring islands should go: stock Laythe is made of them (`worlds.md`) [P].
 - Distant woods: "trees merge into a canopy further out, maybe you could raise the ground and use a procedural texture?" Prototyped, see "Canopy".
 - Earlier: a bit greener than Earth, must please others too; tiny biome "Cornfield"; one stretch of fjords on the equator (`worlds.md`).
 
