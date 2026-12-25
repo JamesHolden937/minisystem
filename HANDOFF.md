@@ -5,6 +5,11 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 
 **Next step: smaller craters (5-40 m) on the Mun**, offered to the user, no answer yet. They need the finer mesh, which is in. Rules for every body: `notes/procPlanets.md`, "Size of features".
 
+## 2026-12-24: Kerbin is the next body -- measured, nothing built
+- User: real-size mountains, stock's biome layout with every biome redone, "simple and innocent ... like a nursery". The Mun is being finished in another session.
+- Decisions, measurements, proposed approach (one region round the space center first): `notes/kerbin.md`. New tools: `earthCheck.py` (relief against the real Earth), `stockBiomes.py`.
+- **Next:** the user's answer on starting with that region.
+
 ## 2026-12-24: the Mun's mesh at level 12 -- installed in the live game, rocks not seen yet
 - User, after the measurement below: "just install it." `LEVEL` in `tools/munpqs/export.py` writes it into `MiniSystemMun.cfg`: `Preset` nodes for Kopernicus and `spawnChance / 64` for the rocks.
 - **Checked on mini0** (no Parallax there): Kopernicus edits all three presets; the game runs level 12; the user's ship landed at 30, 80 on a copy of the live save was set on the new ground by the game

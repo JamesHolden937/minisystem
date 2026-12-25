@@ -8,6 +8,7 @@ lumpy ones separately. "make the kerbol system get another layer of realism". Mu
 |---|---|
 | this one | rules, map size, how orbit and ground must match |
 | `mun.md` | the Mun: map (approved offline), and the crater PQS layer (offline prototype) |
+| `kerbin.md` | Kerbin: decisions, measurements, approach (nothing built yet) |
 | `erosionNoise.md` | Kerbin's noise layer prototype |
 | `worlds.md` | what each world should be; squashed Tylo |
 
@@ -28,7 +29,7 @@ features to not be unusually massive".
 ## First question for every body [U]
 **"What do you think players remember and love about the stock [one]? Keep that, redo everything else."**
 - Look at stock, not TPR: `tools/stockMaps.py Body` gives the real stock maps offline (from Parallax's bundle); `renderBody.py Mun
-  logs/stockMaps/Body/map.npz sides` shows them.
+  logs/stockMaps/Body/map.npz sides` shows them (mirrored east-west: `kerbin.md`, Traps).
 - **Layout is not identity** [U]: "I doubt people memorize that".
 - Use realism to *explain* a world, not to *correct* it [P]: keep the strange fact and find the physics that allows it. Realism goes into surface, light,
   erosion, variety of scale.

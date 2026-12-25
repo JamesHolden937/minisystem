@@ -25,7 +25,7 @@ Rules for every body: `procPlanets.md`. The Mun has its own file: `mun.md`.
   - Biome size limit: one pixel of a 4096-wide map is 2.3 km on Kerbin.
 
 ## World by world
-- **Kerbin** [U] a bit greener than Earth, must please others too. [P] keep the continents, KSC's coast, crater bay; better coasts and mountains.
+- **Kerbin** (started: `kerbin.md`) [U] a bit greener than Earth, must please others too. [P] keep the continents, KSC's coast, crater bay; better coasts and mountains.
 - **Minmus** [P] a captured, evaporating comet (terraced shores, pits).
 - **Moho** [U] the Mohole is what people remember; stock "just looks like a dirt ball". The live TPR map has only a dent about 40 km wide at the north pole.
   [P] shaft 5 km wide, 10 km deep; scorched metal, long scarps (shrinking squeezes: no open cracks), lava plains with columns, pale pits.
