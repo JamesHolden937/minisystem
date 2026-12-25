@@ -5,10 +5,10 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 
 **Next step: smaller craters (5-40 m) on the Mun**, offered to the user, no answer yet. They need the finer mesh, which is in. Rules for every body: `notes/procPlanets.md`, "Size of features".
 
-## 2026-12-24: Kerbin is the next body -- measured, nothing built
-- User: real-size mountains, stock's biome layout with every biome redone, "simple and innocent ... like a nursery". The Mun is being finished in another session.
-- Decisions, measurements, proposed approach (one region round the space center first): `notes/kerbin.md`. New tools: `earthCheck.py` (relief against the real Earth), `stockBiomes.py`.
-- **Next:** the user's answer on starting with that region.
+## 2026-12-24: Kerbin is the next body -- space center region built offline, user has not judged it
+- User: real-size mountains, stock's biome layout with every biome redone, "simple and innocent ... like a nursery", but not too calm: "material and greenery give the nursury feel ... flat reads as boring".
+- `tools/kerbin/{region,check,view}.py`; decisions, method, numbers, weak spots: `notes/kerbin.md`. Pictures: `logs/procKerbin/{map,compare,sheet}.png`. Nothing in the game changed.
+- **Next:** the user's verdict on the look; then test tiles for badlands, tundra and ice, then the whole planet.
 
 ## 2026-12-24: the Mun's mesh at level 12 -- installed in the live game, rocks not seen yet
 - User, after the measurement below: "just install it." `LEVEL` in `tools/munpqs/export.py` writes it into `MiniSystemMun.cfg`: `Preset` nodes for Kopernicus and `spawnChance / 64` for the rocks.

@@ -1,11 +1,13 @@
 # The procedural Kerbin
 
-Started 2026-12-24. **Nothing built yet, nothing in the mod.** [U] = user's words or decision, [P] = Claude's proposal, not judged yet. Rules for every body: `procPlanets.md`. Fine noise:
+Started 2026-12-24. **The space center region exists offline; nothing is in the mod.** The user has not judged the pictures yet. [U] = user's words or decision, [P] = Claude's proposal, not judged yet. Rules for every body: `procPlanets.md`. Fine noise:
 `erosionNoise.md`.
 
 ## Decisions [U, 2026-12-24]
 - "keep things simple and innocent, kerbin is kind of like a nursery in the game".
 - "mountains should be sized like real mountains".
+- "I don't think we should calm the planet too much, I think material and greenery give the nursury feel. it is a game, and flat reads as boring, not peaceful". So: innocent through colour, plants and
+  ground materials, not through flat land.
 - "keep stock's biome layout, but overhaul all the biomes".
 - Earlier: a bit greener than Earth, must please others too; tiny biome "Cornfield"; one stretch of fjords on the equator (`worlds.md`).
 
@@ -33,17 +35,19 @@ Started 2026-12-24. **Nothing built yet, nothing in the mod.** [U] = user's word
 - KSP has water only at sea level: a river above it is a dry valley. TPR adds two biomes of its own (The Cold Ocean, Cold Shores); icebergs grow there.
 
 ## Approach [P]
-1. **One region first:** 600 x 600 km round the space center: coast, meadows, highlands, the western range and the edge of a desert. Most seen, and it sets the style.
+1. **One region first** (built, see below): 600 x 600 km round the space center: coast, meadows, highlands, the western range and the edge of a desert. Most seen, and it sets the style.
 2. Then small tiles for the biomes it lacks: badlands, tundra, ice cap, ice shelf.
 3. Then the whole planet with the approved recipes: stock's coast and biomes as input, erosion simulation, biome borders redrawn to follow the ground within about 20 km.
 4. Then the game: height, colour and biome maps, terrain plugin (the Mun's plumbing), ground textures and plants per biome, space center.
 
-Rules: one plain idea per biome; round and gentle by default, sharp only in mountains and badlands; tame near the space center, wilder further away; a few big rivers wide and low enough to hold real water.
-Lowlands at Earth's own relief, mountains 1.2 to 1.6 times Earth's.
+Rules: one plain idea per biome; lush and bright; hills nearly everywhere, round in the lowlands, sharp in mountains and badlands; from any spot something on the skyline to go to; a few big rivers wide and low
+enough to hold real water. Mountains 1.2 to 1.6 times Earth's relief at their width; ordinary land about as rough as
+Scotland or rougher (numbers below), so mountains still stand out. Flat only where it is meant
+to be: the space center, beaches, river plains.
 
 | Biome | Idea |
 |---|---|
-| Grasslands | rolling meadows with patches of wood; easy to land on nearly anywhere |
+| Grasslands | lively green hills, meadows with patches of wood, flowers |
 | Highlands | round green hills, broad valleys |
 | Mountains | few, clear ranges with snowy tops, green valleys between |
 | Shores | long pale beaches, lagoons, now and then white cliffs |
@@ -52,3 +56,21 @@ Lowlands at Earth's own relief, mountains 1.2 to 1.6 times Earth's.
 | Badlands | striped red canyons |
 | Tundra | low hills, ponds, autumn colours |
 | Ice caps, ice shelves | smooth white dome; flat shelf that ends in a cliff, icebergs |
+
+## The space center region, offline: `tools/kerbin/` (2026-12-24)
+```
+.venv/bin/python tools/kerbin/region.py      # 20 s: height map at 576 m a pixel (what a 16k planet map holds), biome weights -> logs/procKerbin/region.npz
+.venv/bin/python tools/kerbin/check.py       # space center dry and level by the sea, stock's coast and biomes kept, relief; exit 0 = all kept
+.venv/bin/python tools/kerbin/view.py [name] # map, compare, ten views -> logs/procKerbin/<name>.png
+```
+- **How:** stock's coast (smoothed, then coves and capes of real size on rugged stretches, long beaches elsewhere) and stock's biomes (borders wander by a few km) set how fast the ground rises; rivers erode it
+  on four grids, 4.6 km to 576 m (`erode.cpp`). Then flat valley floors, a few river mouths with real water, beaches, a pale shelf, the space center's plain at 64 m and a lone 400 m hill 14 km west of it.
+  `ground.cpp` adds the fine recipes of `tools/erosion/biomes.h`: 88 million points in 2.5 s on 16 threads.
+- **Check:** 99.2 % of the map agrees with stock on land or sea, the new shore lies 1.4 km from stock's on average; 93.6 % of the land keeps its biome.
+- **Relief, rms m by width** (<12, <24, <48, <96 km), same land: live game 139, 142, 174, 170; new 195, 118, 136, 131. So more small relief and less wide relief.
+  Western range 290, 151, 192, 229 and 4.7 km high; the real Alps, measured the same way on the farm's 2.4 km Earth map, 233, 149, 129, 126
+  and 3.5 km. Grass hills 50 km west of the space center 99, 56, 62, 74; Scotland 88, 44, 46, 46.
+- **What made it work:** a fixed random factor on each flow direction (else valleys run ruler-straight along the grid's diagonals); slope falling with drained area^0.58, not 0.5 (keeps the inland low while the
+  hills stay lively); a mountain biome at 3 to 5 times the uplift of its surroundings, or the highest peaks end up in the highlands.
+- **Weak spots:** the first 10 km behind the coast are still quite level; some peaks over 4 km stand in grassland or highland (the biome map must follow the ground there); trees, flowers and colours exist only in
+  the viewer; the desert's dunes are faint.
