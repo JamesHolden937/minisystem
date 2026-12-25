@@ -1,24 +1,25 @@
-"""Kinds of shore, and where on Kerbin each one stands. Used by region.py (K = that module), which builds a square round any of these places.
+"""Kinds of shore, as shapes. Where each one stands is not decided here: planet.py works it out, region.py looks it up and blends neighbours. K = the module region.
 
 A kind takes d, the distance in km inland from stock's smoothed shore (sea negative), and returns the new d and, where it needs them:
   low     0..1  no hills at the shore: beaches and marsh, not cliffs        cliff  height in m of the wall at the water
   shoal   0..1  water only a few metres deep (lagoons, reefs)               deep   0..1  the bottom falls away at once (fjords)
   high    0..1  mountains right to the water
-Stock's shape decides the place: each kind stands where stock's coast already hints at it. Reasons and the user's words: notes/kerbin.md."""
+K.HILL is the rank (0..1, among all coasts) of the land's height behind the nearest shore; K.MOUTHS the great rivers near by. Reasons and the user's words: notes/kerbin.md."""
 import cupy as cp
 import numpy as np
 
-#          lat      lon     kind         picture's middle (km east, north) and half width; then the slanted view: km east, km north, km out to sea from the nearest shore (None: exactly there), metres up,
-#                                       heading (0 after a shore distance: along the shore, land on the left), pitch, sun heading, sun height
+# how to look at each sample (the places themselves: planet.py, where a kind stands purest): half width of the picture from above, km; slanted view: metres up, km out to sea, pitch, field, title
 SITES = {
-    "fjords":   (62., 41., "fjords", (-20, 10, 85), (1.5, -22, 1., 700, 70, -8, 200, 40), "Fjords, 62° north"),
-    "barrier":  (51., 108., "barrier", (0, 20, 95), (-30, 54, None, 1300, 88, -13, 200, 40), "Strip islands and lagoons, 51° north"),
-    "delta":    (20., -39., "delta", (-20, 45, 85), (13, 20, None, 3600, 322, -19, 240, 42), "River delta, 20° north"),
-    "straight": (4., 17.5, "straight", (0, 40, 95), (-12, 28, .5, 420, 0, -9, 280, 36), "Straight beach, 4° north"),
-    "cliffs":   (36., 89., "cliffs", (-20, 10, 85), (-38, -56, 1.1, 230, 0, -4, 110, 36), "White cliffs, 36° north"),
-    "skerries": (61., -68., "skerries", (30, 10, 85), (20, 34, None, 3000, 18, -14, 210, 36), "A thousand islands, 61° north"),
-    "atolls":   (15., 119.7, "atolls", (0, 0, 85), (-19, -19, None, 2600, 45, -17, 230, 48), "Ring islands round an old volcano, 15° north"),
-    "drowned":  (-36.6, 110., "drowned", (0, 0, 95), (-18, 40, None, 3200, 285, -17, 220, 38), "Drowned river valleys, 37° south"),
+    "fjords": (90, 750, 1.0, -8, "Fjords"),
+    "skerries": (85, 2600, 3.0, -13, "A thousand low islands"),
+    "delta": (60, 4200, 9.0, -20, "River delta"),
+    "cliffs": (85, 230, 1.1, -3, "Cliffs"),
+    "coves": (85, 700, 1.8, -8, "Coves and headlands"),
+    "drowned": (95, 3000, 2.0, -16, "Drowned river valleys"),
+    "barrier": (95, 1500, 9.5, -12, "Strip islands and lagoons"),
+    "straight": (95, 420, .6, -8, "Long straight beach"),
+    "gentle": (85, 600, 1.0, -9, "Quiet gentle shore"),
+    "ice": (85, 300, 1.2, -4, "Ice front"),
 }
 
 
@@ -52,23 +53,30 @@ def skerries(K, d, x, y):
 
 
 def cliffs(K, d, x, y):
+    """The higher the land behind, the higher the wall, from 40 m to 400, and the rarer the beaches between."""
+    k = step(.62, .98, K.HILL)
     b = K.soft(d, 6e3 / K.DX) + 2.2 * K.noise(26, 331) + 1.2 * K.noise(9, 332) + .5 * K.noise(3.2, 333)
-    wall = cp.clip(170 + 150 * K.noise(24, 334) + 40 * K.noise(6, 335), 0, 420) * step(-.75, -.45, K.noise(20, 336))      # with a beach in the gaps
-    return dict(d=b, low=0., cliff=wall, deep=.12)
+    wall = cp.clip(55 + 165 * k + (30 + 130 * k) * K.noise(24, 334) + (14 + 30 * k) * K.noise(6, 335), 0, 420)
+    gap = -.15 - .6 * k
+    return dict(d=b, low=.55 * (1 - k), cliff=wall * step(gap - .15, gap + .15, K.noise(20, 336)), deep=.12)
 
 
-def atolls(K, d, x, y):
-    wx, wy = x + 2.2 * K.noise(14, 341) + .7 * K.noise(4, 342), y + 2.2 * K.noise(14, 343) + .7 * K.noise(4, 344)
-    out, shoal = cp.full(x.shape, -200., cp.float32), cp.zeros(x.shape, cp.float32)
-    for a, b, R, hole in ((0, 0, 9.5, 0), (0, 0, 17, 1), (-31, 26, 11, 1), (-55, 47, 7, 1), (-47, 14, 5, 1), (29, -21, 13, 1), (52, -40, 8, 1), (61, -17, 5, 1), (38, 33, 6, 1), (-14, -46, 7, 1), (74, -58, 5, 1)):
-        r = cp.hypot(wx - a, (wy - b) * 1.12)
-        if hole:
-            gate = K.noise(11, 345 + int(R)) + .5 * K.noise(4, 346)                            # land on part of the ring only, the rest is reef just under water
-            out = cp.maximum(out, cp.maximum(-cp.abs(r - R) - .02, (.80 * cp.clip(gate + .55, -1, 1) - cp.abs(r - R))))
-            shoal = cp.maximum(shoal, step(R + 1.6, R + .4, r))
-        else:
-            out = cp.maximum(out, (R - r) * .8)
-    return dict(d=cp.maximum(out, -200), low=cp.where(cp.hypot(x, y) < 12, .5, 1.), shoal=shoal, high=step(12, 8, cp.hypot(x, y)), deep=.5)
+def coves(K, d, x, y):
+    """Bays with beaches between headlands with low cliffs."""
+    b = K.soft(d, 3e3 / K.DX) + 5.0 * K.noise(19, 3) + 2.6 * K.noise(8.5, 4) + 1.0 * K.noise(4, 5) + .4 * K.noise(2, 6)
+    out = K.soft((b > 0).astype(cp.float32), 3.5e3 / K.DX)                                     # under .5 at the water's edge: a headland
+    head = step(.50, .40, out)
+    return dict(d=b, low=.25 + .6 * step(.48, .62, out), cliff=head * (80 + 60 * K.HILL + 45 * K.noise(12, 337)))
+
+
+def gentle(K, d, x, y):
+    return dict(d=K.soft(d, 4e3 / K.DX) + 1.6 * K.noise(30, 338) + .7 * K.noise(10, 339), low=1.)
+
+
+def ice(K, d, x, y):
+    """The shelf breaks off in a wall of some 40 m, in flat bays."""
+    b = K.soft(d, 5e3 / K.DX) + 1.5 * K.noise(22, 341) + .5 * cp.abs(K.noise(5, 342))
+    return dict(d=b, low=0., cliff=38 + 10 * K.noise(15, 343), deep=.4)
 
 
 def flood(K, d, area, h, dx, least, reach, top, half, head):
@@ -100,22 +108,54 @@ def drowned(K, d, x, y):
     return dict(d=flood(K, b, area, h, dx, 70, 34, 160, 2.8, .5), low=.55, deep=.1)
 
 
+def line(px, py, x, y):
+    """Distance in km to a line of points, and how far along it, 0 at its start."""
+    best, along, run = cp.full(x.shape, 1e9, cp.float32), cp.zeros(x.shape, cp.float32), 0.
+    for i in range(len(px) - 1):
+        ax, ay, bx, by = px[i], py[i], px[i + 1], py[i + 1]
+        L = max(np.hypot(bx - ax, by - ay), 1e-6)
+        t = cp.clip(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L ** 2, 0, 1)
+        q = cp.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay))
+        along = cp.where(q < best, run + t * L, along); best = cp.minimum(q, best); run += L
+    return best, along
+
+
 def delta(K, d, x, y):
-    ax, ay, R = -30., 92., 58.                                                                 # the fan's top, and its radius, km
-    r, t = cp.hypot(x - ax, y - ay), cp.arctan2(x - ax, ay - y) - .52                          # angle from south-southeast, where the water is
-    b = d + 1.5 * K.noise(24, 381) + .8 * K.noise(8, 382)
-    edge = R * (1 + .10 * cp.cos(5.5 * t + .6) + .05 * K.noise(9, 383)) - r
-    b = cp.maximum(b, cp.minimum(edge, 30 * (step(1.02, .80, cp.abs(t)) - .5)))
-    for i, (a0, w) in enumerate(((-.62, .55), (-.30, .8), (.02, 1.15), (.33, .65), (.66, .8))):  # the arms, each on its own low bank that runs out into the sea
-        side = (t - a0 * step(-2, 40, r)) * cp.maximum(r, 1) + (2.0 * K.noise(13, 384 + i) + .8 * K.noise(5, 394 + i)) * step(3, 14, r)
-        bank = cp.minimum(2.1 - cp.abs(side), R * 1.17 - r + 3 * K.noise(9, 390))
-        b = cp.where(cp.abs(t) < 1.2, cp.maximum(b, bank), b)
-        b = cp.where((cp.abs(t) < 1.2) & (r < R * 1.3), cp.minimum(b, cp.abs(side) - w), b)
-    up = x - ax + 7 * cp.sin((y - ay) / 17) * step(0, 25, y - ay) + 2 * K.noise(11, 397) * step(0, 10, y - ay)
-    b = cp.where((y > ay - 2) & (y < ay + 95), cp.minimum(b, cp.abs(up) - 1.2), b)               # and the river that feeds them
-    lakes = 2.6 * (.52 - K.noise(6, 398, octaves=2))
-    b = cp.where((edge > 1.5) & (r > 26) & (cp.abs(t) < .85), cp.minimum(b, lakes), b)          # ponds between the arms
-    return dict(d=b, low=1., shoal=step(14, 2, -edge) * step(1.3, 1.0, cp.abs(t)))
+    """At every great river's mouth a fan of land, as large as the river's water allows, with the river splitting into arms on low banks that run out into the sea."""
+    b = K.soft(d, 5e3 / K.DX) + 1.5 * K.noise(24, 381) + .8 * K.noise(8, 382)
+    lagoon = cp.zeros(d.shape, cp.float32)
+    gy, gx = cp.gradient(K.soft(d, 14e3 / K.DX))
+    for m, (size, px, py) in enumerate(K.MOUTHS):
+        R, W, s = 28 * np.sqrt(size / 1e5), .45 + .75 * np.sqrt(size / 3e5), 500 + 40 * m
+        j, i = int(np.clip((py[0] - K.CY) / (K.DX / 1e3) + K.N / 2, 0, K.N - 1)), int(np.clip((px[0] - K.CX) / (K.DX / 1e3) + K.N / 2, 0, K.N - 1))
+        ux, uy = -float(gx[j, i]), -float(gy[j, i]); q = max(np.hypot(ux, uy), 1e-9); ux, uy = ux / q, uy / q                 # out to sea
+        near = float(d[j, i]); cx, cy = px[0] + ux * near, py[0] + uy * near                      # on the shore itself
+        ax, ay = cx - ux * R * .62, cy - uy * R * .62                                            # the fan's top, behind the shore
+        e, f = (x - ax) * ux + (y - ay) * uy, (x - ax) * uy - (y - ay) * ux
+        r, t = cp.hypot(e, f), cp.arctan2(f, e)
+        edge = R * (1 + .09 * cp.cos(5.5 * t + 1.3 * m) + .05 * K.noise(9, s)) - r
+        b = cp.maximum(b, cp.minimum(edge, 30 * (step(1.10, .80, cp.abs(t)) - .5)))
+        arms = 3 + int(R > 22) + int(R > 36)
+        wide = np.random.default_rng(s).uniform(.55, 1.1, arms); wide[arms // 2] = 1.15
+        for a in range(arms):
+            a0 = -.66 + 1.32 * a / (arms - 1)
+            side = (t - a0 * step(-2, .7 * R, r)) * cp.maximum(r, 1) + (1.6 * K.noise(13, s + 1 + a) + .7 * K.noise(5, s + 11 + a)) * step(3, 14, r)
+            bank = cp.minimum(1.0 + W * wide[a] - cp.abs(side), R * 1.16 - r + 2.5 * K.noise(9, s + 21))
+            b = cp.where(cp.abs(t) < 1.2, cp.maximum(b, bank), b)
+            b = cp.where((cp.abs(t) < 1.2) & (r < R * 1.3), cp.minimum(b, cp.abs(side) - W * wide[a]), b)
+        # the river that feeds them, along its own way down
+        keep = [(u, v) for u, v in zip(px, py) if (u - cx) * ux + (v - cy) * uy < -R * .62]
+        qx, qy = [ax] + [u for u, _ in keep], [ay] + [v for _, v in keep]
+        if len(qx) > 2:
+            for _ in range(2):                                                                 # without the map's corners
+                qx, qy = [[c[0]] + [(u + 2 * v + w) / 4 for u, v, w in zip(c, c[1:], c[2:])] + [c[-1]] for c in (qx, qy)]
+        if len(qx) > 1:
+            off, up = line(qx, qy, x + 1.6 * K.noise(9, s + 31), y + 1.6 * K.noise(9, s + 32))
+            b = cp.where(up < 1.6 * R + 12, cp.minimum(b, off - W), b)
+        lakes = 2.4 * (.80 - K.noise(6, s + 33, octaves=2))
+        b = cp.where((edge > 1.5) & (r > .45 * R) & (cp.abs(t) < .85) & (R > 15), cp.minimum(b, lakes), b)                    # ponds between the arms
+        lagoon = cp.maximum(lagoon, step(.25 * R, 2, -edge) * step(-1, 0, -edge) * step(1.3, 1.0, cp.abs(t)))
+    return dict(d=b, low=1., shoal=lagoon)
 
 
-KINDS = dict(straight=straight, barrier=barrier, skerries=skerries, cliffs=cliffs, atolls=atolls, fjords=fjords, drowned=drowned, delta=delta)
+KINDS = dict(fjords=fjords, skerries=skerries, delta=delta, cliffs=cliffs, coves=coves, drowned=drowned, barrier=barrier, straight=straight, gentle=gentle, ice=ice)

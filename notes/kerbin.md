@@ -18,8 +18,8 @@ Started 2026-12-24. **The space center region, eight samples of coast and a plan
 - Distant woods: "trees merge into a canopy further out, maybe you could raise the ground and use a procedural texture?" Prototyped, see "Canopy".
 - Earlier: a bit greener than Earth, must please others too; tiny biome "Cornfield"; one stretch of fjords on the equator (`worlds.md`).
 
-- Placing [2026-12-25]: "we probably shouldn't be hand placing anything, except for the stock height map and biome map as reference. Everything else should be logically generated." Exceptions kept because the user
-  asked for them: the plain coast within 25 km of the space center, one tiny stretch of fjords on the equator.
+- Placing [2026-12-25]: "we probably shouldn't be hand placing anything, except for the stock height map and biome map as reference. Everything else should be logically generated." Exception kept because the user
+  asked for it: one tiny stretch of fjords on the equator (not built).
 - "Let's work on kerbin first" (before Laythe).
 
 - Climate [2026-12-25]: "snow needs humidity too. Also you could place trees based on air density and humidity. you could probably simulate humidity yourself."
@@ -44,7 +44,8 @@ Started 2026-12-24. **The space center region, eight samples of coast and a plan
 - In the viewer: closed woods where wet, lighter grass with single trees where dry, no hard border.
 - To do: green banks along rivers through dry land (the delta at 20, -39 is dry grass now).
 
-## What stands where: `tools/kerbin/{air,planet}.py` (2026-12-25) [P: every rule]
+## What stands where: `tools/kerbin/{air,waves,planet}.py` (2026-12-25) [P: every rule]
+Order, each reads the one before: `climate.py`, `waves.py`, `planet.py`, `region.py [places]`, `view.py`.
 ```
 .venv/bin/python tools/kerbin/air.py        # the thermometer: temperature, tree line, snow line by latitude
 .venv/bin/python tools/kerbin/planet.py     # 5 s: planet.npz (kind of coast and of mountain for every pixel, ridge direction, rivers), planet{Coast,Mountains}.png. After climate.py
@@ -55,22 +56,26 @@ python3 tools/farm/airTemp.py [check]       # 1 min: reads the curves out of the
 - **Milder middle latitudes, in the game** [U, 2026-12-25: "sure, we could mild out the middle latitudes"]: `GameData/MiniSystem/MiniSystemAir.cfg`, written by `air.py cfg`; the same up to 30 deg and at the pole, 0 C at sea level
   at 72 deg. Air there is up to 7.6 % thinner (at 55 deg). Checked on mini0 (`airTemp.py check`): within 0.1 K of the design, no other curve of any body changed. Installed in the live game; not flown. Undo: delete the file.
 
-**Coast: two questions, two overrules.** How high is the land behind (mean stock height within 30 km), how hard do the waves work (open water in each direction, wind of that latitude; the trade winds end at 34 deg, from
-Kerbin's size and 9 h day). Both as ranks among all coasts, averaged over 30 km of shore; a kind then holds for a stretch.
+**Coast: two questions, two overrules.** How high is the land behind (mean stock height within 30 km, as a rank among all coasts), how high are the waves (`waves.py`, m), both averaged over 30 km of shore; a kind then holds for a stretch.
 
-| | sheltered | open sea |
+| | waves under some 0.45 m | higher waves |
 |---|---|---|
 | low land | quiet gentle shore | shallow water: strip islands; deep: long straight beach |
 | hills | drowned river valleys | coves and headlands |
 | high land | drowned river valleys | cliffs |
 
-- Overruled by cold (ice reached the sea in an ice age 10 K colder: beyond about 60 deg): hills become fjords, low land a thousand islands. And by a river of more than 15 km3 a year (simulated rain less evaporation) into sheltered water: a delta.
-- Shares of the shore: drowned valleys 25 %, cliffs 14, coves 13, quiet 12, ice front 10, strip islands 9, fjords 5, straight 5, deltas 4, low islands 4. Earth, from an unconfirmed summary of Nyberg et al. 2025:
-  rocky 61, long beaches 18, strip islands 5, deltas 4.
-- Against the samples placed by hand: fjords, delta, cliffs, low islands and drowned valleys come out the same. **Strip islands (51, 108) and the straight beach (4, 17.5) were wrong places**: high land behind an open sea,
-  so cliffs. The rules have no ring islands (they belong to Laythe).
-- **The space center's own coast comes out as cliffs** (87 % within 150 km): stock's land there is higher than behind three quarters of all coasts. To do: cliff height should grow with the rank of the land behind, so low cliffs
-  with many beaches here and 400 m walls only where the land is highest.
+- Overruled by stock's ice (ice front), by a river of more than 15 km3 a year (simulated rain less evaporation) into sheltered water (delta), and by cold (ice reached the sea in an ice age 10 K colder: beyond about 60 deg):
+  hills become fjords, low land a thousand islands.
+- **Waves** (`waves.py`): from every shore point 36 rays run out over open water; along each the simulated wind that blows towards the shore raises waves by the usual growth law, far swell runs on and fades. Set on the real Earth:
+  35 coasts, typical error 0.40 m, correlation 0.84 (known values from memory, rounded). Kerbin: half its coasts under 0.47 m, highest 1.5; its seas are small, so waves are about a third of Earth's.
+- Shares of the shore: `planet.py` prints them (drowned valleys 25 %, coves 15, cliffs 12, strip islands 10, quiet 10, ice front 10, straight 6, fjords 5, deltas 4, low islands 4).
+- **The generator obeys these rules** (`rules()` in `region.py`, 2026-12-25): every kind of shore that the rules put in a square is worked out by `shores.py` for the whole square, then blended by nearest shore over 11 km. Cliffs grow with
+  the land behind, 40 to 400 m. Deltas: one fan per great river, sized by its water, fed along the river's own way down. Samples stand where a kind is purest on a mainland (`samples` in `planet.npz`), not at chosen places.
+- **The space center** [U, 2026-12-25: "what happens if you don't hand shape space center coast, I'm fine with that"]: nothing of its shore is shaped by hand any more. By rule: low white cliffs (50 to 150 m) on both sides, strip island and
+  lagoon 160 km north-northeast, drowned valleys on the west coast. Two things are still forced: level ground at 64 m within 2.4 km, fading out by 6.5, and the whole shore shifted by 2.8 km so that it lies 4 km off, not 1.2.
+  Two of stock's small islands (one with the old airfield) are put back because the smoothing would lose them.
+- **In the live game the space center stands on a flat square of about 15 km, a peninsula** (measured on mini0, `tools/farm/kscGround.py`, `logs/procKerbin/spaceCenterShore.png`): the game stamps a height picture there (`MapDecalTangent`
+  "KSC", radius 7500, in TPR's `03_Kerbin.cfg`), on top of a small boxy cape in stock's own map. **When our Kerbin goes into the game that stamp must go or shrink**, or the square comes back.
 
 **Mountains: origin x carving.** Origin gives the plan (which way ridges run, where the steep side is), climate gives the shapes cut into it.
 - Origin, one per range (102 ranges of stock's mountain biome), from its shape and its distance to water: under 3500 km2: lone mountain; within 150 km of a gulf or strait: tilted blocks, steep towards the water (a young
@@ -78,7 +83,7 @@ Kerbin's size and 9 h day). Both as ranks among all coasts, averaged over 30 km 
   badlands: table mountains and canyons. Share of the high and dry land: folds 19 %, worn 20, tables 20, blocks 12, massifs 12, volcanoes 10, lone 6.
 - Carving [P, not built]: above the ice age's snow line (2.9 km at the equator, 1.4 at 30 deg, 0.7 at 50, the sea at 60) sharp peaks, round-headed bowls, wide U valleys; below it rivers cut V valleys; dry land keeps bare steps.
 - Limits: stock's ranges are mostly stubby (median 1.8 times as long as wide), so the origins are a reading of its shapes, not a reconstruction of real plates. Thresholds chosen so that no kind takes over.
-- **Not built yet:** `region.py` still makes one kind of mountain everywhere and takes its coast kind from `shores.py`'s table, not from `planet.npz`.
+- **Not built yet:** `region.py` still makes one kind of mountain everywhere.
 
 ## What is there now
 - Relief, rms m by feature width (`tools/earthCheck.py ref`):
@@ -149,12 +154,11 @@ to be: the space center, beaches, river plains.
 .venv/bin/python tools/kerbin/view.py [name] # map, compare, snow (with and without), twelve views, sheet -> logs/procKerbin/<name>.png
 ```
 - **How:** stock's coast (smoothed, then coves and capes of real size on rugged stretches, long beaches elsewhere) and stock's biomes (borders wander by a few km) set how fast the ground rises; rivers erode it
-  on four grids, 4.6 km to 576 m (`erode.cpp`). Then flat valley floors, a few river mouths with real water, beaches, a pale shelf, the space center's plain at 64 m and a lone 400 m hill 14 km west of it.
+  on four grids, 4.6 km to 576 m (`erode.cpp`). Then flat valley floors, a few river mouths with real water, beaches, a pale shelf, the space center's level ground at 64 m.
   `ground.cpp` adds the fine recipes of `tools/erosion/biomes.h`: 88 million points in 2.5 s on 16 threads.
-- **Shores here** (`vary()`): stock's outline with long gentle beaches, a straight one along the desert, one sand bar with a lagoon 100 km southwest, a river mouth 140 km north. Nothing changes within 25 km of
-  the space center. `COAST=plain` gives the shore without it.
+- **Shores here:** by rule, see "What stands where".
   Shore length against its outline at 160 km, with bays down to 10 / 20 / 40 km (`tools/earthCheck.py shore`): Earth, median 1.45 1.32 1.16, most winding quarter over 1.81 1.62 1.39; stock x2.5 1.66 1.48 1.28, in this
-  region 1.57 1.28 1.14; live game 2.65 1.85 1.38 (flooded islets); ours 1.41 1.28 1.15.
+  region 1.57 1.28 1.14; live game 2.65 1.85 1.38 (flooded islets); ours 1.41 1.28 1.15 (hand-shaped version of 2026-12-24, not measured again).
 - **The water's edge is placed inside the pixels** (from the smooth distance field); from the 576 m pixels alone every straight beach came out as waves of 1 to 2 km.
 - **Colours** (`view.py`, 2026-12-24): moved towards stock's from orbit: deeper greens, olive brown uplands, navy sea with a pale rim, muted sand. Medians on the lit map, before -> now (stock's raw, unlit map): meadows
   122 172 61 -> 93 148 58 (57 70 46), highlands 95 134 64 -> 78 119 62 (54 57 41), desert 228 210 153 -> 221 203 153 (109 101 74), deep sea 26 72 122 -> 24 51 94 (13 26 41). Still livelier than stock on purpose.
@@ -165,7 +169,7 @@ to be: the space center, beaches, river plains.
   0 to 1) is a field of its own: meadow, then straw with single trees, then sand between tussocks, then dunes; the shore strip is as dry as the land behind it.
 - **Height belts in the mountains:** woods to about 1.75 km, meadows, more and more bare rock from 1.9 to 3 km, snow (heights: "What stands where"; the belts were 1.75, 1.9 to 3 and 2.9 km until 2026-12-25), lower in gullies, in patches at its
   edge. Slope: snow thins from about 45 deg and is gone by about 55.
-- **Check:** 98.9 % of the map agrees with stock on land or sea, the new shore lies 2.1 km from stock's on average (95 % within 5.3); no ponds or islets under 13 km2 (one-pixel ponds used to dig funnels into the land).
+- **Check:** 98.8 % of the map agrees with stock on land or sea, the new shore lies 4.3 km from stock's on average (95 % within 16.7: drowned valleys reach far inland, strip islands lie off the shore); no ponds under 5 km2, no islets under 1 km2 (one-pixel ponds used to dig funnels into the land).
 - **Relief, rms m by width** (<12, <24, <48, <96 km), same land: live game 139, 142, 174, 170; new 196, 119, 137, 135. So more small relief and less wide relief.
   Western range 290, 151, 192, 229 and 4.7 km high; the real Alps, measured the same way on the farm's 2.4 km Earth map, 233, 149, 129, 126
   and 3.5 km. Grass hills 50 km west of the space center 99, 56, 62, 74; Scotland 88, 44, 46, 46.
@@ -174,25 +178,13 @@ to be: the space center, beaches, river plains.
 - **Weak spots:** the first 10 km behind the coast are still quite level; trees, flowers and colours exist only in
   the viewer; the desert's dunes are faint.
 
-## Coast kinds for the rest of the planet: `tools/kerbin/shores.py` (2026-12-24)
-Samples to judge the shapes. **Where each kind stands on the planet is decided by `planet.py`, above, not by this table.**
+## Coast kinds as shapes: `tools/kerbin/shores.py`
 ```
-.venv/bin/python tools/kerbin/region.py fjords barrier ..   # 6 s each: 460 km squares -> logs/procKerbin/sites/<name>/region.npz (several processes with different names may run side by side)
-.venv/bin/python tools/kerbin/view.py shores                # 30 s: shoreMaps.png, shoreViews.png
+.venv/bin/python tools/kerbin/region.py fjords barrier ..   # 460 km squares where the rules make that kind purest -> logs/procKerbin/sites/<name>/region.npz (several processes with different names may run side by side)
+.venv/bin/python tools/kerbin/view.py shores [names]        # 40 s: shoreMaps.png, shoreViews.png
 ```
-| Kind | Sample at | Why there |
-|---|---|---|
-| fjords | 62, 41 | stock has snowy mountains right behind this west coast; walls to about 1 km, low islands outside, flat at the heads |
-| strip islands, lagoons, bays | 51, 108 | stock has a wide shallow sea before a flat coast |
-| delta | 20, -39 | stock's river reaches the strait here |
-| straight beach | 4, 17.5 | already nearly straight for 200 km |
-| white cliffs, 100 to 400 m, with beaches in the gaps | 36, 89 | mountains close behind an even coast |
-| thousand islands | 61, -68 | ragged bay in the north |
-| ring islands round an old volcano | 15, 119.7 | a lone island in the open ocean |
-| drowned river valleys | -36.6, 110 | long peninsula, low green land |
-
-- Everything between these stays a gentle version of stock's coast. **Still to place:** the one tiny stretch of fjords on the equator (`worlds.md`).
 - Each kind is a function of the distance to stock's shore; fjords and drowned valleys first run a quick erosion, then let the sea fill the rivers' valleys. Snow, needle trees and the tree line follow the air temperature.
+- Weak: the pictures' cameras are placed automatically, so coves and strip islands look duller there than they are; delta arms are at least 1 km wide (map pixels).
 - Cliffs: a 576 m map cannot hold a wall. `ground.cpp` builds it from the wall's height and the distance to the shore, and lowers the map's own ramp in front of it. **In the game the terrain plugin must do the same.**
 
 ## Canopy: woods in the distance (2026-12-24) [user's idea, prototyped in the viewer only]

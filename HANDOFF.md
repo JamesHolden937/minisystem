@@ -10,13 +10,16 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
   all from causes. Rules, numbers, limits: `notes/kerbin.md`, "What stands where". `logs/procKerbin/planet{Coast,Mountains}.png`.
 - **Climate simulated** (user's idea: snow and trees from humidity, trees also from air density): `notes/kerbin.md`, "Climate". `logs/procKerbin/climate.png`, `map.png`, `shoreViews.png`. Tuned and tested on the real Earth.
 - **Kerbin's middle latitudes are milder in the game** (user agreed): `MiniSystemAir.cfg`, checked on mini0, installed in the live game, not flown. Undo: delete it. krpcLab's pinned copy does not have it.
-- **Next:** build the mountain kinds as samples (as the coast kinds were), let `region.py` read its kinds from `planet.npz`, cliff height by the land behind it. Laythe waits ("Let's work on kerbin first").
+- **The ground generator now builds the coasts of the rules** (blended kinds, waves in metres from the simulated wind, no hand shaping at the space center): `notes/kerbin.md`, "Coast". `shoreMaps.png`, `shoreViews.png`, `map.png`,
+  `spaceCenterShore.png`.
+- In the game the space center still stands on a flat 15 km square: TPR's `MapDecalTangent` "KSC". It must go when our Kerbin goes in.
+- **Next:** build the mountain kinds as samples and let `region.py` make them by rule too. Laythe waits ("Let's work on kerbin first").
 
 ## 2026-12-24: Kerbin is the next body -- built offline only, waiting for the user's verdict
 - User: real-size mountains, stock's biome layout with every biome redone, "simple and innocent ... like a nursery" but not flat, "absolutely stunning gorgeous home", "recognizably stock kerbin". All quotes, method,
   numbers, weak spots: `notes/kerbin.md`. Tools: `tools/kerbin/`. Nothing in the game changed.
-- Space center region (600 km): done, plain coast on purpose. `logs/procKerbin/{map,sheet,stock_ours}.png`.
-- Coast: the user wants every sort, spread over the planet, not crammed at the space center. Eight kinds built as samples at real places: `logs/procKerbin/{shoreMaps,shoreViews}.png`. Which kind where: now by rule, see above.
+- Space center region (600 km): done, coast by rule since 2026-12-25. `logs/procKerbin/{map,sheet,stock_ours}.png`.
+- Coast: the user wants every sort, spread over the planet, not crammed at the space center. Ten kinds, placed by rule, see above.
 - User: Kerbin must not outshine Laythe and Eve, solved by making Laythe really alien, not by taming Kerbin (`notes/worlds.md`, Principles). The user wants Kerbin done before Laythe.
 - Distant woods as a raised canopy (user's idea): works in the viewer (`canopy.png`), not tried in the game.
 - Dense forests in Parallax: measured on kscale1, 3 to 5.5 ms a frame if trees turn flat at 800 m. The user plays at 4K output, 1080p inside (DLSS), and likes them.

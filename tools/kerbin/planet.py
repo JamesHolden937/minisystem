@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The whole of Kerbin, offline: which coast and which mountains stand where, worked out from causes (rain, snow and woods: climate.py, run it first). Nothing is placed by hand.
+"""The whole of Kerbin, offline: which coast and which mountains stand where, worked out from causes (rain, snow and woods: climate.py, waves.py: run them first). Nothing is placed by hand.
 
   .venv/bin/python tools/kerbin/planet.py     -> logs/procKerbin/planet.npz (rows from north, columns from longitude -180, 4.6 km a pixel at the equator) and planet{Coast,Mountains}.png
 In: stock's height and biome maps (tools/stockMaps.py, stockBiomes.py) and the game's own air temperatures (air.py). Rules and reasons: notes/kerbin.md, "What stands where"."""
@@ -100,12 +100,17 @@ def load():
     return cp.asarray(h, cp.float32), part
 
 
-def wind():
-    """Where the wind blows to (radians from north, eastward) by latitude: trade winds to about 34 deg, westerlies, polar easterlies.
-    The turning point follows from Kerbin's radius and its 9 h day (Held and Hou): 34 deg, close to Earth's 30."""
-    a = np.abs(lat); s = np.sign(lat)
-    east = np.where(a < 34, -1, np.where(a < 65, 1, -1)); pole = np.where(a < 34, -.6, np.where(a < 65, .4, -.5)) * s
-    return np.arctan2(east, pole)
+def upstream(river, sea, j, i, km=140):
+    """The way up the greatest river from its mouth: latitude, longitude every pixel or so, NaN after its end."""
+    r = river.copy(); r[sea] = 0
+    path, length, seen = [(lat[j], lon[i])], 0, {(j, i)}
+    while length < km and len(path) < 60:
+        best = max(((r[y, x % W], y, x % W) for y in (j - 1, j, j + 1) for x in (i - 1, i, i + 1) if 0 <= y < H and (y, x % W) not in seen), default=(0, 0, 0))
+        if best[0] < 4e3 or len(path) > 2 and best[0] > 1.05 * last:
+            break
+        last, y, x = best; length += PX * np.hypot(y - j, min(abs(x - i), W - abs(x - i)) * np.cos(np.radians(lat[j]))); j, i = y, x
+        seen.add((j, i)); path.append((lat[j], lon[i]))
+    return np.array(path + [(np.nan, np.nan)] * (60 - len(path)), np.float32)
 
 
 def shores(high, part, h, sea, river):
@@ -115,26 +120,20 @@ def shores(high, part, h, sea, river):
     y, x, P = points(coast)
     la, lo = cp.asarray(lat, cp.float32)[y], cp.asarray(lon, cp.float32)[x]
     dirs = np.radians(np.arange(0, 360, 10.))
-    blow = cp.asarray(wind(), cp.float32)[y]
-    near, run = np.arange(5, 61, 5.), np.concatenate([np.arange(10, 200, 10.), np.arange(200, 1600, 40.)])
-    out = {k: [] for k in ("hill", "wave", "deep", "sheer")}
+    near = np.arange(5, 61, 5.)
+    out = {k: [] for k in ("hill", "deep", "sheer")}
     for i in range(0, len(y), 4000):
         s = slice(i, i + 4000)
         q = fan(la[s], lo[s], high, dirs, near); w = q <= 0
-        t = cp.asarray(dirs, cp.float32)
-        e, n = (w.sum(2) * cp.sin(t)).sum(1), (w.sum(2) * cp.cos(t)).sum(1); out_ = cp.arctan2(e, n)                         # the way to the water
         dry = ~w[:, :, :6]
         out["hill"].append((cp.maximum(q[:, :, :6], 0) * dry).sum((1, 2)) / cp.maximum(dry.sum((1, 2)), 1))                 # mean height of the land within 30 km
         out["sheer"].append((cp.maximum(q[:, :, :2], 0) * ~w[:, :, :2]).sum((1, 2)) / cp.maximum((~w[:, :, :2]).sum((1, 2)), 1))
         out["deep"].append((-cp.minimum(q[:, :, 1:10], 0) * w[:, :, 1:10]).sum((1, 2)) / cp.maximum(w[:, :, 1:10].sum((1, 2)), 1))   # mean depth of the water within 50 km
-        f = fan(la[s], lo[s], high, dirs, run) > 0
-        f[:, :, 0] = False
-        fetch = cp.where(f.any(2), cp.asarray(run, cp.float32)[f.argmax(2)], 1600.)
-        fetch = fetch * (w[:, :, :4].mean(2) > .6)                                                                          # and how far the wind runs over open water, from each side
-        face = cp.maximum(cp.cos(t[None] - out_[:, None]), 0)
-        push = .35 + .65 * cp.maximum(cp.cos(t[None] + np.pi - blow[s][:, None]), 0) ** 2                                   # waves come from where the wind comes from, some from everywhere
-        out["wave"].append((fetch / 1600 * push * face).sum(1) / 7.4)
     out = {k: cp.concatenate(v) for k, v in out.items()}
+    wv = cp.asarray(np.load(f"{OUT}/waves.npz")["waves"])               # m, waves.py; on every second pixel's coast: take the nearest
+    wy, wx = cp.nonzero(wv)
+    W3, val = vec(cp.asarray(90 - (np.arange(512) + .5) / 512 * 180, cp.float32)[wy], ((wx + .5) / 1024 * 360 - 180).astype(cp.float32)), wv[wy, wx]
+    out["wave"] = cp.concatenate([val[(P[i:i + 2000] @ W3.T).argmax(1)] for i in range(0, len(y), 2000)])
     out["cold"] = cp.asarray(warmth(cp.asnumpy(la)), cp.float32)
     out["ice"] = sum(blur(part[k], 25) for k in ("Ice Caps", "Northern Ice Shelf", "Southern Ice Shelf"))[y, x]
     # the river that matters: the greatest whose fan reaches here; a fan's radius grows with the root of the water
@@ -159,7 +158,7 @@ def shores(high, part, h, sea, river):
         return cp.concatenate(r)
     for k in ("hill", "sheer", "wave", "deep"):
         out[k] = along(out[k], 30)
-    return y, x, P, out, along, (cp.asnumpy(cp.asarray(lat)[my[keep]]), cp.asnumpy(cp.asarray(lon)[mx[keep]]), cp.asnumpy(size))
+    return y, x, P, out, along, (cp.asnumpy(cp.asarray(lat)[my[keep]]), cp.asnumpy(cp.asarray(lon)[mx[keep]]), cp.asnumpy(size), np.array([upstream(cp.asnumpy(river), cp.asnumpy(sea), int(a), int(b)) for a, b in zip(my[keep], mx[keep])]))
 
 
 def rank(a):
@@ -169,15 +168,15 @@ def rank(a):
 
 def coasts(c, along, length):
     """One kind of shore for every coast pixel. Two questions decide: how high is the land behind it, how hard do the waves work on it. Cold and great rivers overrule them."""
-    hill, wave, deep = rank(c["hill"]), rank(c["wave"]), rank(c["deep"])
+    hill, wave, deep = rank(c["hill"]), c["wave"], rank(c["deep"])
     low, high = step(.45, .35, hill), step(.68, .78, hill)
     mid = 1 - low - high
-    open_ = step(.40, .55, wave)
+    open_ = step(.35, .55, wave)                                        # m: about half of Kerbin's shores have waves over .47
     s = cp.zeros((len(hill), len(COAST)), cp.float32)
     put = lambda k, v: s.__setitem__((slice(None), COAST.index(k)), v)
     glac = step(ICEAGE + .7, ICEAGE - .7, c["cold"])                    # ice reached the sea here in an ice age
     put("ice", 9 * step(.3, .6, c["ice"]))
-    put("delta", 5 * (c["river"] > 0) * step(.80, .65, wave) * (1 - high * .7) * (1 - .8 * glac))
+    put("delta", 5 * (c["river"] > 0) * step(.80, .55, wave) * (1 - high * .7) * (1 - .8 * glac))
     put("fjords", 3 * glac * step(.42, .52, hill))
     put("skerries", 3 * glac * step(.52, .42, hill))
     put("cliffs", high * open_)
@@ -293,14 +292,20 @@ def main():
     share = cp.asnumpy(cp.bincount(kind, length, len(COAST))); print("shore, share of its length:", ", ".join(f"{n} {v:.0%}" for n, v in zip(COAST, share / share.sum())))
     mount, trend, ridges = mountains(part, sea)
     a = cp.asnumpy(cp.bincount(mount[mount >= 0], AREA[mount >= 0], len(MOUNT))); print("high and dry land:", ", ".join(f"{n} {v:.0%}" for n, v in zip(MOUNT, a / a.sum())))
-    print("rivers with a fan:", len(mouths[0]), " greatest:", [(round(float(p)), round(float(q)), f"{s / 1e3:.0f}k km2") for p, q, s in list(zip(*mouths))[:6]])
+    # where each kind stands purest: the places to look at it
+    pure = along(cp.eye(len(COAST), dtype=cp.float32)[kind], 130)
+    big = (bodies(~sea)[0][y, x] > 1.5e5) & (cp.abs(cp.asarray(lat)[y]) < 76)      # on a mainland, not on a speck where one kind goes all the way round
+    best = {k: int((pure[:, i] * big).argmax()) for i, k in enumerate(COAST)}
+    samples = {k: (float(lat[int(y[i])]), float(lon[int(x[i])])) for k, i in best.items()}
+    print("purest places:", ", ".join(f"{k} {samples[k][0]:.0f} {samples[k][1]:.0f} ({float(pure[i, COAST.index(k)]):.0%})" for k, i in best.items()))
+    print("rivers with a fan:", len(mouths[0]), " greatest:", [(round(float(p)), round(float(q)), f"{s / 1e3:.0f}k km2") for p, q, s in list(zip(*mouths[:3]))[:6]])
     K_ = cp.full((H, W), -1, cp.int8); K_[y, x] = kind.astype(cp.int8)
 
     def field(a):
         f = cp.zeros((H, W), cp.float32); f[y, x] = a
         return cp.asnumpy(f)
     np.savez_compressed(f"{OUT}/planet.npz", coast=cp.asnumpy(K_), mount=cp.asnumpy(mount).astype(np.int8), trend=trend, river=cp.asnumpy(river), sea=cp.asnumpy(sea), kinds=COAST, mounts=MOUNT,
-                        hill=field(ranks["hill"]), wave=field(ranks["wave"]))
+                        hill=field(ranks["hill"]), wave=field(ranks["wave"]), mouths=np.stack(mouths[:3], 1), paths=mouths[3], samples=np.array([samples[k] for k in COAST]))
     # pictures
     base = ground(h, sea)
     ksc = (K.LAT, K.LON, "Space center")
@@ -311,16 +316,12 @@ def main():
                 if dx * dx + dy * dy <= r * r + 1 and max(abs(dx), abs(dy)) == r:
                     t = (cp.clip(y + dy, 0, H - 1), (x + dx) % W); m = near[t] < 0; near[t[0][m], t[1][m]] = kind[m]
     img = cp.where(near[None] >= 0, cp.asarray([CC[k] for k in COAST], cp.float32)[cp.maximum(near, 0)].transpose(2, 0, 1) / 255, img)
-    import shores as S
-    finish(img, "Kerbin's shores, worked out from land height, waves, cold and rivers", [(CN[k], CC[k]) for k in COAST], "planetCoast", [ksc] + [(v[0], v[1], "sample: " + {"barrier": "strip islands", "skerries": "low islands", "atolls": "ring islands", "drowned": "drowned valleys", "straight": "straight beach"}.get(k, k)) for k, v in S.SITES.items()])
+    finish(img, "Kerbin's shores, worked out from land height, waves, cold and rivers", [(CN[k], CC[k]) for k in COAST], "planetCoast", [ksc] + [(v[0], v[1], "sample") for v in samples.values()])
     img = cp.where(mount[None] >= 0, .30 * base + .70 * cp.asarray([MC[k] for k in MOUNT], cp.float32)[cp.maximum(mount, 0)].transpose(2, 0, 1) / 255, base)
     finish(img, "Where Kerbin's kinds of mountains stand (black lines: the way the ridges run)", [(MN[k], MC[k]) for k in MOUNT], "planetMountains", [ksc], ridges)
-    print("at the samples placed by hand:")
-    for k, v in {**S.SITES, "KSC": (K.LAT, K.LON), "KSC 100 N": (3.9, -73.6), "KSC 100 S": (-3.9, -76.4)}.items():
+    for k, v in {"space center": (K.LAT, K.LON), "100 km north": (3.9, -73.6), "100 km south": (-3.9, -76.4)}.items():
         i = int((P @ vec(cp.asarray([v[0]], cp.float32), cp.asarray([v[1]], cp.float32))[0]).argmax())
-        near_ = cp.asnumpy(cp.bincount(kind[(P @ P[i]) > np.cos(150 / R)], minlength=len(COAST)))
-        o = np.argsort(-near_)
-        print(f"  {k:9} {v[0]:6.1f} {v[1]:6.1f}  rule: {COAST[int(kind[i])]:9} within 150 km: " + ", ".join(f"{COAST[j]} {near_[j] / near_.sum():.0%}" for j in o[:3] if near_[j]) + f"   hill {float(ranks['hill'][i]):.2f} wave {float(ranks['wave'][i]):.2f} deep {float(ranks['deep'][i]):.2f} {float(c['cold'][i]):.0f} C")
+        print(f"  {k:13} {COAST[int(kind[i])]:9} height rank {float(ranks['hill'][i]):.2f}, waves {float(ranks['wave'][i]):.2f} m, depth rank {float(ranks['deep'][i]):.2f}")
 
 
 if __name__ == "__main__":

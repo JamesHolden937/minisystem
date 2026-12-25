@@ -25,7 +25,7 @@ static float height(double x, double y) {
     static const Biome REC[8] = {Grasslands, Highlands, Mountains, Deserts, Badlands, Tundra, IceCaps, Shores};
     float d = 0, sum = 0; for (int k = 0; k < 8; k++) { float q = lin(W[k], u, v); if (q > .02f) { d += q * (biome(REC[k], p, n, B).h - h); sum += q; } }
     float away = HOME ? hypotf(x, y) : 1e6f;          // none on beaches, river beds and the space center's plain
-    h += d / sum * smooth(.25f, 2.f, c) * smooth(3, 30, h) * smooth(5500, 10000, away);
+    h += d / sum * smooth(.25f, 2.f, c) * smooth(3, 30, h) * smooth(2400, 6000, away);
     if (cl < 5) return h;             // cliffs: a wall some tens of metres from the water, notched
     float in = c * 1000 + 75 * noise(p, 900, 901).h + 30 * noise(p, 240, 902).h + 9 * noise(p, 70, 903).h;
     float t = smooth(6, 62, in); return std::max(foot + (h - foot) * t, cl * (1 + .16f * noise(p, 700, 904).h) * t);

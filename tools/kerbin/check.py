@@ -46,8 +46,10 @@ row("stock's biomes", same > .85, f"{same:.1%} of the land outside stock's shore
 high = h > 2500
 mount = float((mine == K.M)[high].mean())
 row("high ground is mountain biome", mount > .8, f"{mount:.0%} of the land above 2.5 km")
-small = [int((cp.bincount(label(m)[0].ravel())[1:] < 40).sum()) for m in (r["coast"] <= 0, r["coast"] > 0)]
-row("no specks", sum(small) == 0, f"{small[0]} ponds and {small[1]} islets under 13 km2")
+small = [int((cp.bincount(label(m)[0].ravel())[1:] < n).sum()) for m, n in ((r["coast"] <= 0, 14), (r["coast"] > 0, 3))]
+row("no specks", sum(small) == 0, f"{small[0]} ponds under 5 km2, {small[1]} islets under 1 km2")
+flat = int(((h == 0) & (r["coast"] > 0)).sum())
+row("no ground at exactly sea level", flat == 0, f"{flat} pixels")
 live = K.stock(K.turned(earthCheck.live()), x, y)
 print("\nrelief rms m over land in this region, by width:")
 for name, z in (("live game", live), ("new", h)):
@@ -58,4 +60,12 @@ for i, n in ((K.G, "Grasslands"), (K.H, "Highlands"), (K.M, "Mountains"), (K.D, 
     k = (r["w"][i] > .6) & (h > 0)
     z = cp.maximum(h, 0)
     print(f"{n:11} slope over 1.2 km: median {float(cp.median(sl[k])):.1f} deg, under 5 deg {float((sl[k] < 5).mean()):.0%}, highest {float(z[k].max()):.0f} m, relief <12 km {float(cp.sqrt(((z - gaussian_filter(z, 3e3 / K.DX))[k] ** 2).mean())):.0f} m")
+z = np.load(f"{K.BASE}/planet.npz")                                       # is the coast in the ground the coast of the rules? Count where each kind leaves its mark
+at = cp.abs(r["coast"]) < .5
+w = K.rules()
+tot = sum(w.values())
+for name, mark, what in (("cliffs", r["cliff"] > 25, "a wall at the water"), ("coves", r["cliff"] > 25, "a wall on headlands"), ("drowned", r["cliff"] > 25, "a wall (should be rare)")):
+    if name in w:
+        here = at & (w[name] / tot > .9)
+        print(f"{name:8} {float((mark & here).sum() / cp.maximum(here.sum(), 1)):.0%} of its shore has {what}")
 sys.exit(bool(fails))

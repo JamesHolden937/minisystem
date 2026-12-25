@@ -20,15 +20,14 @@ OUT = f"{os.path.dirname(os.path.dirname(HERE))}/logs/procKerbin"
 FAR = (-430000., -290000., 9375, 64.)      # x0, y0, pixels, metres
 VIEWS = {
     "center": (4, -4, 0, 700, 296, -8, 58, 215, 38, "Over the space center's plain, looking west-northwest"),
-    "hill": (-6, 2, 0, 90, 296, -3, 58, 215, 35, "The lone hill, 8 km ahead, from the edge of the plain"),
     "meadows": (-52.8, 23.5, 9, 45, 262, -7, 64, 205, 34, "Grasslands, 60 km west"),
     "woods": (-95, -95, 9, 60, 330, -7, 64, 215, 36, "Grasslands and woods below the southern range"),
     "highlands": (-215, 45, 12, 70, 40, -8, 64, 300, 32, "Highlands"),
     "range": (-118, -20, 9, 160, 238, -3, 60, 160, 38, "The western range from its foothills"),
     "peaks": (-160, -45, 7, 90, 300, -11, 66, 225, 36, "Among the peaks"),
-    "coast": (12, -34, .35, 160, 0, -7, 64, 165, 38, "The beach, 35 km south of the space center, looking north"),
-    "headland": (62, 128, 1.2, 900, 320, -12, 64, 215, 38, "River mouth, 140 km north-northeast"),
-    "lagoon": (-66, -82, .9, 800, 0, -12, 64, 250, 38, "Sand bar and lagoon, 100 km southwest"),
+    "coast": (12, -34, 1.2, 260, 0, -5, 64, 165, 38, "The shore 35 km south of the space center, looking north"),
+    "valleys": (-350, -30, .8, 1500, 0, -12, 64, 250, 38, "Drowned valleys on the west coast"),
+    "lagoon": (97, 131, 1.5, 1300, 0, -11, 64, 215, 38, "Strip island and lagoon, 160 km north-northeast"),
     "steppe": (-272, -30, 3, 200, 250, -9, 64, 215, 34, "From meadow over dry grass to the desert, 270 km west"),
     "desert": (-350, -30, 10, 90, 175, -7, 64, 265, 26, "Desert, on the west coast"),
 }
@@ -46,7 +45,7 @@ F_ float gd(int i,int j,unsigned s,float f,float g){float a=u1(hs(i,j,s))*6.2831
 F_ float vn(float x,float y,unsigned s){float X=floorf(x),Y=floorf(y),f=x-X,g=y-Y;int i=(int)X,j=(int)Y;float a=f*f*f*(f*(f*6-15)+10),b=g*g*g*(g*(g*6-15)+10);
   return sat(.5f+.85f*mixf(mixf(gd(i,j,s,f,g),gd(i+1,j,s,f-1,g),a),mixf(gd(i,j+1,s,f,g-1),gd(i+1,j+1,s,f-1,g-1),a),b));}
 F_ float fbm(float x,float y,int o,unsigned s){float r=0,a=.5f,n=0;for(int k=0;k<o;k++){r+=a*vn(x,y,s+k);n+=a;a*=.5f;float t=x*1.6f-y*1.2f;y=x*1.2f+y*1.6f;x=t;}return r/n;}
-struct P{float cx,cy,cz,fx,fy,fz,rx,ry,rz,ux,uy,uz,tanx,tany,sx,sy,sz,nx0,ny0,ndx,wx0,wy0,ortho,plain,bare,shell,home,cold,chalk;int w,h,aa,fn,nn,wn;float fx0,fy0,fdx,maxh;};
+struct P{float cx,cy,cz,fx,fy,fz,rx,ry,rz,ux,uy,uz,tanx,tany,sx,sy,sz,nx0,ny0,ndx,wx0,wy0,ortho,plain,bare,shell,home,cold;int w,h,aa,fn,nn,wn;float fx0,fy0,fdx,maxh;};
 F_ float bil(const float*g,int n,float u,float w){u-=.5f;w-=.5f;u=fminf(fmaxf(u,0),n-1.001f);w=fminf(fmaxf(w,0),n-1.001f);int i=(int)u,j=(int)w;u-=i;w-=j;const float*q=g+(size_t)j*n+i;return (q[0]*(1-u)+q[1]*u)*(1-w)+(q[n]*(1-u)+q[n+1]*u)*w;}
 struct G{const float*far_,*near_,*wt;const P*p;
   F_ float h(float x,float y)const{float u=(x-p->nx0)/p->ndx,w=(y-p->ny0)/p->ndx;if(u>2&&w>2&&u<p->nn-2&&w<p->nn-2){float a=bil(near_,p->nn,u,w),e=fminf(fminf(u,p->nn-u),fminf(w,p->nn-w))/(p->nn*.06f);if(e>=1)return a;return mixf(bil(far_,p->fn,(x-p->fx0)/p->fdx,(y-p->fy0)/p->fdx),a,e);}
@@ -60,10 +59,10 @@ F_ float arid(const G&g,float x,float y){float d=fmaxf(g.w(10,x,y),.15f*(1-sm(.0
 F_ float belt(const G&g,float x,float y,float z){float l=fmaxf(g.w(11,x,y),2),t=fminf(fmaxf(g.w(12,x,y),1),l-1);return z<t?z*1750/t:z<l?1750+(z-t)*1150/(l-t):2900+z-l;}
 // how wooded a place is, 0..1: woods in patches, thicker in valleys and highlands, none on cliffs, beaches, above the tree line or by the space center
 F_ float wood(const G&g,float x,float y,float z,float slope){
-  if(z<5)return 0;float n=.5f+.95f*(.40f*(fbm(x/15000,y/15000,2,9)-.5f)+.42f*(fbm(x/4200,y/4200,3,11)-.5f)+.30f*(fbm(x/620,y/620,3,17)-.5f)+.05f*sm(.12f,.35f,slope));
+  if(z<5||g.w(6,x,y)>.4f)return 0;float n=.5f+.95f*(.40f*(fbm(x/15000,y/15000,2,9)-.5f)+.42f*(fbm(x/4200,y/4200,3,11)-.5f)+.30f*(fbm(x/620,y/620,3,17)-.5f)+.05f*sm(.12f,.35f,slope));
   float dr=arid(g,x,y),t=.500f*g.w(0,x,y)+.462f*g.w(1,x,y)+.44f*g.w(2,x,y)+.58f*g.w(7,x,y)+.54f*(g.w(3,x,y)+g.w(4,x,y));t-=.05f*(g.w(8,x,y)-.5f);t+=.45f*sm(.10f,.50f,dr);float wt=g.w(13,x,y);t+=.16f*(1-sm(.05f,.75f,wt))-.030f*(1-g.w(0,x,y)-g.w(7,x,y))*sm(.75f,1.f,wt);
   z=belt(g,x,y,z);float line=1750+500*(fbm(x/2500,y/2500,3,23)-.5f)*2;
-  return fmaxf(sm(t-.012f,t+.03f,n),.035f*sm(.08f,.2f,dr)*sm(.62f,.45f,dr))*(1-sm(.62f,.85f,slope))*(1-sm(line-120,line+80,z))*(g.p->home>0?sm(5000,8000,sqrtf(x*x+y*y)):1);}
+  return fmaxf(sm(t-.012f,t+.03f,n),.035f*sm(.08f,.2f,dr)*sm(.62f,.45f,dr))*(1-sm(.62f,.85f,slope))*(1-sm(line-120,line+80,z))*(g.p->home>0?sm(3000,5000,sqrtf(x*x+y*y)):1);}
 // share of needle trees: with height and with latitude
 F_ float conif(const G&g,float x,float y,float z){return sat(.12f*g.w(0,x,y)+.65f*g.w(1,x,y)+.95f*g.w(2,x,y)+.05f*g.w(7,x,y)+sm(500,1300,belt(g,x,y,z))*.7f+g.p->cold);}
 // trees: one per 20 m cell, 17 to 44 m high, as Parallax's. Returns the canopy's height above ground, and the tree's tint and shape
@@ -89,8 +88,9 @@ F_ V3 ground(const G&g,float x,float y,float z,V3 sun,float dist,float px,V3 d,f
   V3 alp=lerp(v(.105f,.175f,.042f),v(.215f,.215f,.088f),n2);alp=lerp(alp,v(.30f,.27f,.21f),sm(1900,2700,belt(g,x,y,z)+500*(n2-.5f)));
   V3 dune=lerp(v(.58f,.36f,.155f),v(.72f,.48f,.225f),sat(.5f+1.6f*(n1-.5f)+n2-.5f));V3 red=lerp(v(.50f,.17f,.07f),v(.72f,.36f,.17f),.5f+.5f*sinf(z*.09f+n1*3));
   float pa=2.6f*(fbm(x/1500,y/1500,4,107)-.5f)+1.6f*(n2-.5f)+1.0f*(n3-.5f);        // the plants of one biome reach into the next in patches; heather takes the tops, meadow the hollows
-  float qG=(wG+wD)*expf(-3*pa+1.2f*(wet-.4f)),qS=wS*expf(-1.5f*pa),qH=wH*expf(3*pa+sat(slope*2)-.3f),qM=wM*expf(sat((belt(g,x,y,z)-900)/900)*2-1+2*(n2-.5f));float sum=qG+qH+qM+qS+1e-4f;
-  V3 c=(mead*(qG+.85f*qS)+moor*qH+alp*qM+v(.55f,.50f,.24f)*(.15f*qS))*(1/sum);c=lerp(c,red,wB);
+  float qG=(wG+wD)*expf(-3*pa+1.2f*(wet-.4f)),qS=wS*expf(-1.5f*pa),qH=wH*expf(3*pa+sat(slope*2)-.3f),qM=wM*expf(sat((belt(g,x,y,z)-900)/900)*2-1+2*(n2-.5f));float qT=1.2f*g.w(5,x,y),qC=g.w(6,x,y);float sum=qG+qH+qM+qS+qT+qC+1e-4f;
+  V3 tun=lerp(v(.150f,.155f,.050f),v(.330f,.150f,.045f),sat(.45f+1.8f*(n1-.5f)+1.4f*(n2-.5f)));tun=lerp(tun,v(.36f,.35f,.27f),.55f*sm(.52f,.68f,fbm(x/420,y/420,3,127)));      // tundra: moss and rust-red shrubs, pale lichen
+  V3 c=(mead*(qG+.85f*qS)+moor*qH+alp*qM+v(.55f,.50f,.24f)*(.15f*qS)+tun*qT+v(.80f,.85f,.92f)*qC)*(1/sum);c=lerp(c,red,wB);
   // from meadow to desert: straw, then bare sand between the tussocks, then dunes
   float dr=arid(g,x,y);V3 straw=lerp(v(.31f,.33f,.075f),v(.56f,.44f,.150f),sat(.5f+1.4f*(n2-.5f)+.9f*(n3-.5f)+1.2f*(dr-.4f)));c=lerp(c,straw,sm(.04f,.32f,dr));
   float bare=sm(.54f,.76f,dr+.45f*(n3-.5f)+.30f*(n2-.5f)+(px<1.2f?.30f*(n4-.5f):0));c=lerp(c,dune,bare);
@@ -103,12 +103,12 @@ F_ V3 ground(const G&g,float x,float y,float z,V3 sun,float dist,float px,V3 d,f
   // rock where it is steep, scree below it, snow on what is high and not too steep
   float co=g.w(9,x,y);V3 rk=lerp(v(.21f,.19f,.17f),v(.40f,.37f,.33f),sat(.5f+1.1f*(fbm(x/140,y/140,4,71)-.5f)+1.1f*(fbm(x/900,y/900,4,73)-.5f)+.10f*sinf(z*.035f+14*n1+5*n2)));rk=lerp(rk,v(.60f,.33f,.16f),sat(sm(.3f,.7f,dr)+wB));rk=lerp(rk,v(.66f,.63f,.55f),.75f*sat(wS*1.5f)*(z<260));
   float rs=mixf(.62f,.50f,wM);float belt=sm(1900,3000,zn+700*(n2-.5f)+500*(n1-.5f));          // above the meadows: more and more bare rock and scree
-  float rock=sm(rs,rs+.24f,slope+.35f*(n2-.5f)+.25f*(n3-.5f)+.55f*belt);if(g.p->chalk>0)rk=lerp(rk,v(.74f,.71f,.62f)*(.78f+.34f*vn(x/60,z/3.5f,71)),sm(2.6f,1.4f,co)*sm(700,450,z));c=lerp(c,rk,rock);
+  float rock=sm(rs,rs+.24f,slope+.35f*(n2-.5f)+.25f*(n3-.5f)+.55f*belt);float ck=g.w(14,x,y);if(ck>.02f)rk=lerp(rk,v(.74f,.71f,.62f)*(.78f+.34f*vn(x/60,z/3.5f,71)),ck*sm(2.6f,1.4f,co)*sm(700,450,z));c=lerp(c,rk,rock);
   // snow: from the height where it freezes, lower in gullies, in patches at its lower edge; steep faces shed it
   float ee=fmaxf(e,90),hol=(g.h(x+ee,y)+g.h(x-ee,y)+g.h(x,y+ee)+g.h(x,y-ee))*.25f-z;
   float zs=zn+420*sat(hol/(ee*.12f)+.3f)-120;float sf=(zs-2900-500*(n1-.5f))/900+.55f*(n2-.5f)+.45f*(n3-.5f);
-  float snow=sm(-.10f,.12f,sf)*(1-sm(.95f,1.35f,slope+.4f*(n3-.5f)-.25f*sat(sf)))*(1-g.p->bare);c=lerp(c,v(.86f,.89f,.95f),snow);
-  float bea=(1-sm(3.2f+3*(n2-.5f),7.5f+5*(n2-.5f),z))*(1-sm(.3f,.5f,slope))*sm(2.4f,1.4f,co);V3 sand=lerp(v(.80f,.67f,.42f),v(.90f,.80f,.57f),n2);sand=sand*(.62f+.38f*sm(.1f,1.0f,z));c=lerp(c,sand,bea);
+  float snow=sm(-.10f,.12f,sf)*(1-sm(.95f,1.35f,slope+.4f*(n3-.5f)-.25f*sat(sf)))*(1-g.p->bare);snow=fmaxf(snow,sm(.35f,.65f,g.w(6,x,y)+.3f*(n2-.5f))*(1-sm(1.6f,2.4f,slope)));c=lerp(c,v(.86f,.89f,.95f),snow);
+  float bea=(1-sm(3.2f+3*(n2-.5f),7.5f+5*(n2-.5f),z))*(1-sm(.3f,.5f,slope))*sm(2.4f,1.4f,co)*(1-sat(2*g.w(6,x,y)));V3 sand=lerp(v(.80f,.67f,.42f),v(.90f,.80f,.57f),n2);sand=sand*(.62f+.38f*sm(.1f,1.0f,z));c=lerp(c,sand,bea);
   float amb=1;V3 n;
   if(g.p->plain>.5f){float l=sm(0,3000,z);c=lerp(v(.12f,.12f,.12f),v(.75f,.75f,.75f),l);cv=0;}
   if(canopy>0){bool k=tint<0;float t=fabsf(tint);c=k?lerp(v(.018f,.070f,.022f),v(.045f,.125f,.034f),t):lerp(v(.045f,.150f,.018f),v(.125f,.270f,.035f),t);c=c*(.75f+.5f*vn(x*1.3f,(y+canopy)*1.3f,3));if(!k&&t>.985f)c=v(.30f,.24f,.045f);n=tn;amb=.35f+.65f*frac*frac;}
@@ -147,7 +147,7 @@ extern "C" __global__ void shoot(const float*far_,const float*near_,const float*
     sum=sum+c;}
   sum=sum*(1.f/(p.aa*p.aa));float*o=out+3*((size_t)j*p.w+i);o[0]=sum.x;o[1]=sum.y;o[2]=sum.z;}
 """
-FIELDS = "cx cy cz fx fy fz rx ry rz ux uy uz tanx tany sx sy sz nx0 ny0 ndx wx0 wy0 ortho plain bare shell home cold chalk".split()
+FIELDS = "cx cy cz fx fy fz rx ry rz ux uy uz tanx tany sx sy sz nx0 ny0 ndx wx0 wy0 ortho plain bare shell home cold".split()
 P = np.dtype([(k, "f4") for k in FIELDS] + [(k, "i4") for k in ("w", "h", "aa", "fn", "nn", "wn")] + [(k, "f4") for k in ("fx0", "fy0", "fdx", "maxh")])
 
 
@@ -168,9 +168,10 @@ class World:
         lat, lon, cx, cy = map(float, r["at"])
         n, self.grid = r["h"].shape[0], FAR if not site else (-166400., -166400., 5200, 64.)
         self.at = (n, cx * 1e3 - n * 288, cy * 1e3 - n * 288, lat, lon, int(not site))
-        self.chalk = float(site == "cliffs")
         self.cold = .75 * float(np.clip((16 - air.warmth(lat)) / 8, 0, 1))
-        subprocess.run(["g++", "-O3", "-march=x86-64-v3", "-ffast-math", "-fno-finite-math-only", "-fopenmp", "--param", "max-completely-peeled-insns=4000", "-std=c++17", "-o", f"{OUT}/ground", f"{HERE}/ground.cpp"], check=True)
+        if not os.path.exists(f"{OUT}/ground") or os.path.getmtime(f"{OUT}/ground") < max(os.path.getmtime(q) for q in (f"{HERE}/ground.cpp", f"{HERE}/../erosion/biomes.h")):
+            subprocess.run(["g++", "-O3", "-march=x86-64-v3", "-ffast-math", "-fno-finite-math-only", "-fopenmp", "--param", "max-completely-peeled-insns=4000", "-std=c++17", "-o", f"{OUT}/ground{os.getpid()}", f"{HERE}/ground.cpp"], check=True)
+            os.replace(f"{OUT}/ground{os.getpid()}", f"{OUT}/ground")       # several viewers may run side by side
         from cupyx.scipy.ndimage import gaussian_filter
         a = cp.asarray(r["area"]) / 1e6                              # greener where water gathers
         wet = gaussian_filter(cp.clip(cp.log10(a + .3) / 2.6, 0, 1), 2.0)
@@ -180,7 +181,7 @@ class World:
         x, y = cp.meshgrid(s(cx) / 1e3, s(cy) / 1e3)
         region.LAT, region.LON = lat, lon
         c = np.load(f"{OUT}/climate.npz")                             # rain decides snow and woods: climate.py
-        self.wt = cp.concatenate([self.wt, cp.stack([region.stock(c[k], x, y).astype(cp.float32) for k in ("line", "trees", "moist")])])
+        self.wt = cp.concatenate([self.wt, cp.stack([region.stock(c[k], x, y).astype(cp.float32) for k in ("line", "trees", "moist")]), cp.asarray(r["chalk"])[None]])
         self.far = self.patch(*self.grid, "far")
         self.k = cp.RawModule(code=CODE, options=("-std=c++14", "-use_fast_math")).get_function("shoot")
 
@@ -206,7 +207,7 @@ class World:
         p = np.zeros((), P)
         far = self.far if far is None else far
         near, nx, ny, nd = near or (cp.zeros((8, 8), cp.float32), 1e9, 1e9, 1.)
-        for k, v in dict(w=w, h=h, aa=aa, fn=self.grid[2], fx0=self.grid[0], fy0=self.grid[1], fdx=self.grid[3], home=self.at[5], cold=self.cold, chalk=self.chalk, nn=near.shape[0], nx0=nx, ny0=ny, ndx=nd, wn=self.at[0], wx0=self.at[1], wy0=self.at[2], maxh=float(far.max()), **o).items():
+        for k, v in dict(w=w, h=h, aa=aa, fn=self.grid[2], fx0=self.grid[0], fy0=self.grid[1], fdx=self.grid[3], home=self.at[5], cold=self.cold, nn=near.shape[0], nx0=nx, ny0=ny, ndx=nd, wn=self.at[0], wx0=self.at[1], wy0=self.at[2], maxh=float(far.max()), **o).items():
             p[k] = v
         out = cp.zeros((h, w, 3), cp.float32)
         self.k(((w + 15) // 16, (h + 15) // 16), (16, 16), (far, near, self.wt, p, out))
@@ -255,12 +256,24 @@ def label(a, t, at=None):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["shores"]:
-        tops, looks = Image.new("RGB", (4 * 800 - 10, 1590), (255, 255, 255)), Image.new("RGB", (1930, 4 * 490 - 10), (255, 255, 255))
-        for i, (k, (_, _, _, (cx, cy, half), (x, y, off, up, head, pitch, sh, su), t)) in enumerate(shores.SITES.items()):
-            W = World(k)
-            tops.paste(label(W.top(cx, cy, half, 790), t), (800 * (i % 4), 800 * (i // 4)))
-            looks.paste(label(W.view(x, y, off or 0, up, head, pitch, 64, sh, su, ""), t).resize((960, 480)), (970 * (i % 2), 490 * (i // 2)))
+    if sys.argv[1:2] == ["shores"]:
+        names = sys.argv[2:] or list(shores.SITES)
+        tops, looks = Image.new("RGB", (5 * 640 - 10, 640 * ((len(names) + 4) // 5) - 10), (255, 255, 255)), Image.new("RGB", (1930, 490 * ((len(names) + 1) // 2) - 10), (255, 255, 255))
+        for i, k in enumerate(names):
+            (half, up, off, pitch, t), W = shores.SITES[k], World(k)
+            t += f", {abs(W.at[3]):.0f}° {'north' if W.at[3] > 0 else 'south'}"
+            x, y, head = W.shore(0, 0, off, 0)
+            if k == "delta":                                             # from the sea, over the river's mouth
+                region.use(k), region.rules()
+                m = min(region.MOUTHS, key=lambda m: np.hypot(m[1][0], m[2][0]) - m[0] / 1e4)
+                R = 28 * np.sqrt(m[0] / 1e5)
+                _, _, along = W.shore(m[1][0], m[2][0], 0, 0)
+                a = np.radians(np.degrees(np.arctan2(m[1][0] - m[1][min(8, len(m[1]) - 1)], m[2][0] - m[2][min(8, len(m[2]) - 1)])))      # the way the river runs
+                x, y, head = m[1][0] + np.sin(a) * R * 1.0, m[2][0] + np.cos(a) * R * 1.0, np.degrees(a) + 180
+            elif k in ("barrier", "skerries", "coves", "gentle"):
+                head -= 14
+            tops.paste(label(W.top(0, 0, half, 630), t), (640 * (i % 5), 640 * (i // 5)))
+            looks.paste(label(W.view(x, y, 0, up, head, pitch, 64, head + 215, 38, ""), t).resize((960, 480)), (970 * (i % 2), 490 * (i // 2)))
             print(k, flush=True)
         tops.save(f"{OUT}/shoreMaps.png"), looks.save(f"{OUT}/shoreViews.png")
         sys.exit()
