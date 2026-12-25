@@ -10,6 +10,7 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
   numbers, weak spots: `notes/kerbin.md`. Tools: `tools/kerbin/`. Nothing in the game changed.
 - Space center region (600 km): done, plain coast on purpose. `logs/procKerbin/{map,sheet,stock_ours}.png`.
 - Coast: the user wants every sort, spread over the planet, not crammed at the space center. Eight kinds built as samples at real places: `logs/procKerbin/{shoreMaps,shoreViews}.png`. Which kind where is Claude's proposal.
+- User: Kerbin must not outshine Laythe and Eve, solved by making Laythe really alien, not by taming Kerbin (`notes/worlds.md`, Principles). Offered: a Laythe coast sample built next, beside Kerbin's; no answer yet.
 - Distant woods as a raised canopy (user's idea): works in the viewer (`canopy.png`), not tried in the game.
 - Dense forests in Parallax: measured on kscale1, 3 to 5.5 ms a frame if trees turn flat at 800 m. The user plays at 4K output, 1080p inside (DLSS), and likes them.
 - Snow on high peaks and in the polar biomes: Claude's proposal, not objected to.

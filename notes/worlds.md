@@ -11,6 +11,9 @@ Rules for every body: `procPlanets.md`. The Mun has its own file: `mun.md`.
   Keep each world's vibe, change much else.
 - [P] Exaggerate what players remember, invent where they remember nothing. Colour and brightness are the strongest cue. One sentence per world. Craters as the
   main feature only on Mun and Tylo.
+- **Kerbin against Laythe and Eve [U, 2026-12-24]:** "The risk is that kerbin overrides places like laythe and eve. Vacuum rocks aren't much a worry. So we could make laythe really alien instead of making
+  kerbin overly tame." So Kerbin may be as beautiful as it can, and the other two worlds with air win by being strange.
+  [P] No shared signature: what Kerbin is known for (green, white beaches, turquoise shallows, river valleys, soft hills) does not appear on Laythe or Eve, and their signatures do not appear on Kerbin.
 - Mysteries funny and deadpan, never creepy [U: creepy doesn't belong in KSP]. Game descriptions: `Squad/Localization/dictionary.cfg` 5165-5178.
 - **Running joke [U]:** hints, "subtle but obvious", that the system was made for kerbals, and by someone (pokes fun at the principle of mediocrity).
   [P] deadpan science reports deny it; natural runway on Laythe, bench on Duna's summit, Mohole = globe's axle hole, blank patch on Eeloo. Dropped: an
@@ -44,6 +47,8 @@ Rules for every body: `procPlanets.md`. The Mun has its own file: `mun.md`.
     only, no fast warp or burn, once per ship, survivable exits, off switch. Needs plugin code.
 - **Laythe** [U] a freezing archipelago, "frigid, beautiful, and isolated", clearly alien landforms, but not as little land as 5 %; coastlines on all ocean worlds
   are "really dull". [P] ring islands (flooded calderas), giant tidal steps, stone towers, arcs; about 12 % land, clustered (current map 24 %, Kerbin 46 %).
+  [P, 2026-12-24] Ring islands go to Kerbin (Earth has them); Laythe keeps only shapes Earth lacks: tidal steps, towers, arcs. Black rock and ice, no green, no pale beaches. Jool is 52 deg wide in
+  its sky (15,000 km radius at 33,980 km), about 100 times our Moon's width, and stays on one side: use it as the light and the skyline.
 - **Vall** [U] (with Dres) "really need help"; a mountainous snowball with cracks and shiny flat ice at their bottom. [P] tilted ice slabs along the cracks, plume snow,
   straight slide marks, no branching valleys. **Unanswered:** stock Eeloo already is a pale ball with brown cracks, so one of the two must change.
 - **Tylo** see below.
