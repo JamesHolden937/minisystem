@@ -16,6 +16,7 @@ Started 2026-12-24. **Since 2026-12-25 there is one seamless Kerbin: `data/kerbi
   coastline, don't cram it all here. do what makes sense here". So: one kind per long stretch, each where stock's map already hints at it; the space center keeps a plain coast.
 - "how do we make kerbin feel beautiful but just not enough?" Claude proposed taming it; the user chose instead to make Laythe really alien (`worlds.md`, Principles). So nothing here gets toned down for
   contrast; the 400 m cliffs stay. Only the ring islands should go: stock Laythe is made of them (`worlds.md`) [P].
+- **Trees [2026-12-25]:** "I think we can make do with what we have now. too much might start feeling too earthy." So: no new tree models and no asset packs; the climate only decides where Parallax's own four stand (next section).
 - Distant woods: "trees merge into a canopy further out, maybe you could raise the ground and use a procedural texture?" Prototyped, see "Canopy".
 - Earlier: a bit greener than Earth, must please others too; tiny biome "Cornfield"; one stretch of fjords on the equator (`worlds.md`).
 
@@ -153,6 +154,12 @@ shore, spread 60 km along by the waves; rank). All averaged along the shore; a k
 - **Within 300 km of the space center:** water 49 %, grasslands 24, highlands 17, shores 6, mountains 4 (nearest 91 km, to the west); a desert starts at 289 km. Badlands, tundra and ice are 1800 km or more away.
 - Live game: the space center stands among flooded islets; in stock it is on a plain, unbroken coast. `logs/procKerbin/ksc_align.png` (stock height, stock colour, stock biomes, live height).
 
+## What grows in Parallax (its `Configs/Kerbin.cfg`, live game, 2026-12-25)
+- Trees, one model each: **oak** and **pine** (Grasslands, Highlands, Mountains, Shores; 52-2000 m and 140-4000 m), **palm** (Shores, 30-45 m only), **baobab** (Deserts, Badlands; 50-2000 m). Also cacti in five sizes and three clusters, a shrub, a fern, daisies,
+  roses, grass. Tundra and ice: nothing.
+- GPU memory (from Parallax's source and the texture files of its version 1.0.1, not measured in game): a texture file is loaded once per planet however many scatters name it; a tree's textures are 10 to 27 MB, all of Kerbin's scatters 210 MB; a second scatter with
+  the same files costs only its buffers, 64 bytes per drawable object: 3 MB at stock's limits, 15 MB at a dense forest's.
+
 ## Dense forests in Parallax: yes, with other settings than stock's (measured in game, 2026-12-24)
 User: "I like the dense forests, but can parallax handle them?" `tools/farm/forestTest.py` + `ForestTest.cs` on kscale1; highland at 3, -80; closed forest in every direction, on the live game's present ground.
 - Median frame, ms, uncapped, no UI, each run twice (they agree to 0.4), at 2880x1620 with `SUPERSAMPLING` 67 (about 1080p inside, as the live game: 4K output, 50 %, DLSS):
@@ -199,6 +206,9 @@ to be: the space center, beaches, river plains.
 .venv/bin/python tools/kerbin/check.py              # the home region: space center, coast, biomes, relief
 ```
 - `ground.cpp` adds the fine recipes of `tools/erosion/biomes.h` below the map's 576 m: what a terrain plugin must do per vertex.
+- **With and without them** (`fineNoise.py`, 45 s -> `logs/procKerbin/fine{Tops,Views}.png`; a typical spot of each biome, picked by rule). Added, rms m: Mountains 77, Badlands 33, Deserts 32, Highlands 23, Grasslands 21, Tundra 14, Shores 6, Ice Caps 5.
+  At 38 m between vertices (mesh level 12) gullies, dunes and benches are there; at 153 m (level 10, today's Kerbin) small gullies and dune crests blur and the badlands' benches turn into soft lumps: **our Kerbin needs level 12.**
+  Weak: badlands look like sand with scattered pits, not striped red canyons; under closed woods the recipes hardly show.
 - **The water's edge is placed inside the pixels** (from the smooth distance field); from the 576 m pixels alone every straight beach came out as waves of 1 to 2 km.
 - **Colours** (`view.py`, 2026-12-24): moved towards stock's from orbit: deeper greens, olive brown uplands, navy sea with a pale rim, muted sand. Medians on the lit map, before -> now (stock's raw, unlit map): meadows
   122 172 61 -> 93 148 58 (57 70 46), highlands 95 134 64 -> 78 119 62 (54 57 41), desert 228 210 153 -> 221 203 153 (109 101 74), deep sea 26 72 122 -> 24 51 94 (13 26 41). Still livelier than stock on purpose.

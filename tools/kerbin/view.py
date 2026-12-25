@@ -195,9 +195,9 @@ class World:
         q = np.hypot(a, b)
         return px[i] + a / q * off, py[j] + b / q * off, head or (np.degrees(np.arctan2(a, b)) - 104) % 360
 
-    def patch(self, x0, y0, n, dx, name):
+    def patch(self, x0, y0, n, dx, name, noise=1):
         f = f"{OUT}/tmp/{name}{os.getpid()}.f32"
-        subprocess.run([f"{OUT}/ground", f"{self.dir}/map", f, *map(str, (x0, y0, n, dx, *self.at))], check=True)
+        subprocess.run([f"{OUT}/ground", f"{self.dir}/map", f, *map(str, (x0, y0, n, dx, *self.at, noise))], check=True)
         a = np.fromfile(f, "<f4").reshape(n, n)
         os.remove(f)
         return cp.asarray(a)

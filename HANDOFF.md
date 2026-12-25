@@ -30,7 +30,9 @@ the real values are from memory). Air: `airTemp.py check` on mini0, within 0.1 K
 
 **Open, in order**
 1. User's verdict on the finished planet.
-2. "we should mostly use the climate to place features within biomes": done for woods, dry grass, tree line and snow. Not done: kinds of trees (jungle, broadleaf, needle), wetlands, oases, shores by warmth.
+2. "we should mostly use the climate to place features within biomes": done for woods, dry grass, tree line and snow. Not done: which of Parallax's own trees stands where (user: no new trees, "too much might start feeling
+   too earthy"), wetlands, oases, shores by warmth.
+   Badlands look like sand with pits, not striped red canyons (`fineNoise.py`: the fine terrain with and without, biome by biome; it needs mesh level 12).
 3. Mountains: only one kind in the ground. `planet.npz` already holds an origin (folds, blocks, volcanoes ...) and a ridge direction for each range. When asked to start on them (in the same message as the blunt river ends, 6.): "let's worry about that later".
 4. Into the game: maps for Kopernicus; Water and Shores of the biome map fitted to our coast; a terrain plugin like the Mun's (`ground.cpp` is what it must do: cliffs and all detail under 576 m); textures and plants; **TPR's `MapDecalTangent` "KSC" must go**,
    it stamps the flat 15 km square on which the space center stands today.
