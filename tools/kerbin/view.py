@@ -136,7 +136,7 @@ def bearing(a, up=0.):
 class World:
     def __init__(self):
         r = np.load(f"{OUT}/region.npz")
-        os.makedirs(f"{OUT}/map", exist_ok=True)
+        os.makedirs(f"{OUT}/map", exist_ok=True), os.makedirs(f"{OUT}/tmp", exist_ok=True)
         for k in ("h", "coast"):
             r[k].astype("<f4").tofile(f"{OUT}/map/{k}.f32")
         for i in range(8):
