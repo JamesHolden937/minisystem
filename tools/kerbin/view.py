@@ -10,6 +10,7 @@ import sys
 
 import cupy as cp
 import numpy as np
+import air
 import shores
 from PIL import Image, ImageDraw
 
@@ -44,7 +45,7 @@ F_ float gd(int i,int j,unsigned s,float f,float g){float a=u1(hs(i,j,s))*6.2831
 F_ float vn(float x,float y,unsigned s){float X=floorf(x),Y=floorf(y),f=x-X,g=y-Y;int i=(int)X,j=(int)Y;float a=f*f*f*(f*(f*6-15)+10),b=g*g*g*(g*(g*6-15)+10);
   return sat(.5f+.85f*mixf(mixf(gd(i,j,s,f,g),gd(i+1,j,s,f-1,g),a),mixf(gd(i,j+1,s,f,g-1),gd(i+1,j+1,s,f-1,g-1),a),b));}
 F_ float fbm(float x,float y,int o,unsigned s){float r=0,a=.5f,n=0;for(int k=0;k<o;k++){r+=a*vn(x,y,s+k);n+=a;a*=.5f;float t=x*1.6f-y*1.2f;y=x*1.2f+y*1.6f;x=t;}return r/n;}
-struct P{float cx,cy,cz,fx,fy,fz,rx,ry,rz,ux,uy,uz,tanx,tany,sx,sy,sz,nx0,ny0,ndx,wx0,wy0,ortho,plain,bare,shell,home,line,cold,chalk;int w,h,aa,fn,nn,wn;float fx0,fy0,fdx,maxh;};
+struct P{float cx,cy,cz,fx,fy,fz,rx,ry,rz,ux,uy,uz,tanx,tany,sx,sy,sz,nx0,ny0,ndx,wx0,wy0,ortho,plain,bare,shell,home,line,trees,cold,chalk;int w,h,aa,fn,nn,wn;float fx0,fy0,fdx,maxh;};
 F_ float bil(const float*g,int n,float u,float w){u-=.5f;w-=.5f;u=fminf(fmaxf(u,0),n-1.001f);w=fminf(fmaxf(w,0),n-1.001f);int i=(int)u,j=(int)w;u-=i;w-=j;const float*q=g+(size_t)j*n+i;return (q[0]*(1-u)+q[1]*u)*(1-w)+(q[n]*(1-u)+q[n+1]*u)*w;}
 struct G{const float*far_,*near_,*wt;const P*p;
   F_ float h(float x,float y)const{float u=(x-p->nx0)/p->ndx,w=(y-p->ny0)/p->ndx;if(u>2&&w>2&&u<p->nn-2&&w<p->nn-2){float a=bil(near_,p->nn,u,w),e=fminf(fminf(u,p->nn-u),fminf(w,p->nn-w))/(p->nn*.06f);if(e>=1)return a;return mixf(bil(far_,p->fn,(x-p->fx0)/p->fdx,(y-p->fy0)/p->fdx),a,e);}
@@ -54,14 +55,16 @@ struct G{const float*far_,*near_,*wt;const P*p;
   F_ V3 grad(float x,float y,float e)const{return v((h(x+e,y)-h(x-e,y))/(2*e),(h(x,y+e)-h(x,y-e))/(2*e),0);} };
 // how dry a place is, 0 green .. 1 bare sand; drier on slopes and in patches, so that no border is a line or a smear
 F_ float arid(const G&g,float x,float y){float d=g.w(10,x,y);if(d<=.02f||d>=.98f)return d;float k=4*d*(1-d);return sat(d+k*(.55f*(fbm(x/2600,y/2600,4,101)-.5f)+.30f*(fbm(x/310,y/310,3,103)-.5f)));}
+// height as plants feel it: 1750 where the air gets too cold for trees, 2900 where snow stays all year (air.py)
+F_ float belt(const G&g,float z){float t=g.p->trees,l=g.p->line;return z<t?z*1750/t:z<l?1750+(z-t)*1150/(l-t):2900+z-l;}
 // how wooded a place is, 0..1: woods in patches, thicker in valleys and highlands, none on cliffs, beaches, above the tree line or by the space center
 F_ float wood(const G&g,float x,float y,float z,float slope){
   if(z<5)return 0;float n=.5f+.95f*(.40f*(fbm(x/15000,y/15000,2,9)-.5f)+.42f*(fbm(x/4200,y/4200,3,11)-.5f)+.30f*(fbm(x/620,y/620,3,17)-.5f)+.05f*sm(.12f,.35f,slope));
   float dr=arid(g,x,y),t=.500f*g.w(0,x,y)+.462f*g.w(1,x,y)+.44f*g.w(2,x,y)+.58f*g.w(7,x,y)+.54f*(g.w(3,x,y)+g.w(4,x,y));t-=.05f*(g.w(8,x,y)-.5f);t+=.45f*sm(.10f,.50f,dr);
-  z*=2900/g.p->line;float line=1750+500*(fbm(x/2500,y/2500,3,23)-.5f)*2;
+  z=belt(g,z);float line=1750+500*(fbm(x/2500,y/2500,3,23)-.5f)*2;
   return fmaxf(sm(t-.012f,t+.03f,n),.035f*sm(.08f,.2f,dr)*sm(.62f,.45f,dr))*(1-sm(.62f,.85f,slope))*(1-sm(line-120,line+80,z))*(g.p->home>0?sm(5000,8000,sqrtf(x*x+y*y)):1);}
 // share of needle trees: with height and with latitude
-F_ float conif(const G&g,float x,float y,float z){return sat(.12f*g.w(0,x,y)+.65f*g.w(1,x,y)+.95f*g.w(2,x,y)+.05f*g.w(7,x,y)+sm(500,1300,z*2900/g.p->line)*.7f+g.p->cold);}
+F_ float conif(const G&g,float x,float y,float z){return sat(.12f*g.w(0,x,y)+.65f*g.w(1,x,y)+.95f*g.w(2,x,y)+.05f*g.w(7,x,y)+sm(500,1300,belt(g,z))*.7f+g.p->cold);}
 // trees: one per 20 m cell, 17 to 44 m high, as Parallax's. Returns the canopy's height above ground, and the tree's tint and shape
 F_ float tree(float x,float y,float dens,float con,float*tint,float*frac,V3*nn){float best=0;int I=(int)floorf(x/20),J=(int)floorf(y/20);
   for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){unsigned h=hs(I+i,J+j,5);if(u1(h)>dens*1.05f)continue;unsigned k=h*2246822519u;k^=k>>13;unsigned m=k*3266489917u;m^=m>>16;float q=u1(k);
@@ -82,10 +85,10 @@ F_ V3 ground(const G&g,float x,float y,float z,V3 sun,float dist,float px,V3 d,f
   V3 mead=lerp(v(.048f,.145f,.018f),v(.125f,.245f,.036f),sat(.5f+2.0f*(n1-.5f)+1.1f*(n2-.5f)));mead=lerp(mead,v(.21f,.255f,.060f),.35f*sm(.55f,.75f,fbm(x/900,y/900,3,47)));
   mead=lerp(mead,v(.040f,.150f,.022f),.55f*sat(wet-.35f));                                   // valley floors greener
   V3 moor=lerp(v(.082f,.140f,.032f),v(.185f,.190f,.068f),sat(.5f+2*(n1-.5f)+n2-.5f));moor=lerp(moor,v(.40f,.15f,.34f),.62f*sm(.56f,.70f,fbm(x/700,y/700,4,53))*(px<12?sm(.42f,.60f,.6f*n3+.4f*n4):.45f));   // heather
-  V3 alp=lerp(v(.105f,.175f,.042f),v(.215f,.215f,.088f),n2);alp=lerp(alp,v(.30f,.27f,.21f),sm(1900,2700,z*2900/g.p->line+500*(n2-.5f)));
+  V3 alp=lerp(v(.105f,.175f,.042f),v(.215f,.215f,.088f),n2);alp=lerp(alp,v(.30f,.27f,.21f),sm(1900,2700,belt(g,z)+500*(n2-.5f)));
   V3 dune=lerp(v(.58f,.36f,.155f),v(.72f,.48f,.225f),sat(.5f+1.6f*(n1-.5f)+n2-.5f));V3 red=lerp(v(.50f,.17f,.07f),v(.72f,.36f,.17f),.5f+.5f*sinf(z*.09f+n1*3));
   float pa=2.6f*(fbm(x/1500,y/1500,4,107)-.5f)+1.6f*(n2-.5f)+1.0f*(n3-.5f);        // the plants of one biome reach into the next in patches; heather takes the tops, meadow the hollows
-  float qG=(wG+wD)*expf(-3*pa+1.2f*(wet-.4f)),qS=wS*expf(-1.5f*pa),qH=wH*expf(3*pa+sat(slope*2)-.3f),qM=wM*expf(sat((z*2900/g.p->line-900)/900)*2-1+2*(n2-.5f));float sum=qG+qH+qM+qS+1e-4f;
+  float qG=(wG+wD)*expf(-3*pa+1.2f*(wet-.4f)),qS=wS*expf(-1.5f*pa),qH=wH*expf(3*pa+sat(slope*2)-.3f),qM=wM*expf(sat((belt(g,z)-900)/900)*2-1+2*(n2-.5f));float sum=qG+qH+qM+qS+1e-4f;
   V3 c=(mead*(qG+.85f*qS)+moor*qH+alp*qM+v(.55f,.50f,.24f)*(.15f*qS))*(1/sum);c=lerp(c,red,wB);
   // from meadow to desert: straw, then bare sand between the tussocks, then dunes
   float dr=arid(g,x,y);V3 straw=lerp(v(.31f,.33f,.075f),v(.56f,.44f,.150f),sat(.5f+1.4f*(n2-.5f)+.9f*(n3-.5f)+1.2f*(dr-.4f)));c=lerp(c,straw,sm(.04f,.32f,dr));
@@ -94,13 +97,13 @@ F_ V3 ground(const G&g,float x,float y,float z,V3 sun,float dist,float px,V3 d,f
   // flowers: drifts of yellow, white and pink in the meadows
   if(px<30){float fl=sm(.60f,.70f,fbm(x/160,y/160,3,59))*sm(.35f,.6f,n3)*wG*sm(.3f,.1f,dr)*(1-sm(.25f,.4f,slope));float k=fbm(x/420,y/420,2,61);V3 f=k<.45f?v(.82f,.66f,.06f):k<.55f?v(.85f,.84f,.72f):v(.72f,.27f,.45f);c=lerp(c,f,fl*(px<1.2f?sm(.5f,.62f,n4)*.9f:.33f));}
   c=c*(.80f+.40f*n3)*(.84f+.32f*n4);
-  float cv=wood(g,x,y,z,slope);float con=conif(g,x,y,z),zn=z*2900/g.p->line;
+  float cv=wood(g,x,y,z,slope);float con=conif(g,x,y,z),zn=belt(g,z);
   V3 leaf=lerp(v(.040f,.130f,.018f),v(.095f,.225f,.030f),fbm(x/500,y/500,3,67)),needle=lerp(v(.020f,.075f,.026f),v(.040f,.110f,.032f),n2);V3 wd=lerp(leaf,needle,con);
   // rock where it is steep, scree below it, snow on what is high and not too steep
   float co=g.w(9,x,y);V3 rk=lerp(v(.21f,.19f,.17f),v(.40f,.37f,.33f),sat(.5f+1.1f*(fbm(x/140,y/140,4,71)-.5f)+1.1f*(fbm(x/900,y/900,4,73)-.5f)+.10f*sinf(z*.035f+14*n1+5*n2)));rk=lerp(rk,v(.60f,.33f,.16f),sat(sm(.3f,.7f,dr)+wB));rk=lerp(rk,v(.66f,.63f,.55f),.75f*sat(wS*1.5f)*(z<260));
   float rs=mixf(.62f,.50f,wM);float belt=sm(1900,3000,zn+700*(n2-.5f)+500*(n1-.5f));          // above the meadows: more and more bare rock and scree
   float rock=sm(rs,rs+.24f,slope+.35f*(n2-.5f)+.25f*(n3-.5f)+.55f*belt);if(g.p->chalk>0)rk=lerp(rk,v(.74f,.71f,.62f)*(.78f+.34f*vn(x/60,z/3.5f,71)),sm(2.6f,1.4f,co)*sm(700,450,z));c=lerp(c,rk,rock);
-  // snow: from about 2.9 km up, lower in gullies, in patches at its lower edge; steep faces shed it
+  // snow: from the height where it freezes, lower in gullies, in patches at its lower edge; steep faces shed it
   float ee=fmaxf(e,90),hol=(g.h(x+ee,y)+g.h(x-ee,y)+g.h(x,y+ee)+g.h(x,y-ee))*.25f-z;
   float zs=zn+420*sat(hol/(ee*.12f)+.3f)-120;float sf=(zs-2900-500*(n1-.5f))/900+.55f*(n2-.5f)+.45f*(n3-.5f);
   float snow=sm(-.10f,.12f,sf)*(1-sm(.95f,1.35f,slope+.4f*(n3-.5f)-.25f*sat(sf)))*(1-g.p->bare);c=lerp(c,v(.86f,.89f,.95f),snow);
@@ -143,7 +146,7 @@ extern "C" __global__ void shoot(const float*far_,const float*near_,const float*
     sum=sum+c;}
   sum=sum*(1.f/(p.aa*p.aa));float*o=out+3*((size_t)j*p.w+i);o[0]=sum.x;o[1]=sum.y;o[2]=sum.z;}
 """
-FIELDS = "cx cy cz fx fy fz rx ry rz ux uy uz tanx tany sx sy sz nx0 ny0 ndx wx0 wy0 ortho plain bare shell home line cold chalk".split()
+FIELDS = "cx cy cz fx fy fz rx ry rz ux uy uz tanx tany sx sy sz nx0 ny0 ndx wx0 wy0 ortho plain bare shell home line trees cold chalk".split()
 P = np.dtype([(k, "f4") for k in FIELDS] + [(k, "i4") for k in ("w", "h", "aa", "fn", "nn", "wn")] + [(k, "f4") for k in ("fx0", "fy0", "fdx", "maxh")])
 
 
@@ -164,10 +167,10 @@ class World:
         lat, lon, cx, cy = map(float, r["at"])
         n, self.grid = r["h"].shape[0], FAR if not site else (-166400., -166400., 5200, 64.)
         self.at = (n, cx * 1e3 - n * 288, cy * 1e3 - n * 288, lat, lon, int(not site))
-        # snow and trees come lower with latitude: 2.9 km at the equator, 1.8 at 51 deg, 1.3 at 62, the ground at 78
-        self.line = max(2900 * max(np.cos(np.radians(min(abs(lat), 78) * 90 / 78)), 0) ** .7, 1)
+        self.trees = max(air.level(lat, air.TREES), 1.)              # from the game's own thermometer
+        self.line = max(air.level(lat), self.trees + 1)
         self.chalk = float(site == "cliffs")
-        self.cold = .75 * float(np.clip((abs(lat) - 42) / 22, 0, 1))
+        self.cold = .75 * float(np.clip((16 - air.warmth(lat)) / 8, 0, 1))
         subprocess.run(["g++", "-O3", "-march=x86-64-v3", "-ffast-math", "-fno-finite-math-only", "-fopenmp", "--param", "max-completely-peeled-insns=4000", "-std=c++17", "-o", f"{OUT}/ground", f"{HERE}/ground.cpp"], check=True)
         from cupyx.scipy.ndimage import gaussian_filter
         a = cp.asarray(r["area"]) / 1e6                              # greener where water gathers
@@ -199,7 +202,7 @@ class World:
         p = np.zeros((), P)
         far = self.far if far is None else far
         near, nx, ny, nd = near or (cp.zeros((8, 8), cp.float32), 1e9, 1e9, 1.)
-        for k, v in dict(w=w, h=h, aa=aa, fn=self.grid[2], fx0=self.grid[0], fy0=self.grid[1], fdx=self.grid[3], home=self.at[5], line=self.line, cold=self.cold, chalk=self.chalk, nn=near.shape[0], nx0=nx, ny0=ny, ndx=nd, wn=self.at[0], wx0=self.at[1], wy0=self.at[2], maxh=float(far.max()), **o).items():
+        for k, v in dict(w=w, h=h, aa=aa, fn=self.grid[2], fx0=self.grid[0], fy0=self.grid[1], fdx=self.grid[3], home=self.at[5], line=self.line, trees=self.trees, cold=self.cold, chalk=self.chalk, nn=near.shape[0], nx0=nx, ny0=ny, ndx=nd, wn=self.at[0], wx0=self.at[1], wy0=self.at[2], maxh=float(far.max()), **o).items():
             p[k] = v
         out = cp.zeros((h, w, 3), cp.float32)
         self.k(((w + 15) // 16, (h + 15) // 16), (16, 16), (far, near, self.wt, p, out))

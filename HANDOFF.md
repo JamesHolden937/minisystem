@@ -5,16 +5,21 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 
 **Next step: smaller craters (5-40 m) on the Mun**, offered to the user, no answer yet. They need the finer mesh, which is in. Rules for every body: `notes/procPlanets.md`, "Size of features".
 
+## 2026-12-25: Kerbin, nothing placed by hand any more -- offline, waiting for the user's verdict
+- User: "we probably shouldn't be hand placing anything, except for the stock height map and biome map as reference. Everything else should be logically generated." Done as a planet-wide map: coast kinds, mountain origins,
+  snow, all from causes. Rules, numbers, limits: `notes/kerbin.md`, "What stands where". `logs/procKerbin/planet{Coast,Mountains,Snow}.png`, `belts.png`.
+- **Asked, no answer yet:** may Kerbin's latitude temperature curve be made milder in the game? Its own curve puts snow on all land beyond 45 deg.
+- **Next:** build the mountain kinds as samples (as the coast kinds were), let `region.py` read its kinds from `planet.npz`, cliff height by the land behind it. Laythe waits ("Let's work on kerbin first").
+
 ## 2026-12-24: Kerbin is the next body -- built offline only, waiting for the user's verdict
 - User: real-size mountains, stock's biome layout with every biome redone, "simple and innocent ... like a nursery" but not flat, "absolutely stunning gorgeous home", "recognizably stock kerbin". All quotes, method,
   numbers, weak spots: `notes/kerbin.md`. Tools: `tools/kerbin/`. Nothing in the game changed.
 - Space center region (600 km): done, plain coast on purpose. `logs/procKerbin/{map,sheet,stock_ours}.png`.
-- Coast: the user wants every sort, spread over the planet, not crammed at the space center. Eight kinds built as samples at real places: `logs/procKerbin/{shoreMaps,shoreViews}.png`. Which kind where is Claude's proposal.
-- User: Kerbin must not outshine Laythe and Eve, solved by making Laythe really alien, not by taming Kerbin (`notes/worlds.md`, Principles). Offered: a Laythe coast sample built next, beside Kerbin's; no answer yet.
+- Coast: the user wants every sort, spread over the planet, not crammed at the space center. Eight kinds built as samples at real places: `logs/procKerbin/{shoreMaps,shoreViews}.png`. Which kind where: now by rule, see above.
+- User: Kerbin must not outshine Laythe and Eve, solved by making Laythe really alien, not by taming Kerbin (`notes/worlds.md`, Principles). The user wants Kerbin done before Laythe.
 - Distant woods as a raised canopy (user's idea): works in the viewer (`canopy.png`), not tried in the game.
 - Dense forests in Parallax: measured on kscale1, 3 to 5.5 ms a frame if trees turn flat at 800 m. The user plays at 4K output, 1080p inside (DLSS), and likes them.
-- Snow on high peaks and in the polar biomes: Claude's proposal, not objected to.
-- **Next:** the user's verdict; test tiles for badlands, tundra and ice; then the whole planet; then the game (maps, terrain plugin with cliffs, textures, plants, canopy).
+- Later: test tiles for badlands, tundra and ice; then the whole planet; then the game (maps, terrain plugin with cliffs, textures, plants, canopy).
 
 ## 2026-12-24: the Mun's mesh at level 12 -- installed in the live game, rocks not seen yet
 - User, after the measurement below: "just install it." `LEVEL` in `tools/munpqs/export.py` writes it into `MiniSystemMun.cfg`: `Preset` nodes for Kopernicus and `spawnChance / 64` for the rocks.
