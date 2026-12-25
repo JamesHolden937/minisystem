@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Kerbin's space center region, offline: stock's coast and biomes in, eroded height map at 576 m a pixel out (what a 16k planet map holds).
+"""A piece of Kerbin, offline: stock's coast and biomes in, eroded height map at 576 m a pixel out (what a 16k planet map holds).
 
-  .venv/bin/python tools/kerbin/region.py            -> logs/procKerbin/region.npz and a quick map, region.png
+  .venv/bin/python tools/kerbin/region.py            the space center region -> logs/procKerbin/region.npz and a quick map, region.png
+  .venv/bin/python tools/kerbin/region.py fjords ..  places of shores.py, 460 km wide -> logs/procKerbin/sites/<name>/region.npz
 x = km east, y = km north of the space center; row 0 = south. The simulated square is 922 km wide, pictures use the middle 600 km.
 Needs logs/stockMaps/Kerbin/{map,biomes}.npz (tools/stockMaps.py Kerbin, tools/stockBiomes.py kerbin). Rules and reasons: notes/kerbin.md."""
 import os
@@ -10,12 +11,14 @@ import sys
 
 import cupy as cp
 import numpy as np
+import shores
 from cupyx.scipy.ndimage import distance_transform_edt, gaussian_filter, label, map_coordinates, zoom
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-OUT = f"{ROOT}/logs/procKerbin"
+BASE = OUT = f"{ROOT}/logs/procKerbin"
+SITE, KIND = "ksc", None
 N, DX = 1600, 576.                       # pixels, m
 CX, CY = -130., 10.                      # middle of the square, km from the space center
 LAT, LON, KM = -.0972, -74.5577, 1500 * np.pi / 180      # the space center; km per degree
@@ -27,7 +30,18 @@ CAP = (    .42,  .55,  .80,  .30,  .70, .30, .30, .40)      # steepest ground be
 CREEP = (  .045, .030, .008, .05,  .01, .08, .08, .06)      # rounding of the hilltops
 HILL = (13.5, 5.5, 1.7, 400.)             # the lone green hill in sight of the space center: km west, km north, radius km, height m
 ISLAND = (69., -37., 5.5)                # the old airfield's island: km east, km north, radius km
+ISLET = (56., -100., 2.6)                # stock's small one south of it
 soft = gaussian_filter
+
+
+def use(name):
+    """Work on another place of shores.py from now on."""
+    global N, CX, CY, LAT, LON, SITE, KIND, OUT
+    (LAT, LON, kind), N, CX, CY, SITE, OUT = shores.SITES[name][:3], 800, 0., 0., name, f"{BASE}/sites/{name}"
+    KIND = shores.KINDS[kind]
+    os.makedirs(f"{OUT}/tmp", exist_ok=True)
+
+
 VARIED = os.environ.get("COAST") != "plain"
 
 
@@ -36,14 +50,17 @@ def step(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def axes(n=N):
+def axes(n=None):
+    n = n or N
     d = DX * N / n / 1e3
     s = (cp.arange(n) + .5) * d - N * DX / 2e3
     return cp.meshgrid(s + CX, s + CY)
 
 
-def noise(L, seed, n=N, octaves=1, gain=.5):
-    """Smooth random field, features about L km wide, roughly -1..1. The same field at every n."""
+def noise(L, seed, n=None, octaves=1, gain=.5):
+    """Smooth random field, features about L km wide, roughly -1..1. The same field at every n, another one at every site."""
+    n = n or N
+    seed += 1000 * (1 + list(shores.SITES).index(SITE)) if SITE != "ksc" else 0
     out, a, norm = 0, 1., 0.
     for o in range(octaves):
         w = N * DX / 1e3 / L
@@ -57,7 +74,10 @@ def noise(L, seed, n=N, octaves=1, gain=.5):
 def stock(a, x, y, order=1):
     """A stock map (row 0 = north, columns from longitude 90 westward if mirrored) at x, y km from the space center."""
     h, w = a.shape
-    lon, lat = LON + x / KM, LAT + y / KM
+    c = cp.hypot(x, y) / (KM * 180 / np.pi)                             # distance and direction from the middle are true
+    k, p = cp.where(c > 0, cp.sin(c) / cp.maximum(c, 1e-9), 1) / (KM * 180 / np.pi), np.radians(LAT)
+    lat = cp.degrees(cp.arcsin(cp.clip(cp.cos(c) * np.sin(p) + y * k * np.cos(p), -1, 1)))
+    lon = LON + cp.degrees(cp.arctan2(x * k, cp.cos(c) * np.cos(p) - y * k * np.sin(p)))
     return map_coordinates(cp.asarray(a, cp.float32), cp.stack([(.5 - lat / 180) * h - .5, ((lon + 180) / 360) % 1 * w - .5]), order=order, mode="nearest")
 
 
@@ -66,47 +86,66 @@ def turned(a):
     return a[:, (w * 3 // 4 - 1 - np.arange(w)) % w]
 
 
-def clean(land):
-    """Without specks of land and ponds under 26 km2."""
-    for _ in range(2):
+def clean(land, least, ponds):
+    """Without specks of land of fewer pixels than `least` and ponds of fewer than `ponds` (50 = 17 km2)."""
+    for least in (least, ponds):
         k, _n = label(land)
-        land = ~(land & (cp.bincount(k.ravel()) >= 80)[k])              # twice inverted: land specks go first, then ponds
+        land = ~(land & (cp.bincount(k.ravel()) >= least)[k])              # twice inverted: land specks go first, then ponds
     return land
 
 
-def vary(d, rugged, base):
-    """Shores that change character every 60 to 100 km: d = km inland from stock's outline, moved by at most about 15 km. Not within 25 km of the space center, little within 60."""
+def vary(d, x, y, base):
+    """The shores round the space center: only what belongs there. Long gentle beaches; a straight one along the desert; one lagoon. The rest: shores.py."""
     far = step(25, 60, base)
-    kind = noise(80, 90)
-    d = d + far * (.35 + .65 * step(-.5, .3, kind)) * (5.5 * noise(42, 91) + 3.0 * noise(18, 92))   # broad bays between capes, shallow ones on the calm stretches
-    fjord = step(-.05, .30, kind) * far                                                             # drowned valleys: narrow inlets that branch, along the zero lines of a noise
-    a = cp.abs(noise(24, 93, octaves=2)) / (.085 + .05 * noise(20, 94))
-    d = d - fjord * (1 - step(6, 17, d)) * (cp.maximum(d, 0) + 1.5) * 1.25 * cp.exp(-a * a) * step(-4, 0, d)
-    isles = step(.0, .45, noise(75, 95)) * far * step(-1.5, -4, d) * step(-19, -11, d) * step(45, 70, cp.hypot(*(p - q for p, q in zip(axes(), ISLAND))))
-    d = cp.maximum(d, cp.where(isles > 0, 7 * (noise(8, 96, octaves=3) - .62 - .8 * (1 - isles)), d))        # a few islands, off some stretches only
-    bar = step(-.35, -.6, kind) * step(.5, .2, rugged) * far                                        # calm low shores: a thin sand bar with gaps, a lagoon behind it
+    spot = lambda a, b, r: far * step(1.25, .75, cp.hypot(x - a, y - b) / r)
+    d = d + far * (2.4 * noise(45, 91) + 1.1 * noise(18, 92))
+    dunes = step(-255, -300, x) * step(-190, -150, y) * step(75, 40, y)
+    d = d + dunes * (soft(d, 16e3 / DX) - d)
+    bar = spot(-62, -84, 48)
     return cp.maximum(d, cp.where((bar > .5) & (noise(13, 97) > -.45), .8 - cp.abs(-d - 3.4), d))
+
+
+def rivers(d, cut, cap):
+    """Quick erosion of the land behind a shore, to see where its rivers run: drained area and height at 1152 m a pixel."""
+    s, low = (d <= 0).astype(cp.float32), None
+    for k, steps in ((8, 140), (4, 110), (2, 70)):
+        n, q = N // k, (mean(s, k) > .5).astype(cp.float32)
+        z = mean(cp.maximum(d, 0) * 4 + 20 * noise(40, 61, octaves=3) + 60, k) if low is None else zoom(low, 2, order=1, mode="nearest", grid_mode=True)
+        flat = cp.ones((n, n), cp.float32)
+        low, area = erode(cp.where(q > .5, 0, cp.maximum(z, .5)), flat * cut * 100 * cp.clip(1 + .5 * noise(38, 20, n), .4, 2), flat * cap, flat * .02, cp.exp(-.45 * noise(22, 30, n, octaves=3)), q, steps, DX * k)
+    return area, low, DX * 2
 
 
 def inputs():
     x, y = axes()
     # coast: stock's, without its pixel fringe; then coves and headlands of real size on rugged stretches, long smooth beaches on the others
     land = soft((stock(turned(np.load(f"{ROOT}/logs/stockMaps/Kerbin/map.npz")["height"]), x, y) > 0).astype(cp.float32), 3.0e3 / DX) > .5
-    land |= cp.hypot((x - ISLAND[0]) / 1.4, y - ISLAND[1] - .3 * (x - ISLAND[0])) < ISLAND[2]
+    home = SITE == "ksc"
+    if home:
+        land |= cp.hypot((x - ISLAND[0]) / 1.4, y - ISLAND[1] - .3 * (x - ISLAND[0])) < ISLAND[2]
+        land |= cp.hypot(x - ISLET[0], y - ISLET[1]) < ISLET[2]
     px = DX / 1e3
     d = soft((distance_transform_edt(land) - distance_transform_edt(~land)).astype(cp.float32) * px, 1.5 / px)
     rugged = step(-.25, .45, noise(75, 1) + .35 * noise(30, 2))
-    base = cp.hypot(x, y)
+    base = cp.hypot(x, y) + 1e6 * (not home)
     rugged *= step(16, 45, base)
     d = d + (.25 + rugged) * (2.6 * noise(17, 3) + 1.5 * noise(8, 4)) + rugged * (1.0 * noise(4, 5) + .5 * noise(2, 6))
     d = d + (1 - rugged) * .5 * noise(9, 7) * step(8, 25, base)
-    if VARIED:
-        d = vary(d, rugged, base)
+    more = {}
+    if KIND:
+        more = KIND(sys.modules[__name__], d, x, y)
+        d = more.pop("d")
+        rugged = cp.broadcast_to(cp.asarray(1 - more.pop("low"), cp.float32), d.shape) * (.75 + .25 * rugged)
+    elif VARIED:
+        d = vary(d, x, y, base)
     near = 1 - step(7, 20, base)                                        # the space center: a plain coast 5 km to the east, running a little east of north
     d = d * (1 - near) + near * (5.0 - x + .22 * y - .006 * y * y)
-    land = clean(d > 0)                                                 # then measure the distance again
-    f = soft((distance_transform_edt(land) - distance_transform_edt(~land)).astype(cp.float32) * px, .8)
-    land = clean(f > 0)                                                 # smoothing can pinch off new specks
+    land = clean(d > 0, *((50, 50) if home else (4, 14)))                                                 # then measure the distance again
+    f = soft((distance_transform_edt(land) - distance_transform_edt(~land)).astype(cp.float32) * px, .8 if home else .6)
+    land = clean(f > 0, *((45, 45) if home else (3, 14)))                                                 # smoothing can pinch off new specks
+    gy, gx = cp.gradient(d, px)                                         # and inside the pixels at the water's edge, or a straight shore comes out in steps
+    fine = cp.clip(d / cp.maximum(cp.hypot(gx, gy), .3), f - .5, f + .5)
+    f = cp.where(land == (d > 0), f + (fine - f) * step(2.4, .9, cp.abs(f)), f)
     f = cp.where(land, cp.maximum(f, .05), cp.minimum(f, -.05))
     # biomes: stock's layout, borders wandering by a few km
     b = np.load(f"{ROOT}/logs/stockMaps/Kerbin/biomes.npz")
@@ -115,7 +154,8 @@ def inputs():
     for i, name in enumerate(b["names"]):
         if str(name) in BIOME:
             w[BIOME[str(name)]] += stock((b["index"] == i).astype(np.float32), wx, wy)
-    return x, y, f, rugged, spread(w, f, 4.5), w
+    more = {k: cp.broadcast_to(cp.asarray(v, cp.float32), f.shape) for k, v in more.items()}
+    return x, y, f, rugged, spread(w, f, 4.5), w, more
 
 
 def spread(w, coast, km):
@@ -155,7 +195,7 @@ def erode(h, up, cap, creep, hard, sea, steps, dx):
     for k, a in dict(h=h, up=up, cap=cap, creep=creep, soft=hard, sea=sea).items():
         cp.asnumpy(a).astype("<f4").tofile(f"{OUT}/tmp/{k}.f32")
     n = h.shape[0]
-    subprocess.run([f"{OUT}/erode", str(n), str(dx), str(steps), f"{OUT}/tmp"], check=True)
+    subprocess.run([f"{BASE}/erode", str(n), str(dx), str(steps), f"{OUT}/tmp"], check=True)
     return [cp.asarray(np.fromfile(f"{OUT}/tmp/{k}.f32", "<f4").reshape(n, n)) for k in ("h", "area")]
 
 
@@ -165,7 +205,9 @@ def mean(a, k):
 
 
 def build():
-    x, y, coast, rugged, w, raw = inputs()
+    x, y, coast, rugged, w, raw, more = inputs()
+    none, home = cp.zeros((N, N), cp.float32), SITE == "ksc"
+    high, deep_, shoal, wall = (more.get(k, none) for k in ("high", "deep", "shoal", "cliff"))
     mix = lambda v: (w * cp.asarray(v, cp.float32)[:, None, None]).sum(0)
     # uplift: the biome's ruggedness, uneven so that ranges have main crests and passes, and hill country has gaps between hills
     cut = mix(CUT) * cp.clip(1 + .55 * noise(38, 20) + .35 * noise(15, 21), .3, 2.0)
@@ -175,16 +217,17 @@ def build():
     tors = cp.zeros((N, N), cp.float32)
     for _ in range(420):
         a, b, r, t = rng.uniform(CX - 450, CX + 450), rng.uniform(CY - 450, CY + 450), rng.uniform(1.8, 5.0), rng.uniform(0, np.pi)
-        if np.hypot(a, b) < 26:
+        if home and np.hypot(a, b) < 26:
             continue
         u, v = (x - a) * np.cos(t) + (y - b) * np.sin(t), (y - b) * np.cos(t) - (x - a) * np.sin(t)
         tors = cp.maximum(tors, cp.exp(-(u / (r * rng.uniform(1, 2.6))) ** 2 - (v / r) ** 2) * rng.uniform(.5, 1.0))
     cut += tors * .30 * (w[G] + .5 * w[H] + .35 * w[D] + .3 * w[S]) * step(1, 6, coast)
-    base = cp.hypot(x, y)
+    cut = cp.maximum(cut, high * .62 * cp.clip(1 + .5 * noise(38, 20), .5, 1.6) * step(-1, 4, coast))
+    base = cp.hypot(x, y) + 1e6 * (not home)
     calm = 1 - step(7, 15, base)
     cut *= 1 - .85 * calm
     hard = cp.exp(-.45 * noise(22, 30, octaves=3))                      # hard and soft rock
-    cap, creep, sea = mix(CAP), mix(CREEP), (coast <= 0).astype(cp.float32)
+    cap, creep, sea = cp.maximum(mix(CAP), 1.1 * high), mix(CREEP), (coast <= 0).astype(cp.float32)
     h = cp.maximum(coast, 0) * 3 + 60 * noise(60, 31, octaves=4) + 90
     for k, steps in ((8, 220), (4, 160), (2, 110), (1, 70)):
         dx, n = DX * k, N // k
@@ -199,10 +242,12 @@ def build():
     big = cp.maximum(area / 1e6 - 12, 0)
     fw = cp.minimum(230 * big ** .30, 3200) * (1 - .55 * w[M]) * (1 - .3 * w[H]) * (sea < .5)
     cp.asnumpy(h).astype("<f4").tofile(f"{OUT}/tmp/h.f32"); cp.asnumpy(area).astype("<f4").tofile(f"{OUT}/tmp/area.f32"); cp.asnumpy(fw).astype("<f4").tofile(f"{OUT}/tmp/floorw.f32")
-    subprocess.run([f"{OUT}/erode", str(N), str(DX), "floors", f"{OUT}/tmp"], check=True)
+    subprocess.run([f"{BASE}/erode", str(N), str(DX), "floors", f"{OUT}/tmp"], check=True)
     h = soft(cp.asarray(np.fromfile(f"{OUT}/tmp/h.f32", "<f4").reshape(N, N)), .6)
     # the few largest rivers hold real water: their beds lie below sea level as far up as the valley floor is lower than 28 m
     river = (area > 2.2e9) & (h < 28) & (sea < .5)
+    k, _n = label(river, cp.ones((3, 3)))                               # stubs of a few km are no rivers
+    river &= (cp.bincount(k.ravel()) >= 25)[k]
     wet = distance_transform_edt(~(river | (sea > .5))).astype(cp.float32) * DX if bool(river.any()) else cp.full((N, N), 1e9)
     away = distance_transform_edt(~river).astype(cp.float32) * DX       # with bends: flow over a flat floor is straight
     i = cp.arange(N, dtype=cp.float32)
@@ -219,24 +264,38 @@ def build():
     dry = cp.where(away < 3500, cp.minimum(dry, cp.maximum(bed, -9)), dry)
     out = cp.maximum(-m, 0)
     out = out + (soft(out, 9) - out) * step(2500, 9000, out)            # distances meet in creases between two shores
+    if not home:
+        dry = cp.where(m > 0, cp.maximum(dry, wall * step(-300, 500, m)), dry)
+        if bool((deep_ * high > .5).any()):                             # fjords: ice cut walls, except on the outer coast, at the heads and where rivers come in
+            inner = step(.80, .55, soft((m < 0).astype(cp.float32), 7e3 / DX)) * step(500, 2000, distance_transform_edt(~((area > 40e6) & (sea < .5))).astype(cp.float32) * DX)
+            dry = cp.where(m > 0, cp.maximum(dry, deep_ * high * inner * (780 + 420 * noise(13, 55, octaves=2)) * step(-150, 1500, m)), dry)
     wide = 1e3 * cp.clip((16 + 9 * noise(60, 50)) * (1 - .55 * rugged), 8, 40)          # shelf width
     shelf = -(.010 * cp.minimum(out, 1500) + .0032 * cp.maximum(out - 1500, 0) * (1 + .3 * noise(14, 51)))
     deep = -(2300 + 700 * noise(90, 52) + 160 * noise(24, 53, octaves=3)) * step(0, 26e3, out - wide)
-    h = cp.where(m > 0, dry, cp.minimum(shelf, shelf * .4 + deep).clip(-4200, 0))
+    shelf = shelf * (1 + 28 * deep_ * step(0, 700, out)).clip(None, 30)
+    shelf = cp.where(deep_ > .9, cp.maximum(shelf, -480 + .5 * shelf / 30), shelf)
+    low = cp.minimum(shelf, shelf * .4 + deep).clip(-4200, 0)
+    low = low * (1 - shoal) + shoal * -cp.minimum(-shelf / (1 + 28 * deep_), 3.5 + 2.5 * noise(6, 54))      # lagoons and reefs
+    h = cp.where(m > 0, dry, cp.minimum(low, -.3))
     # the space center's plain at 64 m, its slope to the sea, and the lone hill
     plain = 64 * step(0, 2600, m)
     k = 1 - step(5.5, 10.5, base)
     h = cp.where(m > -400, h * (1 - k) + k * cp.where(m > 0, plain, h), h)
     r2 = ((x + HILL[0]) / 1.35) ** 2 + (y - HILL[1]) ** 2
-    h = h + cp.where(m > 0, HILL[3] * cp.exp(-r2 / HILL[2] ** 2) * (1 + .18 * noise(1.6, 60)) + .30 * HILL[3] * cp.exp(-(((x + HILL[0] + 3.4) / 1.9) ** 2 + ((y - HILL[1] - 1.8) / 1.5) ** 2)), 0)
+    h = h + cp.where((m > 0) & home, HILL[3] * cp.exp(-r2 / HILL[2] ** 2) * (1 + .18 * noise(1.6, 60)) + .30 * HILL[3] * cp.exp(-(((x + HILL[0] + 3.4) / 1.9) ** 2 + ((y - HILL[1] - 1.8) / 1.5) ** 2)), 0)
+    k, _n = label(h <= 0)                                               # river beds chopped into ponds: dry them up
+    sizes, salt = cp.bincount(k.ravel()), cp.bincount(k.ravel(), weights=(coast <= 0).astype(cp.float32).ravel())
+    tiny = ((sizes < 60) & (salt == 0))[k] & (k > 0)
+    if bool(tiny.any()):
+        h = cp.where((distance_transform_edt(~tiny) < 4) & (coast > 0), cp.maximum(h, 9), h)
     w, dry = settle(h, area, coast, raw)
-    return dict(h=h, coast=coast, area=area, w=w, dry=dry, rugged=rugged)
+    return dict(h=h, coast=coast, area=area, w=w, dry=dry, rugged=rugged, cliff=wall)
 
 
 def rough(h, dx, name):
     """Relief by width over land, as tools/earthCheck.py measures it."""
     z, land = cp.maximum(h, 0), h > 0
-    I = slice(170, -170)
+    I = slice(170, -170) if N > 1000 else slice(90, -90)
     b = [z] + [soft(z, e * 1e3 / dx) for e in (3, 6, 12, 24)]
     print(f"{name:10}" + "  ".join(f"<{e * 4} km {float(cp.sqrt((((u - v) ** 2)[I, I][land[I, I]]).mean())):.0f}" for e, u, v in zip((3, 6, 12, 24), b, b[1:])))
 
@@ -253,19 +312,29 @@ def picture(r):
     deep = cp.exp(cp.minimum(h, 0) / 45)
     sea = cp.asarray([.05, .15, .33])[:, None, None] * (1 - deep) + cp.asarray([.30, .68, .70])[:, None, None] * deep
     c = cp.where(h > 0, c, sea)
-    k = cp.hypot(x, y); c = cp.where((k > 5) & (k < 6.5), cp.asarray([1., .1, .1])[:, None, None], c)
+    k = cp.hypot(x, y) + 1e6 * (SITE != "ksc"); c = cp.where((k > 5) & (k < 6.5), cp.asarray([1., .1, .1])[:, None, None], c)
     im = (cp.clip(c, 0, 1) * 255).astype(cp.uint8).transpose(1, 2, 0)[::-1]
     Image.fromarray(cp.asnumpy(im)).save(f"{OUT}/region.png")
 
 
-if __name__ == "__main__":
-    os.makedirs(f"{OUT}/tmp", exist_ok=True)
-    subprocess.run(["g++", "-O3", "-march=native", "-fopenmp", "-o", f"{OUT}/erode", f"{HERE}/erode.cpp"], check=True)
+def main():
     r = build()
-    rough(r["h"], DX, "region")
+    rough(r["h"], DX, SITE if SITE != "ksc" else "region")
     for i, n in enumerate("Grasslands Highlands Mountains Deserts".split()):
         z = cp.maximum(r["h"], 0); k = (r["w"][i] > .6) & (r["h"] > 0)
+        if SITE != "ksc" or not bool(k.any()):
+            continue
         v = cp.sqrt(sum((q[k] ** 2).mean() for q in cp.gradient(z, DX)))
         print(f"  {n:11} mean height {float(z[k].mean()):5.0f} m, highest {float(z[k].max()):5.0f}, rms slope {float(v):.3f}, relief <12 km {float(cp.sqrt(((z - soft(z, 3e3 / DX))[k] ** 2).mean())):.0f}, <48 {float(cp.sqrt(((soft(z, 6e3 / DX) - soft(z, 12e3 / DX))[k] ** 2).mean())):.0f}")
     picture(r)
-    np.savez(f"{OUT}/region.npz", **{k: cp.asnumpy(v).astype(np.float32) for k, v in r.items()})
+    np.savez(f"{OUT}/region.npz", at=np.array([LAT, LON, CX, CY]), **{k: cp.asnumpy(v).astype(np.float32) for k, v in r.items()})
+
+
+if __name__ == "__main__":
+    os.makedirs(f"{BASE}/tmp", exist_ok=True)
+    if not os.path.exists(f"{BASE}/erode") or os.path.getmtime(f"{BASE}/erode") < os.path.getmtime(f"{HERE}/erode.cpp"):
+        subprocess.run(["g++", "-O3", "-march=native", "-fopenmp", "-o", f"{BASE}/erode", f"{HERE}/erode.cpp"], check=True)
+    for name in sys.argv[1:] or [None]:
+        if name:
+            use(name)
+        main()

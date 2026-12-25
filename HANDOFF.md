@@ -5,15 +5,15 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 
 **Next step: smaller craters (5-40 m) on the Mun**, offered to the user, no answer yet. They need the finer mesh, which is in. Rules for every body: `notes/procPlanets.md`, "Size of features".
 
-## 2026-12-24: Kerbin is the next body -- space center region built offline, user has not judged it
-- User: real-size mountains, stock's biome layout with every biome redone, "simple and innocent ... like a nursery", but not too calm: "material and greenery give the nursury feel ... flat reads as boring".
-- `tools/kerbin/{region,check,view}.py`; decisions, method, numbers, weak spots: `notes/kerbin.md`. Pictures: `logs/procKerbin/{map,compare,sheet}.png`. Nothing in the game changed.
-- User, same day: snow or not? And "blending biomes better than stock would be nice". Done: biome borders follow the ground, materials mix in patches with dry grass between meadow and desert, woods - meadow -
-  rock - snow belts. Snow on high peaks and in the polar biomes is Claude's proposal (`logs/procKerbin/{snow,blend}.png`).
-- User: "can parallax handle [the dense forests]?" Yes, measured on kscale1: closed forest all round costs 3 to 5.5 ms a frame if trees turn flat at 800 m, 14 with stock's steps. Numbers and settings: `notes/kerbin.md`.
-  The user plays at 4K output, 1080p inside (DLSS).
-- User: vary the coast more, or is that unstockalike? Built as a proposal, on by default in `region.py` (`COAST=plain` = without); not judged yet.
-- **Next:** the user's verdict on the look, the snow and the coast; then test tiles for badlands, tundra and ice, then the whole planet.
+## 2026-12-24: Kerbin is the next body -- built offline only, waiting for the user's verdict
+- User: real-size mountains, stock's biome layout with every biome redone, "simple and innocent ... like a nursery" but not flat, "absolutely stunning gorgeous home", "recognizably stock kerbin". All quotes, method,
+  numbers, weak spots: `notes/kerbin.md`. Tools: `tools/kerbin/`. Nothing in the game changed.
+- Space center region (600 km): done, plain coast on purpose. `logs/procKerbin/{map,sheet,stock_ours}.png`.
+- Coast: the user wants every sort, spread over the planet, not crammed at the space center. Eight kinds built as samples at real places: `logs/procKerbin/{shoreMaps,shoreViews}.png`. Which kind where is Claude's proposal.
+- Distant woods as a raised canopy (user's idea): works in the viewer (`canopy.png`), not tried in the game.
+- Dense forests in Parallax: measured on kscale1, 3 to 5.5 ms a frame if trees turn flat at 800 m. The user plays at 4K output, 1080p inside (DLSS), and likes them.
+- Snow on high peaks and in the polar biomes: Claude's proposal, not objected to.
+- **Next:** the user's verdict; test tiles for badlands, tundra and ice; then the whole planet; then the game (maps, terrain plugin with cliffs, textures, plants, canopy).
 
 ## 2026-12-24: the Mun's mesh at level 12 -- installed in the live game, rocks not seen yet
 - User, after the measurement below: "just install it." `LEVEL` in `tools/munpqs/export.py` writes it into `MiniSystemMun.cfg`: `Preset` nodes for Kopernicus and `spawnChance / 64` for the rocks.
