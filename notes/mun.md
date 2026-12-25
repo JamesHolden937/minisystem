@@ -165,7 +165,7 @@ point. Limits of the comparison: algorithm from BurstPQS's source, but our C++ p
 - **The map's polar pixels are only metres wide and hold spikes** (steps of 60 deg and more). `even_poles` in `demo.py` smooths them above 60 deg latitude, for the viewer and the
   game alike. `mun.npz` itself still has them.
 
-**Weak spots:** from 60 m up the ground is soft in the viewer, whose vertices are 12.8 m apart. **The game's are about 100 m apart ("Mesh level"), so it shows no crater under some 300 m**; lava near the
+**Weak spots:** from 60 m up the ground is soft in the viewer, whose vertices are 12.8 m apart. The game's were about 100 m apart until level 12 went in ("Mesh level"), so it showed no crater under some 300 m; lava near the
 coasts is smooth between 200 m and 2 km; no crater chains or secondaries.
 
 ## In the game (2026-12-24; fourth version installed live; the user has not said how it looks yet)
@@ -207,11 +207,12 @@ tools/munpqs/plugin/night/build.sh                         # night.bundle, the n
 format; `ground.bin` sits in main memory. The live game itself went to 1.13.1-alpha.10 the same day; whether that costs memory was not measured.
 
 **Mesh level** (2026-12-24; user, after calling the ground flat and boring from close up: "test to see whether higher terrain mesh detail impacts frame time")
-- **The Mun runs at level 9, not the 12 in TPR's config**, in the live game too: vertices 85-136 m apart (measured on the mesh). The terrain preset in `settings.cfg` (`TERRAIN`, High, Mun,
+- **Installed live at level 12** [U: "just install it"]: `LEVEL` in `export.py`, as Kopernicus `Preset` nodes (all three presets; in memory only, `settings.cfg` keeps stock's values) and `spawnChance` / 4 per level.
+- **Before that the Mun ran at level 9, not the 12 in TPR's config**, in the live game too: vertices 85-136 m apart (measured on the mesh). The terrain preset in `settings.cfg` (`TERRAIN`, High, Mun,
   `maxSubdivision = 9`) overrides `maxLevel` when the body starts; Kerbin runs at 10. So most of the fine ground never reaches the screen. Each level halves the spacing.
 - Median frame, ms, uncapped, 3200x1800, UI hidden, rocks per km2 as now, mean of two runs (there and back, they agree to 0.1 landed, 0.3 flying):
 
-| level | 9 (now) | 11 | 12 | 13 |
+| level | 9 (before) | 11 | 12 (now) | 13 |
 |---|---|---|---|---|
 | vertex spacing, sea | 117 m | 29 | 15 | 7 |
 | landed, sea -17, -25 | 6.1 | 6.5 | 6.9 | 7.2 |
@@ -222,7 +223,8 @@ format; `ground.bin` sits in main memory. The live game itself went to 1.13.1-al
 - At 1600x900 the sea goes from 3.4 to 3.6 ms (9 to 13). 99 % of frames under 10 ms everywhere, no added stutter in flight. 4K not run: the farm wants 16.5 GB of GPU memory for it.
 - **Rocks:** Parallax puts a fixed number on each finest quad, so each level makes them 4x as dense; at 12 the sea is paved with boulders. Divide `spawnChance` by 4 per level to keep them as now.
 - Finer quads exist only near the craft (level 10 within 7.8 km, 12 within 2 km, 13 within 1 km), and BurstPQS lowers the level above about 500 m/s.
-- Not checked: how a landed craft from an older save sits on the finer ground, many-part craft, memory over a long session, which way to raise the preset in the live game (nothing is changed there).
+- A craft landed before the change is set on the new ground by the game: a vessel saves the level (`PQSMax`), and a different one makes it re-seat. Seen once, on mini0: up 1.4 m, turned 6 deg, whole.
+- Not checked: rocks with the config's own `spawnChance` (only the same factor at run time), many-part craft, memory over a long session.
 - Tool: `tools/farm/meshLevel.py` with `MeshLevel.cs` (switches the level in flight). Pictures and raw numbers: `logs/meshLevel/`. In `results.jsonl` the first `sea`, `land`, `flyland`, `seaRocks`, `land2` run of level 9
   has the UI on (1 ms more), and so has all of `sea4k`, which ran at 1600x900 despite its name; in `land` and `land2` the camera stood inside a hill.
 

@@ -3,7 +3,7 @@
   meshLevel.py build                          compile MeshLevel.dll into the instance (stopped)
   meshLevel.py land NAME LAT LON HEADING [LEVELS [ROCKS [SHOTDIR]]]    landed there, paused; every level there and back again (9,10,..,10,9)
   meshLevel.py fly NAME LAT LON HEADING HEIGHT SPEED [LEVELS [ROCKS]]  flying over the ground from there, not paused
-LEVELS like 9,10,11,12,13; ROCKS same (as many per km2 as at level 9) or scaled (Parallax's fixed number per quad: 4x per level).
+LEVELS like 9,10,11,12,13; ROCKS same (as many per km2 as the installed config gives) or scaled (Parallax's fixed number per quad: 4x per level).
 Resolution: the instance's own (`kspfarm set NAME --res 3840x2160`, restart); Results are printed and added to logs/meshLevel/results.jsonl."""
 import json, math, os, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); OUT = f"{ROOT}/logs/meshLevel"; os.makedirs(OUT, exist_ok=True)

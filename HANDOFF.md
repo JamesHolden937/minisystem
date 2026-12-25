@@ -3,11 +3,19 @@
 Design, commands and traps: `CLAUDE.md`. Visual layers: `notes/visuals.md`. Our own planets: `notes/procPlanets.md`. The long history up to 2026-12-20 (every
 earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
-**Next step: the user decides on the Mun's mesh level** (proposed: 12, rocks per km2 as now), then smaller craters (5-40 m), which need it. Rules for every body: `notes/procPlanets.md`, "Size of features".
+**Next step: smaller craters (5-40 m) on the Mun**, offered to the user, no answer yet. They need the finer mesh, which is in. Rules for every body: `notes/procPlanets.md`, "Size of features".
 
-## 2026-12-24: the ground is flat from close up -- cause found, cost measured, nothing changed in the game
+## 2026-12-24: the Mun's mesh at level 12 -- installed in the live game, rocks not seen yet
+- User, after the measurement below: "just install it." `LEVEL` in `tools/munpqs/export.py` writes it into `MiniSystemMun.cfg`: `Preset` nodes for Kopernicus and `spawnChance / 64` for the rocks.
+- **Checked on mini0** (no Parallax there): Kopernicus edits all three presets; the game runs level 12; the user's ship landed at 30, 80 on a copy of the live save was set on the new ground by the game
+  itself (it compares the save's `PQSMax`), 18 of 18 parts, about 1 m higher, turned 6 deg, still.
+- **Not checked:** the rock patch from the config (kscale1 did not fit: 0.2 GB of GPU memory short). The same factor was measured at run time through `MeshLevel.cs`. Look at a landing spot on kscale1 when it fits:
+  boulders everywhere = the patch did not apply.
+- Undo: `LEVEL = 9`, `export.py --cfg`, copy the cfg. Save from before: `backups/default-before-munLevel12/`.
+
+## 2026-12-24: the ground is flat from close up -- cause found, cost measured
 - User: "the current mun is good, but from the ground it can be flat and boring". The skyline is not the reason: from ground under 5 deg its highest point is 5.3 deg up (median), the real Moon's 4.3.
-- **The game draws the Mun at mesh level 9 (points ~100 m apart), not 12**: `settings.cfg`'s terrain preset overrides the config, so the craters under some 300 m are not there.
+- **The game drew the Mun at mesh level 9 (points ~100 m apart), not 12**: `settings.cfg`'s terrain preset overrides the config, so the craters under some 300 m were not there.
 - Level 12 costs 0.3 to 0.8 ms a frame at 3200x1800 (6-7 ms in all; 60 Hz allows 16.7), level 13 up to 1.1. Only if the rocks are thinned to match; otherwise they multiply by 4 per level.
 - Numbers, traps, what is not checked: `notes/mun.md`, "Mesh level". Tool: `tools/farm/meshLevel.py`. kscale1 is back to 1600x900 without the test plugin.
 - Other ideas given to the user: rocks round fresh craters and at the foot of slopes, landmarks worth landing at.

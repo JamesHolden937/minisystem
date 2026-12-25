@@ -1,8 +1,8 @@
 // Farm only: changes the Mun's terrain mesh level (quads halve in size per level) while the game runs, and times the frames. Driven by meshLevel.py.
 //   kspfarm do NAME call MeshLevel.run level=11 rocks=same|scaled settle=5 secs=7      -> frame times, quads, vertex spacing under the craft
 //   kspfarm do NAME call MeshLevel.fly height=600 speed=200 heading=90 | height=0       -> holds the craft that high above the ground at that speed (0 = off)
-// rocks=same keeps the number of rocks per km2 at level 9's; scaled lets Parallax put its fixed number on every (smaller) quad, 4x per level.
-// The level comes from the terrain preset in settings.cfg (TERRAIN/PRESET/PLANET Mun maxSubdivision), which overrides the maxLevel of the Kopernicus config.
+// rocks=same keeps the number of rocks per km2 at what MiniSystemMun.cfg gives; scaled lets Parallax put its fixed number on every (smaller) quad, 4x per level.
+// The level comes from the terrain preset (settings.cfg, changed by the Preset nodes of MiniSystemMun.cfg), which overrides the maxLevel of the Kopernicus config.
 // Build: tools/farm/meshLevel.py build. Goes into the instance's GameData/FarmAgent/Plugins (a folder of its own makes the farm take it for an unknown mod set).
 using System;
 using System.Collections.Generic;
@@ -13,7 +13,7 @@ using UnityEngine;
 [KSPAddon(KSPAddon.Startup.MainMenu, true)]
 public class MeshLevel : MonoBehaviour
 {
-    const int Base = 9;
+    const int Base = 12;        // LEVEL in tools/munpqs/export.py: the level whose spawnChance MiniSystemMun.cfg sets
     static readonly CultureInfo C = CultureInfo.InvariantCulture;
     static float Num(Dictionary<string, string> a, string k, float d) { string v; return a.TryGetValue(k, out v) ? float.Parse(v, C) : d; }
 
