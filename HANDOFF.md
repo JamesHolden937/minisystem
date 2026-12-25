@@ -3,17 +3,49 @@
 Design, commands and traps: `CLAUDE.md`. Visual layers: `notes/visuals.md`. Our own planets: `notes/procPlanets.md`. The long history up to 2026-12-20 (every
 earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
-**Next step: smaller craters (5-40 m) on the Mun**, offered to the user, no answer yet. They need the finer mesh, which is in. Rules for every body: `notes/procPlanets.md`, "Size of features".
+**Next step: Kerbin's climate features within biomes** (offered 2026-12-25, no answer yet). Also offered, no answer: smaller craters (5-40 m) on the Mun; they need the finer mesh, which is in.
 
-## 2026-12-25: Kerbin -- the whole planet exists offline: final biome map and height map; nothing of it in the game
-- **`data/kerbin/biomes.npz`** is final (user's choice: deserts, badlands and tundra where the climate wants them, everything else where stock has it). **`data/kerbin/height16k.r16`** (268 MB, not in git) comes from `tools/kerbin/make.sh`, 7 min.
-  How, numbers, weak spots, all quotes: `notes/kerbin.md`. Pictures: `logs/procKerbin/{globes,planet,map,arrival,shoreMaps}.png`.
-- The user's second line for Kerbin: "earth, but more green, perfect, and no big cities". "we should mostly use the climate to place features within biomes": done for woods, dry grass, tree line and snow only.
-- **Kerbin's middle latitudes are milder in the game** (user agreed): `MiniSystemAir.cfg`, checked on mini0, installed in the live game, not flown. Undo: delete it. krpcLab's pinned copy does not have it.
-- In the game the space center still stands on a flat 15 km square: TPR's `MapDecalTangent` "KSC". It must go when our Kerbin goes in.
-- Dense forests in Parallax: measured on kscale1, 3 to 5.5 ms a frame if trees turn flat at 800 m; the user likes them. Distant woods as a raised canopy: only in the viewer.
-- User: Kerbin must not outshine Laythe and Eve, solved by making Laythe really alien (`notes/worlds.md`, Principles). Laythe waits for Kerbin.
-- **Next (offered or open):** climate features within biomes (kinds of trees, wetlands, oases, shores by warmth); mountain kinds; then the game: maps, Water and Shores of the biome map fitted to our coast, a terrain plugin with cliffs, textures, plants.
+## 2026-12-25 evening: Kerbin -- a whole new planet, finished offline (d3a063c); in the game only its milder air
+Everything with numbers, rules, all of the user's words and limits: **`notes/kerbin.md`**. Here: what came out, how the user decides, what is open.
+
+**What the user wants**
+- Two lines for Kerbin: "kerbin is kind of like a nursery in the game", and "earth, but more green, perfect, and no big cities". Not flat, not tamed: "an absolutely stunning gorgeous home ... make it recognizably stock kerbin".
+- "we probably shouldn't be hand placing anything, except for the stock height map and biome map as reference. Everything else should be logically generated." "make sure all rules use our land." Everything runs by rule now.
+- "we've got to preserve shape though. it's got to be kerbin."
+- Looks at pictures and says what feels wrong. Twice that found a missing cause in the rules, not a matter of taste: cliffs at the space center ("wouldn't strip islands feel better?": river sand was missing), rivers "very straight and geometric" (they
+  followed the pixel grid). So look for the missing cause before placing anything by hand.
+- Laythe waits: "Let's work on kerbin first". Kerbin must not be toned down for Laythe; Laythe gets really alien instead (`notes/worlds.md`).
+
+**What exists**
+- `data/kerbin/biomes.npz` (+ `.png`): **final, frozen**, chosen from three maps ("number 2 is good enough ... save that as the final version, along with the heightmap"). Coasts, mountains, highlands and ice as stock; deserts, badlands, tundra moved to
+  where the climate wants them, at stock's shares.
+- `data/kerbin/height16k.r16`: 16384 x 8192, 576 m a pixel, 268 MB, **not in git** (format in the notes; `height4k.png` is). `tools/kerbin/make.sh` makes everything again in 7 min: climate and rivers in turn, waves, coast rules, planet, checks.
+- `region.py` cuts squares out of the planet, `view.py` draws them. Pictures: `logs/procKerbin/{globes,planet,map,arrival,sheet,shoreMaps,riverMaps}.png`.
+- **In the live game:** only `MiniSystemAir.cfg` (user: "sure, we could mild out the middle latitudes"): milder between 30 deg and the poles, air up to 7.6 % thinner near 55 deg. Undo: delete it. krpcLab's pinned copy does not have it.
+
+**Checked** (all on the saved files, 2026-12-25): `checkWhole.py` 11 of 11, `check.py` exit 0. 98.6 % of the globe agrees with stock on land or sea; finished ground against the land the rules used 0.99; 96 % of the land above 3 km is mountain biome;
+rivers unbroken, none touches itself; space center level at 64 m, nearest water 5.6 km. Rain, waves and river sediment were set or tested on the real Earth (rain: typically off by a factor 3 at one place, pattern right; waves 0.4 m; sediment a factor 3 to 4;
+the real values are from memory). Air: `airTemp.py check` on mini0, within 0.1 K.
+**Not checked:** none of the new ground has been in KSP; nobody has flown in the milder air; the user has not commented on the finished planet or the final pictures yet.
+
+**Open, in order**
+1. User's verdict on the finished planet.
+2. "we should mostly use the climate to place features within biomes": done for woods, dry grass, tree line and snow. Not done: kinds of trees (jungle, broadleaf, needle), wetlands, oases, shores by warmth.
+3. Mountains: only one kind in the ground. `planet.npz` already holds an origin (folds, blocks, volcanoes ...) and a ridge direction for each range. When asked to start on them (in the same message as the blunt river ends, 6.): "let's worry about that later".
+4. Into the game: maps for Kopernicus; Water and Shores of the biome map fitted to our coast; a terrain plugin like the Mun's (`ground.cpp` is what it must do: cliffs and all detail under 576 m); textures and plants; **TPR's `MapDecalTangent` "KSC" must go**,
+   it stamps the flat 15 km square on which the space center stands today.
+5. Distant woods as a raised canopy (user's idea): works in the viewer only. Dense forests in Parallax were measured on kscale1: 3 to 5.5 ms a frame if trees turn flat at 800 m; the user likes them.
+6. Small: rivers end bluntly where their water begins (a painted stream bed could hide it); hills of 170 to 260 m 5 to 15 km from the space center, where rivers are turned aside; a few rivers end in small lakes; the one tiny joke
+   stretch of fjords on the equator and the biome "Cornfield" (`notes/worlds.md`) are not built.
+
+**Traps paid**
+- **Look at the finished result, not at a stage before it.** Cliffs had lifted the space center to 120 m behind a rim, and only the fine ground showed it; rain had flattened the jungle belt, fjords had cut into the ice cap, and only the whole globe showed it.
+- A rule must read the same land that is built. Rules on stock's heights agreed with our ground at 0.29.
+- Water is what lies below sea level in stock's height map; its biome map paints the shallows as Shores (4.5 % of the globe).
+- Tune simulations on Earth, never on Kerbin: a wind that turned the wrong way round showed at once there (the tuner pushed it to zero).
+- Several `view.py` at once overwrote each other's scratch files (garbled picture, failed run); they carry the process id now. `whole.py` still must run alone.
+- `moveBiomes.py freeze` refuses while the final map exists. Don't delete that map: every later step is built on it.
+- `logs/` is not in git: `logs/procKerbin/whole/` (7 GB) and `logs/stockMaps/Kerbin/` (stock's maps, from `stockMaps.py` and `stockBiomes.py`) are needed to build and view.
 
 ## 2026-12-24: the Mun's mesh at level 12 -- installed in the live game, rocks not seen yet
 - User, after the measurement below: "just install it." `LEVEL` in `tools/munpqs/export.py` writes it into `MiniSystemMun.cfg`: `Preset` nodes for Kopernicus and `spawnChance / 64` for the rocks.
@@ -75,9 +107,6 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
   in the mod.
 - Waiting for the user: whether Vall takes Eeloo's cracks, and a giant volcano on Duna above the height limit.
 
-## 2026-12-23: erosion-like noise for Kerbin -- offline prototype, user has not judged it
-- `notes/erosionNoise.md`; pictures in `logs/erosion/`. If the user likes it: Kerbin's eroded height map, then a PQSMod with the same plumbing as the Mun's.
-
 ## 2026-12-22: clouds -- all installed in the live game, user has not looked at any of it yet
 Method and numbers for each: `notes/visuals.md`.
 - **Duna's dust storms:** the tiny spots replaced by Mars-like storms, as the user asked. Seen on kscale1 from 600, 150 and 40 km. Undo: `backups/duna-dust-pre-mars/`.
@@ -92,7 +121,7 @@ Method and numbers for each: `notes/visuals.md`.
   equator, lon 61, a straight-edged dark patch on Kerbin's ground, not on every boot, with old and new maps: not looked into.
 
 ## 2026-12-19/22: x2.5 system, terrain, orbit maps, delta-v page -- installed (not confirmed by the user in game)
-- `verify.py` on mini0: 0 mismatches; `check.py` ALL OK. Live install and repo are identical (checked 2026-12-23).
+- `verify.py` on mini0: 0 mismatches; `check.py` ALL OK. Live install and repo are identical (checked 2026-12-25).
 - Delta-v page recomputed for x2.5 and pushed. Routed from Kerbin (direct + assists, m/s; unpatched in brackets): Mun 1720 (1134), Dres 5345 (2654), Eeloo 6034
   (2310), Duna 9846 (1656), Moho 10560 (3076), Jool 10909 (4793), Eve 11152 (2550). No pair is cheaper than unpatched.
 - Save and settings from before: `backups/pre-2p5-20261219/`. Vessels in flight from older saves have wrong orbits.
@@ -108,9 +137,10 @@ Method and numbers for each: `notes/visuals.md`.
 - farmSync fails to rebuild trainer0/viz0 (another project's recipe: `GameData/ContractPacks/GAP` missing).
 
 ## Open, in order
+0. Kerbin: its own list, above.
 1. User's verdict on the new Mun in game.
 2. User's look at the clouds in game.
-3. **CommNet: the live `saves/default` still has `DSNModifier = 1` (checked 2026-12-23); the design wants 0.02**, so ground stations reach 50x too far there. Game
+3. **CommNet: the live `saves/default` still has `DSNModifier = 1` (checked 2026-12-25; the user was given the command); the design wants 0.02**, so ground stations reach 50x too far there. Game
    closed: `python3 tools/setDsn.py ~/KSP-Retooled/saves/default`. Never measured in flight.
 4. krpcLab's farm runs the current x2.5 patch, but its notes still describe x0.2: `~/krpcLab/{README,CLAUDE}.md`,
    `~/krpcLab/{testInstances/README,kspSim/CLAUDE}.md`, `~/kspfarm/README.md`, `~/.claude/docs/ksp.md`. Its pinned copy lacks the plugin (no effect: no

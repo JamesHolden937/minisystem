@@ -32,7 +32,7 @@ Started 2026-12-24. **Since 2026-12-25 there is one seamless Kerbin: `data/kerbi
 ## Make Kerbin: `tools/kerbin/make.sh` (7 min)
 Order: `climate.py` and `rivers.py` in turn twice (rain shapes the land, the land shapes the rain), `waves.py`, `planet.py` (coast and mountain rules), `whole.py all`, `checkWhole.py`. Then `region.py [places]` cuts squares out of the planet for
 `view.py` and `check.py`.
-- **One land.** `rivers.py` makes the planet-wide ground on a 4.6 km grid; every rule reads it (`ours()` in `planet.py`), and `whole.py` builds the detail to stand as high (agreement 0.95). Until 2026-12-25 rules read stock's heights (agreement with
+- **One land.** `rivers.py` makes the planet-wide ground on a 4.6 km grid; every rule reads it (`ours()` in `planet.py`), and `whole.py` builds the detail to stand as high (agreement 0.99, height ratio 1.03). Until 2026-12-25 rules read stock's heights (agreement with
   our own ground 0.29) and every square had its own ground: cliffs stood where our land was flat. Stock's heights are used for the coastline, for its great river, and as the starting shape before erosion, so that the great divides stay.
 - **One chance.** `chance.py`: noise that belongs to the place on the globe, the same in every square and on every grid.
 
@@ -62,16 +62,16 @@ Order: `climate.py` and `rivers.py` in turn twice (rain shapes the land, the lan
 .venv/bin/python tools/kerbin/climate.py tune    # looks for better knobs, on Earth only (SEED, GRID, ROUNDS)
 ```
 - **Simulation:** water evaporates from the sea (and from land that got rain), winds carry it, it falls where air is nearly full, where it climbs, where winds meet. Winds from Kerbin's size and day: trade winds to 34 deg,
-  westerlies to 65, highs over the oceans that make west coasts dry and east coasts wet. No tilt, so the rain belt stays at the equator (it wanders up to 7 deg with the weather [P]).
+  westerlies to 65, highs over the oceans that make west coasts dry and east coasts wet. No tilt, so the rain belt stays at the equator (it wanders up to 9 deg with the weather [P]).
 - **Tested on Earth**, where it was tuned: Sahara, Namib, Atacama, Gobi, Amazon come out in place. Single places are off by a typical factor of 3.2, half of them within a factor of 2, rank agreement 0.71 (a guess from latitude alone,
   fitted to the same places: 3.8, 38 %). Worst: India, whose rain comes from seasons, which Kerbin lacks. Trust the pattern, not a number. The measured values are from memory, rounded.
 - **Kerbin:** wet belt within some 8 deg of the equator (the space center is in it), dry from 15 to 40 deg, wet again from 45 to 65 deg.
-- **Biomes and climate** now mostly agree, since the biomes moved. Rain is still held inside what a biome needs to look as it does (`RANGE`), mostly a floor of 500 mm for grassland: Kerbin is greener than Earth.
+- **Biomes and climate** now mostly agree, since the biomes moved. Rain is still held inside what a biome needs to look as it does (`RANGE`), mostly a floor of 500 mm for grassland (43 % of the land unchanged, 51 % raised, 6 % lowered): Kerbin is greener than Earth. The moved deserts are drier than 94 %, the badlands than 88 % of the other land within 25 deg of the equator.
 - The rain belt's middle wanders by several degrees from meridian to meridian (`lean`), or its edges run through the continents like ruler lines.
 - **Snow** lies where more falls than melts (4 mm a day per degree, counting the warm hours of each day). So wet mountains are white lower down: at the equator from 3.6 km in the wettest tenth, 4.1 in the driest; 30 deg 2.9 and 3.2;
-  60 deg 1.6 and 1.9. 9 % of the land. West of the space center from 3.7 km. Stock's ice biomes are ice whatever the rain.
+  60 deg 1.5 and 1.9. 10 % of the land. West of the space center from 3.6 km. Stock's ice biomes are ice whatever the rain.
 - **Trees** need rain against evaporation (none under 0.3 of it, closed woods from 1.0; Holdridge's life zones), a daily mean above 5.5 C, and air of 0.67 to 0.80 kg/m3 (none to full; Earth's highest trees and closed woods). On Kerbin
-  the cold ends them first at every latitude (3.3 km at the equator, 1.9 at 30 deg, 0.5 at 60); thin air only thins the woods above 2.9 km near the equator. Woods could cover 41 % of the land.
+  the cold ends them first at every latitude (3.3 km at the equator, 1.9 at 30 deg, 0.5 at 60); thin air only thins the woods above 2.9 km near the equator. Woods could cover 42 % of the land.
 - In the viewer: closed woods where wet, lighter grass with single trees where dry, no hard border.
 
 ## What stands where: `tools/kerbin/{air,waves,planet}.py` (2026-12-25) [P: every rule]
@@ -97,28 +97,28 @@ shore, spread 60 km along by the waves; rank). All averaged along the shore; a k
 | high land, little sand | drowned river valleys | cliffs |
 
 - **Why sand** [U, 2026-12-25, about cliffs at the space center: "seems quite out of place. wouldn't strip islands feel better?"]: without it the rule put cliffs there, because stock's land behind is high (our own is not). And that coast gets more river sand
-  than 95 % of all (4000 mm of rain, mountains 100 km behind), and sand in front of a coast keeps the waves off the rock. Like Guatemala's Pacific coast. Only the steepest few per cent of coasts stay rock in spite of sand.
+  than 94 % of all (4000 mm of rain, mountains 100 km behind), and sand in front of a coast keeps the waves off the rock. Like Guatemala's Pacific coast. Only the steepest few per cent of coasts stay rock in spite of sand.
 - Overruled by stock's ice (ice front), by a river of more than 15 km3 a year (simulated rain less evaporation) into sheltered water (delta), and by cold (ice reached the sea in an ice age 10 K colder: beyond about 60 deg):
   hills become fjords, low land a thousand islands.
 - **Waves** (`waves.py`): from every shore point 36 rays run out over open water; along each the simulated wind that blows towards the shore raises waves by the usual growth law, far swell runs on and fades. Set on the real Earth:
-  35 coasts, typical error 0.40 m, correlation 0.84 (known values from memory, rounded). Kerbin: half its coasts under 0.47 m, highest 1.5; its seas are small. All coasts of Earth simulated the same way: 0.65.
+  35 coasts, typical error 0.40 m, correlation 0.84 (known values from memory, rounded). Kerbin: half its coasts under 0.43 m, highest 1.6; its seas are small. All coasts of Earth simulated the same way: 0.65.
 - **Look at the finished ground, not only the 576 m map** (`check.py` does now): cliff walls had lifted all land behind them, the space center to 120 m behind a 146 m rim, and no overview picture showed it.
-- Shares of the shore: `planet.py` prints them (quiet 21 %, strip islands 17, coves 13, drowned valleys 12, straight 10, ice front 8, low islands 6, cliffs 5, fjords 4, deltas 4).
+- Shares of the shore: `planet.py` prints them (drowned valleys 18 %, quiet 17, strip islands 14, coves 11, straight 10, cliffs 8, ice front 8, low islands 6, fjords 4, deltas 4).
 - **In the ground:** every kind of shore that the rules put near a place is worked out by `shores.py`, then blended by nearest shore over 11 km (`rules()` in `region.py`). Cliffs grow with the land behind, 40 to 400 m. Deltas: one rounded fan per
   great river, sized by its water. Drowned valleys and fjords: long and wide where a large river comes down, short and narrow at small ones; none in the polar ice. Samples stand where a kind is purest on a mainland.
 - **The space center** [U, 2026-12-25: "what happens if you don't hand shape space center coast, I'm fine with that"]: nothing of its shore is shaped by hand any more. By rule: strip islands
-  and lagoons in front of it and for 250 km to the north, a long straight beach to the south; a river winds into the lagoon some 30 km north. Forced: level ground at 64 m within 2.4 km, fading out by 6.5; and stock's shore is
-  moved out there **before** the coast is built (`move` in `region.py`), so that it ends up over 5 km off and the lagoon forms in front of it; moved afterwards, it filled the lagoon in.
+  and lagoons in front of it and in stretches along the whole coast north and south, long beaches between; a river winds into the lagoon some 30 km north. Forced: level ground at 64 m within 2.4 km, fading out by 6.5; and stock's shore is
+  moved out there **before** the coast is built (`move` in `region.py`), by 17.5 km, so that it ends up 5.6 km off and the lagoon forms in front of it; moved afterwards, it filled the lagoon in.
   Two of stock's small islands (one with the old airfield) are put back because the smoothing would lose them; islands under 1500 km2 keep their own shape everywhere, or the strip recipe lays bars round them.
 - **In the live game the space center stands on a flat square of about 15 km, a peninsula** (measured on mini0, `tools/farm/kscGround.py`, `logs/procKerbin/spaceCenterShore.png`): the game stamps a height picture there (`MapDecalTangent`
   "KSC", radius 7500, in TPR's `03_Kerbin.cfg`), on top of a small boxy cape in stock's own map. **When our Kerbin goes into the game that stamp must go or shrink**, or the square comes back.
 
 **Rivers: one network for the whole planet** (`tools/kerbin/rivers.{py,cpp}`, 2026-12-25; 30 s) [U: "yes, but your rivers look very straight and geometric right now", to more rivers than stock, stock's kept]
-- **Which places are rivers:** runoff (simulated rain less evaporation) runs over land that keeps rising by biome, and the water wears it down until valleys stand (stream power, 2048 x 1024). Traced from 4 km3 a year up: 239 reach the sea,
-  62 of them with over 15 km3; 69,000 km in all. A swell of hard rock turns rivers away from the space center: none within 25 km.
+- **Which places are rivers:** runoff (simulated rain less evaporation) runs over land that keeps rising by biome, and the water wears it down until valleys stand (stream power, 2048 x 1024). Traced from 4 km3 a year up: 250 reach the sea,
+  64 of them with over 15 km3; 76,000 km in all. A swell of hard rock turns rivers away from the space center: none within 25 km.
 - **Stock's great river** in the northwest (over 1000 km, 40 N, 155 to 136 W) stays: its channel starts at sea level, so the water finds it; 92 % of stock's long river length has ours within 9 km. The "river" in the southeast (28 S, 78 E) is a
   chain of long lakes in stock's height map and stays that.
-- **Water only at sea level** (KSP): rivers under 8 km3 a year hold none; from 22 km3 they are cut down as far up as they would run under 34 m. 15,000 km hold water, 3200 of it stock's. Above that the bed is a green valley floor.
+- **Water only at sea level** (KSP): rivers under 8 km3 a year hold none; from 22 km3 they are cut down as far up as they would run under 34 m. 14,000 km hold water, 2900 of it stock's. Above that the bed is a green valley floor.
 - **Shape:** traced cells are smoothed, moved by noise that depends on the place only (so junctions stay joined), and given meanders of about 11 widths where the ground is flat. Directions within 3 deg of the grid's eight: 13 %, as chance
   gives. Length against the straight line over 50 km: 1.5 (Earth's mostly 1.1 to 2). Half width 0.42 to 1.1 km: a bit over real, a 576 m pixel cannot hold less.
 - **In the ground** (`streams()` in `region.py`): rivers with water are arms of the sea with green banks, and wind on to our shore where it lies further out than stock's; above, the eroded land drains into the given bed. `check.py`: unbroken from pixel to pixel.
@@ -130,7 +130,7 @@ shore, spread 60 km along by the waves; rank). All averaged along the shore; a k
 **Mountains: origin x carving.** Origin gives the plan (which way ridges run, where the steep side is), climate gives the shapes cut into it.
 - Origin, one per range (102 ranges of stock's mountain biome), from its shape and its distance to water: under 3500 km2: lone mountain; within 150 km of a gulf or strait: tilted blocks, steep towards the water (a young
   rift); within 260 km of the open sea and longish: coast range with volcanoes in a row; long and inland: folded ranges, parallel ridges; else a high massif. Highlands with no range near: old worn hills. Deserts and
-  badlands: table mountains and canyons. Share of the high and dry land: folds 19 %, worn 20, tables 20, blocks 12, massifs 12, volcanoes 10, lone 6.
+  badlands: table mountains and canyons. Share of the high and dry land: blocks 24 %, worn 21, folds 17, tables 16, volcanoes 8, massifs 7, lone 7.
 - Carving [P, not built]: above the ice age's snow line (2.9 km at the equator, 1.4 at 30 deg, 0.7 at 50, the sea at 60) sharp peaks, round-headed bowls, wide U valleys; below it rivers cut V valleys; dry land keeps bare steps.
 - Limits: stock's ranges are mostly stubby (median 1.8 times as long as wide), so the origins are a reading of its shapes, not a reconstruction of real plates. Thresholds chosen so that no kind takes over.
 - **Not built yet:** the ground still has one kind of mountain everywhere.
