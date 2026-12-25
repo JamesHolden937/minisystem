@@ -5,6 +5,10 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 
 **Next step: the user looks at the Mun in the game** and says what to change. Rules for every body: `notes/procPlanets.md`, "Size of features" (now also: heights a bit over real).
 
+## 2026-12-24: flowchart of how the Mun is generated
+- User asked for it: every step's inputs, settings and measured outputs. `logs/procMun/munPipeline.html` (not in git), also published as a private artifact, "How the Mun is made".
+- A snapshot of the fourth version: it does not follow later changes to `procMun.py` or `craterLayer.h`.
+
 ## 2026-12-24: our own Mun, fourth version -- installed in the live game, tested on kscale1
 - User: "I think we should probably have a rule that relief should be a bit higher than realistic ... if agree, re-generate the mun based on that principle." Agreed; rule and reasons are in
   `procPlanets.md`, numbers in `notes/mun.md` ("Sizes and battering"). Same places as the third version; mountains and basin walls taller, highest point 16.0 km (was 14.1), slopes unchanged.

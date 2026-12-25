@@ -32,7 +32,7 @@ Big craters in the stock map (lat, lon, read by eye): 14, -111; 64, -57; -40, -9
 .venv/bin/python tools/renderBody.py Mun F WHAT            # -> WHAT.png beside F: sides, thumbs, compare, shine, slopes,
                                                            #    close LAT LON KM, ground LAT LON HEADING ALT
 ```
-Two runs agree to 0.4 m (the GPU adds in no fixed order). The preview has cast shadows but no ground textures, and Parallax's light formula without Deferred: the live game's differs (`visuals.md`, "Gloss").
+Two runs agree to 0.4 m within 80 degrees of latitude (the GPU adds in no fixed order); nearer the poles single pixels differ by up to 190 m, 0.3 % of the map's pixels by over 1 m (three runs, 2026-12-24). The preview has cast shadows but no ground textures, and Parallax's light formula without Deferred: the live game's differs (`visuals.md`, "Gloss").
 
 How it is made, oldest first (each step reads what the earlier ones left):
 - Broad swells, then great basins, worn craters (`BATTERED`) and old craters interleaved, with a little dust creep (`CREEP`) between the stages.
