@@ -7,8 +7,9 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 
 ## 2026-12-25: Kerbin, nothing placed by hand any more -- offline, waiting for the user's verdict
 - User: "we probably shouldn't be hand placing anything, except for the stock height map and biome map as reference. Everything else should be logically generated." Done as a planet-wide map: coast kinds, mountain origins,
-  snow, all from causes. Rules, numbers, limits: `notes/kerbin.md`, "What stands where". `logs/procKerbin/planet{Coast,Mountains,Snow}.png`, `belts.png`.
-- **Asked, no answer yet:** may Kerbin's latitude temperature curve be made milder in the game? Its own curve puts snow on all land beyond 45 deg.
+  all from causes. Rules, numbers, limits: `notes/kerbin.md`, "What stands where". `logs/procKerbin/planet{Coast,Mountains}.png`.
+- **Climate simulated** (user's idea: snow and trees from humidity, trees also from air density): `notes/kerbin.md`, "Climate". `logs/procKerbin/climate.png`, `map.png`, `shoreViews.png`. Tuned and tested on the real Earth.
+- **Kerbin's middle latitudes are milder in the game** (user agreed): `MiniSystemAir.cfg`, checked on mini0, installed in the live game, not flown. Undo: delete it. krpcLab's pinned copy does not have it.
 - **Next:** build the mountain kinds as samples (as the coast kinds were), let `region.py` read its kinds from `planet.npz`, cliff height by the land behind it. Laythe waits ("Let's work on kerbin first").
 
 ## 2026-12-24: Kerbin is the next body -- built offline only, waiting for the user's verdict

@@ -9,7 +9,7 @@ Started 2026-12-24. **The space center region, eight samples of coast and a plan
 - "I don't think we should calm the planet too much, I think material and greenery give the nursury feel. it is a game, and flat reads as boring, not peaceful". So: innocent through colour, plants and
   ground materials, not through flat land.
 - "keep stock's biome layout, but overhaul all the biomes".
-- "I think blending biomes better than stock would be nice". The user also asked whether there should be snow; [P]: yes, on high peaks and in the polar biomes only.
+- "I think blending biomes better than stock would be nice". The user also asked whether there should be snow; decided by the climate, below.
 - "kerbin is super important to get right. it should be an absolutely stunning gorgeous home, yet feel a bit to simple for our grand ambitions. and make it recognizably stock kerbin".
 - Coast: "we have an entire planet so we should do all sorts of coastline. straight coastlines, fjords, weird gulf of mexico strip of islands thing, and other things". Then: "we have thouosands of kilos of
   coastline, don't cram it all here. do what makes sense here". So: one kind per long stretch, each where stock's map already hints at it; the space center keeps a plain coast.
@@ -22,19 +22,38 @@ Started 2026-12-24. **The space center region, eight samples of coast and a plan
   asked for them: the plain coast within 25 km of the space center, one tiny stretch of fjords on the equator.
 - "Let's work on kerbin first" (before Laythe).
 
+- Climate [2026-12-25]: "snow needs humidity too. Also you could place trees based on air density and humidity. you could probably simulate humidity yourself."
+
+## Climate: `tools/kerbin/climate.py` (2026-12-25) [U: the idea; P: the rules]
+```
+.venv/bin/python tools/kerbin/climate.py         # 10 s: climate.npz (rain, humidity, snow line, tree line, woods; 9 km a pixel), climate.png. Before planet.py and view.py, which read it
+.venv/bin/python tools/kerbin/climate.py earth   # the same simulation on the real Earth, against measured rain at 52 places
+.venv/bin/python tools/kerbin/climate.py tune    # looks for better knobs, on Earth only (SEED, GRID, ROUNDS)
+```
+- **Simulation:** water evaporates from the sea (and from land that got rain), winds carry it, it falls where air is nearly full, where it climbs, where winds meet. Winds from Kerbin's size and day: trade winds to 34 deg,
+  westerlies to 65, highs over the oceans that make west coasts dry and east coasts wet. No tilt, so the rain belt stays at the equator (it wanders up to 7 deg with the weather [P]).
+- **Tested on Earth**, where it was tuned: Sahara, Namib, Atacama, Gobi, Amazon come out in place. Single places are off by a typical factor of 3.2, half of them within a factor of 2, rank agreement 0.71 (a guess from latitude alone,
+  fitted to the same places: 3.8, 38 %). Worst: India, whose rain comes from seasons, which Kerbin lacks. Trust the pattern, not a number. The measured values are from memory, rounded.
+- **Kerbin:** wet belt within some 8 deg of the equator (the space center is in it), dry from 15 to 40 deg, wet again from 45 to 65 deg.
+- **Stock's biomes win** where they disagree: rain is held inside what each biome needs to look as it does (`RANGE`), which leaves 41 % of the land as simulated, raises 50 %, lowers 9 %. Raised: stock's grassland at 20 to 40 deg, where
+  the simulation gives 100 to 250 mm. Lowered: **stock's big desert lies in the rain belt**, no physics here explains it. Its badlands do fit (drier than 74 % of the other land near the equator).
+- **Snow** lies where more falls than melts (4 mm a day per degree, counting the warm hours of each day). So wet mountains are white lower down: at the equator from 3.6 km in the wettest tenth, 4.1 in the driest; 30 deg 2.9 and 3.2;
+  60 deg 1.6 and 1.9. 9 % of the land. West of the space center from 3.7 km. Stock's ice biomes are ice whatever the rain.
+- **Trees** need rain against evaporation (none under 0.3 of it, closed woods from 1.0; Holdridge's life zones), a daily mean above 5.5 C, and air of 0.67 to 0.80 kg/m3 (none to full; Earth's highest trees and closed woods). On Kerbin
+  the cold ends them first at every latitude (3.3 km at the equator, 1.9 at 30 deg, 0.5 at 60); thin air only thins the woods above 2.9 km near the equator. Woods could cover 41 % of the land.
+- In the viewer: closed woods where wet, lighter grass with single trees where dry, no hard border.
+- To do: green banks along rivers through dry land (the delta at 20, -39 is dry grass now).
+
 ## What stands where: `tools/kerbin/{air,planet}.py` (2026-12-25) [P: every rule]
 ```
 .venv/bin/python tools/kerbin/air.py        # the thermometer: temperature, tree line, snow line by latitude
-.venv/bin/python tools/kerbin/planet.py     # 5 s: planet.npz (kind of coast and of mountain for every pixel, ridge direction, rivers), planet{Coast,Mountains,Snow}.png
-python3 tools/farm/airTemp.py               # 1 min: reads the curves out of the game again -> data/live/airTemp.txt
+.venv/bin/python tools/kerbin/planet.py     # 5 s: planet.npz (kind of coast and of mountain for every pixel, ridge direction, rivers), planet{Coast,Mountains}.png. After climate.py
+python3 tools/farm/airTemp.py [check]       # 1 min: reads the curves out of the game again -> data/live/airTemp.txt; check: is our milder curve in the game as designed
 ```
-**Snow and trees follow the game's own air temperature.** No tilt, so no seasons: the daily mean is the whole climate. Snow stays below 0 C, trees grow above 5.5 C.
-- As the game has it: 36.5 C at the equator's sea level, freezing at 3.9 km there; at sea level it freezes at 45 deg already, -11 C at 60 deg. Stock is green to 70 deg. So the game's curve would put snow on **all**
-  land between 45 and 70 deg (35 % of all land); stock's thermometer and stock's map contradict each other.
-- [P, asked 2026-12-25, no answer yet] Change the game's latitude curve (`bias()` in `air.py`): the same to 30 deg and at the pole, milder between, 0 C at sea level at 72 deg. Then snow lies on 11 % of the land, 8 % between
-  45 and 70 deg, and thermometer, snow and biomes agree. Side effect: warmer air is thinner, up to about 7 % less dense at sea level near 60 to 70 deg; nothing changes within 30 deg of the equator.
-- Snow line / tree line in m: equator 3883 / 3343, 30 deg 2570 / 1929, 50 deg 1930 / 1256, 60 deg 1233 / 541. The viewer uses them. Round the space center snow lies on 0.24 % of the land instead of 1.4 % (2.9 km before):
-  white tops, woods up to 3.3 km. Before and after: `logs/procKerbin/belts.png`.
+**Temperature.** The game's own curves; no tilt, so no seasons: the daily mean is the whole climate.
+- As the game had it: 36.5 C at the equator's sea level, freezing at 3.9 km there; at sea level it froze at 45 deg already, -11 C at 60 deg, while stock is green to 70 deg: all land between 45 and 70 deg would be white.
+- **Milder middle latitudes, in the game** [U, 2026-12-25: "sure, we could mild out the middle latitudes"]: `GameData/MiniSystem/MiniSystemAir.cfg`, written by `air.py cfg`; the same up to 30 deg and at the pole, 0 C at sea level
+  at 72 deg. Air there is up to 7.6 % thinner (at 55 deg). Checked on mini0 (`airTemp.py check`): within 0.1 K of the design, no other curve of any body changed. Installed in the live game; not flown. Undo: delete the file.
 
 **Coast: two questions, two overrules.** How high is the land behind (mean stock height within 30 km), how hard do the waves work (open water in each direction, wind of that latitude; the trade winds end at 34 deg, from
 Kerbin's size and 9 h day). Both as ranks among all coasts, averaged over 30 km of shore; a kind then holds for a stretch.
@@ -45,8 +64,8 @@ Kerbin's size and 9 h day). Both as ranks among all coasts, averaged over 30 km 
 | hills | drowned river valleys | coves and headlands |
 | high land | drowned river valleys | cliffs |
 
-- Overruled by cold (ice reached the sea in an ice age 10 K colder: beyond about 60 deg): hills become fjords, low land a thousand islands. And by a river that drains over 40,000 km2 into sheltered water: a delta.
-- Shares of the shore: drowned valleys 23 %, coves 14, cliffs 13, quiet 12, ice front 10, strip islands 9, fjords 5, deltas 5, straight 5, low islands 4. Earth, from an unconfirmed summary of Nyberg et al. 2025:
+- Overruled by cold (ice reached the sea in an ice age 10 K colder: beyond about 60 deg): hills become fjords, low land a thousand islands. And by a river of more than 15 km3 a year (simulated rain less evaporation) into sheltered water: a delta.
+- Shares of the shore: drowned valleys 25 %, cliffs 14, coves 13, quiet 12, ice front 10, strip islands 9, fjords 5, straight 5, deltas 4, low islands 4. Earth, from an unconfirmed summary of Nyberg et al. 2025:
   rocky 61, long beaches 18, strip islands 5, deltas 4.
 - Against the samples placed by hand: fjords, delta, cliffs, low islands and drowned valleys come out the same. **Strip islands (51, 108) and the straight beach (4, 17.5) were wrong places**: high land behind an open sea,
   so cliffs. The rules have no ring islands (they belong to Laythe).

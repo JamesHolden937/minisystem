@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The whole of Kerbin, offline: which coast, which mountains and how much snow stand where, worked out from causes. Nothing is placed by hand.
+"""The whole of Kerbin, offline: which coast and which mountains stand where, worked out from causes (rain, snow and woods: climate.py, run it first). Nothing is placed by hand.
 
-  .venv/bin/python tools/kerbin/planet.py     -> logs/procKerbin/planet.npz (rows from north, columns from longitude -180, 4.6 km a pixel at the equator) and planet{Coast,Mountains,Snow}.png
+  .venv/bin/python tools/kerbin/planet.py     -> logs/procKerbin/planet.npz (rows from north, columns from longitude -180, 4.6 km a pixel at the equator) and planet{Coast,Mountains}.png
 In: stock's height and biome maps (tools/stockMaps.py, stockBiomes.py) and the game's own air temperatures (air.py). Rules and reasons: notes/kerbin.md, "What stands where"."""
 import os
 import subprocess
@@ -96,7 +96,7 @@ def load():
     h = K.turned(np.load(f"{K.ROOT}/logs/stockMaps/Kerbin/map.npz")["height"])                                 # 4096 x 8192, m, already x2.5
     b = np.load(f"{K.ROOT}/logs/stockMaps/Kerbin/biomes.npz")
     n = [str(s) for s in b["names"]]
-    part = {s: cp.asarray((b["index"] == n.index(s)).astype(np.float32).reshape(H, 2, W, 2).mean((1, 3))) for s in n}
+    part = {s: cp.asarray((b["index"] == n.index(s)).astype(np.float32).reshape(1024, 2, 2048, 2).mean((1, 3))) for s in n}
     return cp.asarray(h, cp.float32), part
 
 
@@ -138,7 +138,7 @@ def shores(high, part, h, sea, river):
     out["cold"] = cp.asarray(warmth(cp.asnumpy(la)), cp.float32)
     out["ice"] = sum(blur(part[k], 25) for k in ("Ice Caps", "Northern Ice Shelf", "Southern Ice Shelf"))[y, x]
     # the river that matters: the greatest whose fan reaches here; a fan's radius grows with the root of the water
-    mouth = (river > 40e3) & sea
+    mouth = (river > 15e3) & sea                                       # 15 km3 of water a year, like the Ebro: enough to build a delta
     my, mx, MP = points(mouth)
     size = river[my, mx]; fanr = 28 * cp.sqrt(size / 1e5)
     out["river"] = cp.zeros(len(y), cp.float32)
@@ -273,8 +273,12 @@ def main():
     small, _ = bodies(~land); land |= small < 300
     sea = ~land
     h = cp.where(land, cp.maximum(h, 5), cp.minimum(h, -5))
-    # rivers: every biome gives water, the dry ones hardly any
-    rain = sum(part[k] * v for k, v in dict(Grasslands=1, Highlands=1.2, Mountains=1.4, Shores=1, Deserts=.05, Badlands=.12, Tundra=.4).items()) * AREA
+    # rivers: what the simulated rain leaves after evaporation (Budyko), in units of a metre a year
+    if not os.path.exists(f"{OUT}/climate.npz"):
+        sys.exit("run climate.py first")
+    c = {k: cp.asarray(np.repeat(np.repeat(v, 2, 0), 2, 1)) for k, v in np.load(f"{OUT}/climate.npz").items() if k == "rain"}
+    need = 58.93 * cp.asarray(np.clip(warmth(lat[:, None], np.maximum(cp.asnumpy(h), 0) * .33), 1, 30), cp.float32)
+    rain = c["rain"] * cp.exp(-need / cp.maximum(c["rain"], 1)) / 1000 * AREA
     os.makedirs(f"{OUT}/tmp", exist_ok=True)
     exe = f"{OUT}/flow"
     if not os.path.exists(exe) or os.path.getmtime(exe) < os.path.getmtime(f"{HERE}/flow.cpp"):
@@ -317,26 +321,6 @@ def main():
         near_ = cp.asnumpy(cp.bincount(kind[(P @ P[i]) > np.cos(150 / R)], minlength=len(COAST)))
         o = np.argsort(-near_)
         print(f"  {k:9} {v[0]:6.1f} {v[1]:6.1f}  rule: {COAST[int(kind[i])]:9} within 150 km: " + ", ".join(f"{COAST[j]} {near_[j] / near_.sum():.0%}" for j in o[:3] if near_[j]) + f"   hill {float(ranks['hill'][i]):.2f} wave {float(ranks['wave'][i]):.2f} deep {float(ranks['deep'][i]):.2f} {float(c['cold'][i]):.0f} C")
-    snow(h, part, sea)
-
-
-def snow(h, part, sea):
-    """Where snow lies: with the game's own temperatures, and with ours. Heights: stock's shrunk to real mountains."""
-    tint = dict(Grasslands=(93, 148, 58), Highlands=(78, 119, 62), Mountains=(120, 112, 100), Shores=(150, 165, 95), Deserts=(221, 203, 153), Badlands=(190, 120, 80), Tundra=(140, 140, 105), Water=(24, 51, 94))
-    tint.update({k: (120, 125, 120) for k in ("Ice Caps", "Northern Ice Shelf", "Southern Ice Shelf")})
-    c = sum(part[k][None] * cp.asarray(v, cp.float32)[:, None, None] / 255 for k, v in tint.items())
-    z, land = cp.maximum(h, 0) * .33, ~sea
-    c = c * cp.where(land, ground(h, sea)[0] / .74, 1)
-    both = []
-    wobble = cp.asnumpy(blur(cp.asarray(np.random.default_rng(3).normal(size=(H, W)), cp.float32), 14)) * 5
-    for stock in (True, False):
-        k = cp.asarray(step(cp.float32(1.2), cp.float32(-1.2), cp.asarray(warmth(lat[:, None], cp.asnumpy(z), stock=stock) + wobble, cp.float32))) * land
-        print(f"snow on {float((k * AREA).sum() / (land * AREA).sum()):.0%} of the land with {'the game' if stock else 'our milder'} curve; between 45 and 70 deg on {float((k * AREA)[abs(lat) < 70][abs(lat[abs(lat) < 70]) > 45].sum() / (land * AREA)[abs(lat) < 70][abs(lat[abs(lat) < 70]) > 45].sum()):.0%}")
-        both.append((c + (cp.asarray([.93, .95, .98])[:, None, None] - c) * k).reshape(3, H // 2, 2, W // 2, 2).mean((2, 4)))
-    im = Image.new("RGB", (W, H // 2 + 50), (24, 26, 30)); g = ImageDraw.Draw(im)
-    for i, (q, t) in enumerate(zip(both, ("Snow at the game's own temperatures", "The same with milder middle latitudes"))):
-        im.paste(Image.fromarray(cp.asnumpy((cp.clip(q, 0, 1) * 255).astype(cp.uint8).transpose(1, 2, 0))).resize((W // 2 - 6, H // 2)), (i * (W // 2 + 6), 50)); g.text((i * (W // 2 + 6) + 14, 9), t, font=F(26), fill=(240, 240, 240))
-    im.save(f"{OUT}/planetSnow.png")
 
 
 if __name__ == "__main__":

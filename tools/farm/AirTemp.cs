@@ -22,9 +22,10 @@ public class AirTemp : MonoBehaviour
         {
             if (!b.atmosphere) continue;
             s.AppendLine(b.bodyName + ",info,radius," + b.Radius.ToString("G9", C) + ",depth," + b.atmosphereDepth.ToString("G9", C) + ",seaLevel," + b.atmosphereTemperatureSeaLevel.ToString("G6", C)
-                + ",useCurve," + b.atmosphereUseTemperatureCurve + ",normalized," + b.atmosphereTemperatureCurveIsNormalized);
+                + ",useCurve," + b.atmosphereUseTemperatureCurve + ",normalized," + b.atmosphereTemperatureCurveIsNormalized + ",molarMass," + b.atmosphereMolarMass.ToString("G6", C));
             float top = b.atmosphereTemperatureCurveIsNormalized ? 20000f / (float)b.atmosphereDepth : 20000f;     // to 20 km, a row every 100 m
             Row(s, b.bodyName, "height", b.atmosphereTemperatureCurve, 0, top, 200);
+            Row(s, b.bodyName, "pressure", b.atmospherePressureCurve, 0, b.atmospherePressureCurveIsNormalized ? top : 20000f, 200);     // kPa
             Row(s, b.bodyName, "sunMult", b.atmosphereTemperatureSunMultCurve, 0, 20000f, 200);
             Row(s, b.bodyName, "latBias", b.latitudeTemperatureBiasCurve, 0, 90, 90);                              // a value for every degree
             Row(s, b.bodyName, "latSunMult", b.latitudeTemperatureSunMultCurve, 0, 90, 90);
