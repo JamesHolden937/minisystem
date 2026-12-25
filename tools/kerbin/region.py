@@ -10,7 +10,7 @@ import sys
 
 import cupy as cp
 import numpy as np
-from cupyx.scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates, zoom
+from cupyx.scipy.ndimage import distance_transform_edt, gaussian_filter, label, map_coordinates, zoom
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -79,7 +79,10 @@ def inputs():
     d = d + (1 - rugged) * .5 * noise(9, 7) * step(8, 25, base)
     near = 1 - step(7, 20, base)                                        # the space center: a plain coast 5 km to the east, running a little east of north
     d = d * (1 - near) + near * (5.0 - x + .22 * y - .006 * y * y)
-    land = d > 0                                                        # drop specks of land and ponds, then measure the distance again
+    land = d > 0                                                        # drop specks of land and ponds under 13 km2, then measure the distance again
+    for _ in range(2):
+        k, _n = label(land)
+        land = ~(land & (cp.bincount(k.ravel()) >= 40)[k])              # twice inverted: land specks go first, then ponds
     f = soft((distance_transform_edt(land) - distance_transform_edt(~land)).astype(cp.float32) * px, .8)
     # biomes: stock's layout, borders wandering by a few km
     b = np.load(f"{ROOT}/logs/stockMaps/Kerbin/biomes.npz")
@@ -88,10 +91,40 @@ def inputs():
     for i, name in enumerate(b["names"]):
         if str(name) in BIOME:
             w[BIOME[str(name)]] += stock((b["index"] == i).astype(np.float32), wx, wy)
-    w = cp.stack([soft(k, 4.5 / px) for k in w])
-    w[S] *= 1 - step(6, 22, f)                                          # stock's shore strip becomes up to 45 km wide at x2.5
+    return x, y, f, rugged, spread(w, f, 4.5), w
+
+
+def spread(w, coast, km):
+    w = cp.stack([soft(k, km * 1e3 / DX) for k in w])
+    w[S] *= 1 - step(6, 22, coast)                                      # stock's shore strip becomes up to 45 km wide at x2.5
     w[G] += cp.maximum(1 - w.sum(0), 0)
-    return x, y, f, rugged, w / w.sum(0)
+    return w / w.sum(0)
+
+
+def settle(h, area, coast, raw):
+    """Biome borders that follow the finished ground, within about 15 km of stock's: heights go to the mountains and highlands, low wet valleys stay grassland, a desert reaches
+    into its neighbour over dry ground and stops at rivers. Also how dry each place is, 0 green .. 1 bare sand, which fades over a wide belt of steppe."""
+    z = cp.maximum(h, 0)
+    hill = soft(z, 1.5e3 / DX)
+    wet = soft(cp.clip(cp.log10(area / 1e6 + .3) / 2.6, 0, 1), 2.0)
+    b = spread(raw, coast, 7.5)
+    b[M] += .30 * step(2100, 2800, hill)                                # a high peak is a mountain wherever it stands
+    b[H] += .15 * step(1300, 1900, hill)
+    b = cp.log(b + 1e-4)
+    b[M] += cp.clip((hill - 1050) / 500, -1.3, 3)
+    b[H] += cp.clip((hill - 800) / 400, -1.2, .9)
+    b[G] += 1.2 * (wet - .4)
+    b[D] += 1.2 * cp.clip((350 - hill) / 250, -1.5, .8) - 2.0 * (wet - .4)
+    for i in range(7):
+        b[i] += .7 * noise(12, 200 + i, octaves=3)
+    b = cp.exp(1.5 * (b - b.max(0)))
+    b[S] *= 1 - step(6, 22, coast)
+    b = cp.stack([soft(k, .8) for k in b / b.sum(0)])
+    inland = 1 - raw[S] + 1e-3                                          # the shore strip is as dry as the land behind it
+    dry = sum(a * soft(raw[D] + raw[B], s * 1e3 / DX) / soft(inland, s * 1e3 / DX) for a, s in ((.4, 7.), (.6, 20.)))
+    dry = 1.12 * dry - .06
+    dry = cp.clip(dry + (.20 * noise(16, 210, octaves=3) - .50 * (wet - .4) - .10 * step(300, 900, hill)) * step(0, .2, dry) * (1 - step(.75, 1, dry)), 0, 1)
+    return b / b.sum(0), dry
 
 
 def erode(h, up, cap, creep, hard, sea, steps, dx):
@@ -108,7 +141,7 @@ def mean(a, k):
 
 
 def build():
-    x, y, coast, rugged, w = inputs()
+    x, y, coast, rugged, w, raw = inputs()
     mix = lambda v: (w * cp.asarray(v, cp.float32)[:, None, None]).sum(0)
     # uplift: the biome's ruggedness, uneven so that ranges have main crests and passes, and hill country has gaps between hills
     cut = mix(CUT) * cp.clip(1 + .55 * noise(38, 20) + .35 * noise(15, 21), .3, 2.0)
@@ -172,7 +205,8 @@ def build():
     h = cp.where(m > -400, h * (1 - k) + k * cp.where(m > 0, plain, h), h)
     r2 = ((x + HILL[0]) / 1.35) ** 2 + (y - HILL[1]) ** 2
     h = h + cp.where(m > 0, HILL[3] * cp.exp(-r2 / HILL[2] ** 2) * (1 + .18 * noise(1.6, 60)) + .30 * HILL[3] * cp.exp(-(((x + HILL[0] + 3.4) / 1.9) ** 2 + ((y - HILL[1] - 1.8) / 1.5) ** 2)), 0)
-    return dict(h=h, coast=coast, area=area, w=w, rugged=rugged)
+    w, dry = settle(h, area, coast, raw)
+    return dict(h=h, coast=coast, area=area, w=w, dry=dry, rugged=rugged)
 
 
 def rough(h, dx, name):

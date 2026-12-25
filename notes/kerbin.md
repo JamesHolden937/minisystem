@@ -9,6 +9,7 @@ Started 2026-12-24. **The space center region exists offline; nothing is in the 
 - "I don't think we should calm the planet too much, I think material and greenery give the nursury feel. it is a game, and flat reads as boring, not peaceful". So: innocent through colour, plants and
   ground materials, not through flat land.
 - "keep stock's biome layout, but overhaul all the biomes".
+- "I think blending biomes better than stock would be nice". The user also asked whether there should be snow; [P]: yes, on high peaks and in the polar biomes only.
 - Earlier: a bit greener than Earth, must please others too; tiny biome "Cornfield"; one stretch of fjords on the equator (`worlds.md`).
 
 ## What is there now
@@ -61,16 +62,22 @@ to be: the space center, beaches, river plains.
 ```
 .venv/bin/python tools/kerbin/region.py      # 20 s: height map at 576 m a pixel (what a 16k planet map holds), biome weights -> logs/procKerbin/region.npz
 .venv/bin/python tools/kerbin/check.py       # space center dry and level by the sea, stock's coast and biomes kept, relief; exit 0 = all kept
-.venv/bin/python tools/kerbin/view.py [name] # map, compare, ten views -> logs/procKerbin/<name>.png
+.venv/bin/python tools/kerbin/view.py [name] # map, compare, snow (with and without), eleven views, sheet -> logs/procKerbin/<name>.png
 ```
 - **How:** stock's coast (smoothed, then coves and capes of real size on rugged stretches, long beaches elsewhere) and stock's biomes (borders wander by a few km) set how fast the ground rises; rivers erode it
   on four grids, 4.6 km to 576 m (`erode.cpp`). Then flat valley floors, a few river mouths with real water, beaches, a pale shelf, the space center's plain at 64 m and a lone 400 m hill 14 km west of it.
   `ground.cpp` adds the fine recipes of `tools/erosion/biomes.h`: 88 million points in 2.5 s on 16 threads.
-- **Check:** 99.2 % of the map agrees with stock on land or sea, the new shore lies 1.4 km from stock's on average; 93.6 % of the land keeps its biome.
+- **Biome borders** (`settle()` in `region.py`, after the erosion): stock's layout blurred by 7.5 km, then high ground pulls towards mountains and highlands, wet valleys towards grassland, dry low ground
+  towards desert. 89.1 % of the land outside stock's shore strip keeps its biome (93.6 % before); 89 % of the land above 2.5 km is mountain biome (`check.py` asks for 85 and 80).
+- **Blending of materials** (`view.py`), never a cross-fade of two colours: plants of one biome reach into the next in patches (heather on tops, meadow in hollows). How dry a place is (`dry` in `region.npz`,
+  0 to 1) is a field of its own: meadow, then straw with single trees, then sand between tussocks, then dunes; the shore strip is as dry as the land behind it.
+- **Height belts in the mountains:** woods to about 1.75 km, meadows, more and more bare rock from 1.9 to 3 km, snow from about 2.9 km (1.4 % of the land here lies above that), lower in gullies, in patches at its
+  edge. Slope: snow thins from about 45 deg and is gone by about 55. For the whole planet [P]: the snow line falls towards the poles and meets the ground in the tundra and ice biomes.
+- **Check:** 99.2 % of the map agrees with stock on land or sea, the new shore lies 1.4 km from stock's on average; no ponds or islets under 13 km2 (one-pixel ponds used to dig funnels into the land).
 - **Relief, rms m by width** (<12, <24, <48, <96 km), same land: live game 139, 142, 174, 170; new 195, 118, 136, 131. So more small relief and less wide relief.
   Western range 290, 151, 192, 229 and 4.7 km high; the real Alps, measured the same way on the farm's 2.4 km Earth map, 233, 149, 129, 126
   and 3.5 km. Grass hills 50 km west of the space center 99, 56, 62, 74; Scotland 88, 44, 46, 46.
 - **What made it work:** a fixed random factor on each flow direction (else valleys run ruler-straight along the grid's diagonals); slope falling with drained area^0.58, not 0.5 (keeps the inland low while the
   hills stay lively); a mountain biome at 3 to 5 times the uplift of its surroundings, or the highest peaks end up in the highlands.
-- **Weak spots:** the first 10 km behind the coast are still quite level; some peaks over 4 km stand in grassland or highland (the biome map must follow the ground there); trees, flowers and colours exist only in
+- **Weak spots:** the first 10 km behind the coast are still quite level; trees, flowers and colours exist only in
   the viewer; the desert's dunes are faint.

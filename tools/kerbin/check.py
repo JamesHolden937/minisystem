@@ -6,7 +6,7 @@ import sys
 
 import cupy as cp
 import numpy as np
-from cupyx.scipy.ndimage import distance_transform_edt, gaussian_filter
+from cupyx.scipy.ndimage import distance_transform_edt, gaussian_filter, label
 
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 import earthCheck
@@ -43,6 +43,11 @@ for i, n in enumerate(b["names"]):
 k = (h > 0) & (s >= 0) & (s != K.S)
 same = float((mine == s)[I, I][k[I, I]].mean())
 row("stock's biomes", same > .85, f"{same:.1%} of the land outside stock's shore strip keeps its biome")
+high = h > 2500
+mount = float((mine == K.M)[high].mean())
+row("high ground is mountain biome", mount > .8, f"{mount:.0%} of the land above 2.5 km")
+small = [int((cp.bincount(label(m)[0].ravel())[1:] < 40).sum()) for m in (r["coast"] <= 0, r["coast"] > 0)]
+row("no specks", sum(small) == 0, f"{small[0]} ponds and {small[1]} islets under 13 km2")
 live = K.stock(K.turned(earthCheck.live()), x, y)
 print("\nrelief rms m over land in this region, by width:")
 for name, z in (("live game", live), ("new", h)):
