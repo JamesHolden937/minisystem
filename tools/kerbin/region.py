@@ -242,6 +242,9 @@ def build():
     x, y, coast, rugged, w, raw, more = inputs()
     none, home = cp.zeros((N, N), cp.float32), SITE == "ksc"
     high, deep_, shoal, wall = (more.get(k, none) for k in ("high", "deep", "shoal", "cliff"))
+    wall = wall * step(7, .8, coast)                                    # a cliff is an edge: the land behind it keeps its own height
+    if home:
+        wall = cp.minimum(wall, 52 + 400 * step(5, 24, cp.hypot(x, y)))  # and the space center looks out over the sea, not at a rim
     mix = lambda v: (w * cp.asarray(v, cp.float32)[:, None, None]).sum(0)
     # uplift: the biome's ruggedness, uneven so that ranges have main crests and passes, and hill country has gaps between hills
     cut = mix(CUT) * cp.clip(1 + .55 * noise(38, 20) + .35 * noise(15, 21), .3, 2.0)

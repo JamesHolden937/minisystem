@@ -48,6 +48,11 @@ mount = float((mine == K.M)[high].mean())
 row("high ground is mountain biome", mount > .8, f"{mount:.0%} of the land above 2.5 km")
 small = [int((cp.bincount(label(m)[0].ravel())[1:] < n).sum()) for m, n in ((r["coast"] <= 0, 14), (r["coast"] > 0, 3))]
 row("no specks", sum(small) == 0, f"{small[0]} ponds under 5 km2, {small[1]} islets under 1 km2")
+import view
+fine = view.World().patch(-3000, -3000, 600, 20., "check").get()         # the finished ground, 12 km square from 3 km west and south
+xx, yy = np.meshgrid((np.arange(600) + .5) * .02 - 3, (np.arange(600) + .5) * .02 - 3)
+pad, out = fine[np.hypot(xx, yy) < 2.2], fine[(abs(yy) < 1) & (xx > 0)]
+row("space center in the finished ground", 50 < pad.min() and pad.max() < 80 and out.max() < 80, f"{pad.min():.0f} to {pad.max():.0f} m within 2.2 km; highest between it and the sea to the east {out.max():.0f} m")
 flat = int(((h == 0) & (r["coast"] > 0)).sum())
 row("no ground at exactly sea level", flat == 0, f"{flat} pixels")
 live = K.stock(K.turned(earthCheck.live()), x, y)

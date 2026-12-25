@@ -20,6 +20,7 @@ OUT = f"{os.path.dirname(os.path.dirname(HERE))}/logs/procKerbin"
 FAR = (-430000., -290000., 9375, 64.)      # x0, y0, pixels, metres
 VIEWS = {
     "center": (4, -4, 0, 700, 296, -8, 58, 215, 38, "Over the space center's plain, looking west-northwest"),
+    "arrival": (15, -5, 0, 700, 290, -5, 58, 130, 40, "The space center's shore from 15 km out at sea"),
     "meadows": (-52.8, 23.5, 9, 45, 262, -7, 64, 205, 34, "Grasslands, 60 km west"),
     "woods": (-95, -95, 9, 60, 330, -7, 64, 215, 36, "Grasslands and woods below the southern range"),
     "highlands": (-215, 45, 12, 70, 40, -8, 64, 300, 32, "Highlands"),
