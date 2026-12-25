@@ -56,24 +56,29 @@ python3 tools/farm/airTemp.py [check]       # 1 min: reads the curves out of the
 - **Milder middle latitudes, in the game** [U, 2026-12-25: "sure, we could mild out the middle latitudes"]: `GameData/MiniSystem/MiniSystemAir.cfg`, written by `air.py cfg`; the same up to 30 deg and at the pole, 0 C at sea level
   at 72 deg. Air there is up to 7.6 % thinner (at 55 deg). Checked on mini0 (`airTemp.py check`): within 0.1 K of the design, no other curve of any body changed. Installed in the live game; not flown. Undo: delete the file.
 
-**Coast: two questions, two overrules.** How high is the land behind (mean stock height within 30 km, as a rank among all coasts), how high are the waves (`waves.py`, m), both averaged over 30 km of shore; a kind then holds for a stretch.
+**Coast: three questions, two overrules.** How high is the land behind (mean stock height within 30 km, as a rank among all coasts), how high are the waves (`waves.py`, m), how much sand do the rivers bring (water of all rivers per km of
+shore, simulated rain, spread 60 km along by the waves; rank). All averaged along the shore; a kind then holds for a stretch.
 
 | | waves under some 0.45 m | higher waves |
 |---|---|---|
-| low land | quiet gentle shore | shallow water: strip islands; deep: long straight beach |
-| hills | drowned river valleys | coves and headlands |
-| high land | drowned river valleys | cliffs |
+| low land, **or plenty of sand** (upper quarter or so) | quiet gentle shore | shallow water: strip islands; deep: long straight beach |
+| hills, little sand | drowned river valleys | coves and headlands |
+| high land, little sand | drowned river valleys | cliffs |
 
+- **Why sand** [U, 2026-12-25, about cliffs at the space center: "seems quite out of place. wouldn't strip islands feel better?"]: without it the rule put cliffs there, because stock's land behind is high. But that coast gets more river sand
+  than 95 % of all (4000 mm of rain, mountains 100 km behind), and sand in front of a coast keeps the waves off the rock. Like Guatemala's Pacific coast. Only the steepest few per cent of coasts stay rock in spite of sand.
+  Measures that do not help: width of the plain before the hills (stock has hills nearer here than at 84 % of coasts); stock's height agrees with our own ground behind the shore only at 0.40.
 - Overruled by stock's ice (ice front), by a river of more than 15 km3 a year (simulated rain less evaporation) into sheltered water (delta), and by cold (ice reached the sea in an ice age 10 K colder: beyond about 60 deg):
   hills become fjords, low land a thousand islands.
 - **Waves** (`waves.py`): from every shore point 36 rays run out over open water; along each the simulated wind that blows towards the shore raises waves by the usual growth law, far swell runs on and fades. Set on the real Earth:
   35 coasts, typical error 0.40 m, correlation 0.84 (known values from memory, rounded). Kerbin: half its coasts under 0.47 m, highest 1.5; its seas are small. All coasts of Earth simulated the same way: 0.65.
 - **Look at the finished ground, not only the 576 m map** (`check.py` does now): cliff walls had lifted all land behind them, the space center to 120 m behind a 146 m rim, and no overview picture showed it.
-- Shares of the shore: `planet.py` prints them (drowned valleys 25 %, coves 15, cliffs 12, strip islands 10, quiet 10, ice front 10, straight 6, fjords 5, deltas 4, low islands 4).
+- Shares of the shore: `planet.py` prints them (drowned valleys 19 %, quiet 15, straight 14, strip islands 13, ice front 10, coves 9, cliffs 7, fjords 5, deltas 4, low islands 4).
 - **The generator obeys these rules** (`rules()` in `region.py`, 2026-12-25): every kind of shore that the rules put in a square is worked out by `shores.py` for the whole square, then blended by nearest shore over 11 km. Cliffs grow with
   the land behind, 40 to 400 m. Deltas: one fan per great river, sized by its water, fed along the river's own way down. Samples stand where a kind is purest on a mainland (`samples` in `planet.npz`), not at chosen places.
-- **The space center** [U, 2026-12-25: "what happens if you don't hand shape space center coast, I'm fine with that"]: nothing of its shore is shaped by hand any more. By rule: white cliffs on both sides, 150 to 400 m beyond 25 km to the south, lower and broken by beaches to the north, strip island and
-  lagoon 160 km north-northeast, drowned valleys on the west coast. Three things are still forced: level ground at 64 m within 2.4 km, fading out by 6.5; cliffs no higher than that ground within 5 km, rising to the rule's height by 24; and the whole shore shifted by 2.8 km so that it lies 4 km off, not 1.2.
+- **The space center** [U, 2026-12-25: "what happens if you don't hand shape space center coast, I'm fine with that"]: nothing of its shore is shaped by hand any more. By rule: strip islands
+  and lagoons from 12 km north of it for 250 km, a long straight beach to the south, a river mouth 12 km south, cliffs only far off in the dry southwest. Forced: level ground at 64 m within 2.4 km, fading out by 6.5; and stock's shore is
+  moved out by 10 km there **before** the coast is built (`move` in `region.py`), so that it ends up 4 km off and the lagoon forms in front of it; moved afterwards, it filled the lagoon in.
   Two of stock's small islands (one with the old airfield) are put back because the smoothing would lose them.
 - **In the live game the space center stands on a flat square of about 15 km, a peninsula** (measured on mini0, `tools/farm/kscGround.py`, `logs/procKerbin/spaceCenterShore.png`): the game stamps a height picture there (`MapDecalTangent`
   "KSC", radius 7500, in TPR's `03_Kerbin.cfg`), on top of a small boxy cape in stock's own map. **When our Kerbin goes into the game that stamp must go or shrink**, or the square comes back.

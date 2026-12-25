@@ -10,7 +10,7 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
   all from causes. Rules, numbers, limits: `notes/kerbin.md`, "What stands where". `logs/procKerbin/planet{Coast,Mountains}.png`.
 - **Climate simulated** (user's idea: snow and trees from humidity, trees also from air density): `notes/kerbin.md`, "Climate". `logs/procKerbin/climate.png`, `map.png`, `shoreViews.png`. Tuned and tested on the real Earth.
 - **Kerbin's middle latitudes are milder in the game** (user agreed): `MiniSystemAir.cfg`, checked on mini0, installed in the live game, not flown. Undo: delete it. krpcLab's pinned copy does not have it.
-- **The ground generator now builds the coasts of the rules** (blended kinds, waves in metres from the simulated wind, no hand shaping at the space center): `notes/kerbin.md`, "Coast". `shoreMaps.png`, `shoreViews.png`, `map.png`,
+- **The ground generator now builds the coasts of the rules** (blended kinds, waves in metres from the simulated wind, sand from the simulated rivers, no hand shaping at the space center, which has strip islands and beaches, as the user wished): `notes/kerbin.md`, "Coast". `shoreMaps.png`, `shoreViews.png`, `map.png`,
   `spaceCenterShore.png`.
 - In the game the space center still stands on a flat 15 km square: TPR's `MapDecalTangent` "KSC". It must go when our Kerbin goes in.
 - **Next:** build the mountain kinds as samples and let `region.py` make them by rule too. Laythe waits ("Let's work on kerbin first").

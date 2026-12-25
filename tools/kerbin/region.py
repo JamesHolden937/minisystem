@@ -148,29 +148,36 @@ def inputs():
     was, px = land, DX / 1e3
     d = soft((distance_transform_edt(land) - distance_transform_edt(~land)).astype(cp.float32) * px, 1.5 / px)
     # every kind of coast that the rules put here, each worked out for the whole square, then blended
-    more, new, me = dict(low=0, shoal=0, cliff=0, deep=0, high=0), 0, sys.modules[__name__]
-    weights = rules()
+    weights, me = rules(), sys.modules[__name__]
     total = sum(weights.values())
     print("  coast by rule: " + ", ".join(f"{n} {float((w / total)[cp.abs(d) < 1].mean()):.0%}" for n, w in weights.items()))
-    for n, w in weights.items():
-        w = w / total
-        if float(w.max()) < .02:
-            continue
-        r = shores.KINDS[n](me, d, x, y)
-        new = new + w * cp.clip(r.pop("d"), -40, 40)
-        for k, v in r.items():
-            more[k] = more[k] + w * v
+    base, plain = cp.hypot(x, y) + 1e6 * (not home), d
+    move, spot = 0., (int(N / 2 - CY / px), int(N / 2 - CX / px))
+    for again in range(5):
+        # the only wish at the space center: the sea in reach, but not in it. Stock's shore there is moved over before the coast is built, so that whatever the rules want forms in front of it
+        d = plain + move * cp.exp(-(base / 24) ** 2)
+        more, new = dict(low=0, shoal=0, cliff=0, deep=0, high=0), 0
+        for n, w in weights.items():
+            w = w / total
+            if float(w.max()) < .02:
+                continue
+            r = shores.KINDS[n](me, d, x, y)
+            new = new + w * cp.clip(r.pop("d"), -40, 40)
+            for k, v in r.items():
+                more[k] = more[k] + w * v
+        if not home:
+            break
+        here = float(new[spot])
+        print(f"  space center: shore moved by {move:.1f} km, now {here:.1f} km away")
+        if 3.8 < here < 6.7:
+            break
+        move += float(np.clip(here, 4.2, 6.2)) - here
     k, _n = label(land)                                                 # small islands keep their own shape: the kinds' smoothing would swallow them
     small = land & (cp.bincount(k.ravel()) < 1500e6 / DX ** 2)[k]
     own = soft((distance_transform_edt(small) - distance_transform_edt(~small)).astype(cp.float32) * px, .9 / px) + .5 * noise(9, 95) + .3 * noise(4, 96) if bool(small.any()) else -99.
     d = cp.maximum(cp.where(cp.abs(new) > 25, d, new), own)
     chalk = sum(weights.get(n, 0) for n in ("cliffs", "ice")) / total * step(1., .92, HILL)      # white cliffs, grey rock where mountains stand behind
-    base = cp.hypot(x, y) + 1e6 * (not home)
     rugged = cp.broadcast_to(cp.asarray(1 - more.pop("low"), cp.float32), d.shape) * (.75 + .25 * step(-.25, .45, noise(75, 1) + .35 * noise(30, 2)))
-    if home:                                                            # the only wish here: the space center dry, the sea in reach. The whole shore moves over a little, its shape stays
-        here = float(d[int(N / 2 - CY / px), int(N / 2 - CX / px)])
-        d = d + (float(np.clip(here, 4, 6.5)) - here) * cp.exp(-(base / 30) ** 2)
-        print(f"  space center: {here:.1f} km from the shore by rule, {float(np.clip(here, 4, 6.5)):.1f} now")
     land = clean(d > 0, 4, 14)                                                 # then measure the distance again
     k, _n = label(~land)                                                # valleys that the blending cut off from the sea are land again
     size, salt = cp.bincount(k.ravel()), cp.bincount(k.ravel(), weights=(~was).astype(cp.float32).ravel())

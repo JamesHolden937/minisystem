@@ -39,7 +39,7 @@ def barrier(K, d, x, y):
     b = b - 9 * cp.exp(-(K.noise(30, 313, octaves=2) / .065) ** 2) * (1 - step(3, 11, b))      # and the river mouths that feed them
     o = K.soft(d, 14e3 / K.DX)                                                                 # the strip follows the wide shape of the coast, not its bays
     off = -o - (7.5 + 2.5 * K.noise(70, 314))
-    strip = (.95 + .55 * K.noise(16, 315)) - cp.abs(off) - 3.5 * step(.38, .60, K.noise(26, 316)) # a few gaps where the tide runs through
+    strip = (.95 + .55 * K.noise(16, 315)) - cp.abs(off) - 3.5 * step(.075, .03, cp.abs(K.noise(30, 316)))      # inlets a kilometre or two wide where the tide runs through
     marsh = 2.4 * (K.noise(5, 317, octaves=3) - .50 - .5 * step(-1, -5, b))
     lagoon = step(-.5, .5, -off) * step(1.0, 0, b)
     return dict(d=cp.maximum(b, cp.maximum(strip, cp.where((b < 0) & (off < -1.2), marsh, -9))), low=1., shoal=lagoon)

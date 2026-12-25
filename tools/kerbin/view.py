@@ -20,13 +20,13 @@ OUT = f"{os.path.dirname(os.path.dirname(HERE))}/logs/procKerbin"
 FAR = (-430000., -290000., 9375, 64.)      # x0, y0, pixels, metres
 VIEWS = {
     "center": (4, -4, 0, 700, 296, -8, 58, 215, 38, "Over the space center's plain, looking west-northwest"),
-    "arrival": (15, -5, 0, 700, 290, -5, 58, 130, 40, "The space center's shore from 15 km out at sea"),
+    "arrival": (24, -10, 0, 2600, 300, -11, 60, 130, 40, "The space center's shore from 25 km out at sea"),
     "meadows": (-52.8, 23.5, 9, 45, 262, -7, 64, 205, 34, "Grasslands, 60 km west"),
     "woods": (-95, -95, 9, 60, 330, -7, 64, 215, 36, "Grasslands and woods below the southern range"),
     "highlands": (-215, 45, 12, 70, 40, -8, 64, 300, 32, "Highlands"),
     "range": (-118, -20, 9, 160, 238, -3, 60, 160, 38, "The western range from its foothills"),
     "peaks": (-160, -45, 7, 90, 300, -11, 66, 225, 36, "Among the peaks"),
-    "coast": (12, -34, 1.2, 260, 0, -5, 64, 165, 38, "The shore 35 km south of the space center, looking north"),
+    "coast": (12, -34, 1.2, 260, 0, -5, 64, 165, 38, "The beach 35 km south of the space center, looking north"),
     "valleys": (-350, -30, .8, 1500, 0, -12, 64, 250, 38, "Drowned valleys on the west coast"),
     "lagoon": (97, 131, 1.5, 1300, 0, -11, 64, 215, 38, "Strip island and lagoon, 160 km north-northeast"),
     "steppe": (-272, -30, 3, 200, 250, -9, 64, 215, 34, "From meadow over dry grass to the desert, 270 km west"),
@@ -271,8 +271,8 @@ if __name__ == "__main__":
                 _, _, along = W.shore(m[1][0], m[2][0], 0, 0)
                 a = np.radians(np.degrees(np.arctan2(m[1][0] - m[1][min(8, len(m[1]) - 1)], m[2][0] - m[2][min(8, len(m[2]) - 1)])))      # the way the river runs
                 x, y, head = m[1][0] + np.sin(a) * R * 1.0, m[2][0] + np.cos(a) * R * 1.0, np.degrees(a) + 180
-            elif k in ("barrier", "skerries", "coves", "gentle"):
-                head -= 14
+            else:
+                head -= dict(fjords=62, coves=34, barrier=14, skerries=14, gentle=14).get(k, 0)
             tops.paste(label(W.top(0, 0, half, 630), t), (640 * (i % 5), 640 * (i // 5)))
             looks.paste(label(W.view(x, y, 0, up, head, pitch, 64, head + 215, 38, ""), t).resize((960, 480)), (970 * (i % 2), 490 * (i // 2)))
             print(k, flush=True)
