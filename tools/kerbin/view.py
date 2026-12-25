@@ -24,7 +24,8 @@ VIEWS = {
     "range": (-118, -20, 9, 160, 238, -3, 60, 160, 38, "The western range from its foothills"),
     "peaks": (-160, -45, 7, 90, 300, -11, 66, 225, 36, "Among the peaks"),
     "coast": (14, 58, 3, 130, 236, -9, 64, 165, 38, "Beach 55 km north of the space center"),
-    "headland": (90, 126, 4, 260, 318, -11, 64, 215, 38, "Cape and river mouth, 160 km northeast"),
+    "headland": (90, 126, 4, 260, 318, -11, 64, 215, 38, "Inlet, 160 km northeast"),
+    "lagoon": (-58, -62, 0, 500, 150, -11, 64, 250, 38, "Sand bar and lagoon, 85 km southwest"),
     "steppe": (-272, -30, 3, 200, 250, -9, 64, 215, 34, "From meadow over dry grass to the desert, 270 km west"),
     "desert": (-350, -30, 10, 90, 175, -7, 64, 265, 26, "Desert, on the west coast"),
 }

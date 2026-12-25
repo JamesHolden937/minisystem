@@ -28,6 +28,7 @@ CREEP = (  .045, .030, .008, .05,  .01, .08, .08, .06)      # rounding of the hi
 HILL = (13.5, 5.5, 1.7, 400.)             # the lone green hill in sight of the space center: km west, km north, radius km, height m
 ISLAND = (69., -37., 5.5)                # the old airfield's island: km east, km north, radius km
 soft = gaussian_filter
+VARIED = os.environ.get("COAST") != "plain"
 
 
 def step(a, b, x):
@@ -65,6 +66,28 @@ def turned(a):
     return a[:, (w * 3 // 4 - 1 - np.arange(w)) % w]
 
 
+def clean(land):
+    """Without specks of land and ponds under 26 km2."""
+    for _ in range(2):
+        k, _n = label(land)
+        land = ~(land & (cp.bincount(k.ravel()) >= 80)[k])              # twice inverted: land specks go first, then ponds
+    return land
+
+
+def vary(d, rugged, base):
+    """Shores that change character every 60 to 100 km: d = km inland from stock's outline, moved by at most about 15 km. Not within 25 km of the space center, little within 60."""
+    far = step(25, 60, base)
+    kind = noise(80, 90)
+    d = d + far * (.35 + .65 * step(-.5, .3, kind)) * (5.5 * noise(42, 91) + 3.0 * noise(18, 92))   # broad bays between capes, shallow ones on the calm stretches
+    fjord = step(-.05, .30, kind) * far                                                             # drowned valleys: narrow inlets that branch, along the zero lines of a noise
+    a = cp.abs(noise(24, 93, octaves=2)) / (.085 + .05 * noise(20, 94))
+    d = d - fjord * (1 - step(6, 17, d)) * (cp.maximum(d, 0) + 1.5) * 1.25 * cp.exp(-a * a) * step(-4, 0, d)
+    isles = step(.0, .45, noise(75, 95)) * far * step(-1.5, -4, d) * step(-19, -11, d) * step(45, 70, cp.hypot(*(p - q for p, q in zip(axes(), ISLAND))))
+    d = cp.maximum(d, cp.where(isles > 0, 7 * (noise(8, 96, octaves=3) - .62 - .8 * (1 - isles)), d))        # a few islands, off some stretches only
+    bar = step(-.35, -.6, kind) * step(.5, .2, rugged) * far                                        # calm low shores: a thin sand bar with gaps, a lagoon behind it
+    return cp.maximum(d, cp.where((bar > .5) & (noise(13, 97) > -.45), .8 - cp.abs(-d - 3.4), d))
+
+
 def inputs():
     x, y = axes()
     # coast: stock's, without its pixel fringe; then coves and headlands of real size on rugged stretches, long smooth beaches on the others
@@ -77,13 +100,14 @@ def inputs():
     rugged *= step(16, 45, base)
     d = d + (.25 + rugged) * (2.6 * noise(17, 3) + 1.5 * noise(8, 4)) + rugged * (1.0 * noise(4, 5) + .5 * noise(2, 6))
     d = d + (1 - rugged) * .5 * noise(9, 7) * step(8, 25, base)
+    if VARIED:
+        d = vary(d, rugged, base)
     near = 1 - step(7, 20, base)                                        # the space center: a plain coast 5 km to the east, running a little east of north
     d = d * (1 - near) + near * (5.0 - x + .22 * y - .006 * y * y)
-    land = d > 0                                                        # drop specks of land and ponds under 13 km2, then measure the distance again
-    for _ in range(2):
-        k, _n = label(land)
-        land = ~(land & (cp.bincount(k.ravel()) >= 40)[k])              # twice inverted: land specks go first, then ponds
+    land = clean(d > 0)                                                 # then measure the distance again
     f = soft((distance_transform_edt(land) - distance_transform_edt(~land)).astype(cp.float32) * px, .8)
+    land = clean(f > 0)                                                 # smoothing can pinch off new specks
+    f = cp.where(land, cp.maximum(f, .05), cp.minimum(f, -.05))
     # biomes: stock's layout, borders wandering by a few km
     b = np.load(f"{ROOT}/logs/stockMaps/Kerbin/biomes.npz")
     wx, wy = x + 5 * noise(26, 8) + 2 * noise(9, 9), y + 5 * noise(26, 10) + 2 * noise(9, 11)
