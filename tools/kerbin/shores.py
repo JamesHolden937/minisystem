@@ -23,6 +23,13 @@ SITES = {
 }
 
 
+# places chosen to look at rivers, not coasts: latitude, longitude; then as above
+RIVERS = {
+    "northwest": ((41.5, -151.5), (110, 3200, 0, -17, "Stock's great river, northwest")),
+    "jungle": ((1.5, 66.2), (110, 3200, 0, -17, "Jungle river")),
+}
+
+
 def step(a, b, x):
     t = cp.clip((x - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)
@@ -108,20 +115,8 @@ def drowned(K, d, x, y):
     return dict(d=flood(K, b, area, h, dx, 70, 34, 160, 2.8, .5), low=.55, deep=.1)
 
 
-def line(px, py, x, y):
-    """Distance in km to a line of points, and how far along it, 0 at its start."""
-    best, along, run = cp.full(x.shape, 1e9, cp.float32), cp.zeros(x.shape, cp.float32), 0.
-    for i in range(len(px) - 1):
-        ax, ay, bx, by = px[i], py[i], px[i + 1], py[i + 1]
-        L = max(np.hypot(bx - ax, by - ay), 1e-6)
-        t = cp.clip(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L ** 2, 0, 1)
-        q = cp.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay))
-        along = cp.where(q < best, run + t * L, along); best = cp.minimum(q, best); run += L
-    return best, along
-
-
 def delta(K, d, x, y):
-    """At every great river's mouth a fan of land, as large as the river's water allows, with the river splitting into arms on low banks that run out into the sea."""
+    """At every great river's mouth a fan of land, as large as the river's water allows, the river (streams() in region.py draws it) splitting into arms on low banks that run out into the sea."""
     b = K.soft(d, 5e3 / K.DX) + 1.5 * K.noise(24, 381) + .8 * K.noise(8, 382)
     lagoon = cp.zeros(d.shape, cp.float32)
     gy, gx = cp.gradient(K.soft(d, 14e3 / K.DX))
@@ -129,8 +124,13 @@ def delta(K, d, x, y):
         R, W, s = 28 * np.sqrt(size / 1e5), .45 + .75 * np.sqrt(size / 3e5), 500 + 40 * m
         j, i = int(np.clip((py[0] - K.CY) / (K.DX / 1e3) + K.N / 2, 0, K.N - 1)), int(np.clip((px[0] - K.CX) / (K.DX / 1e3) + K.N / 2, 0, K.N - 1))
         ux, uy = -float(gx[j, i]), -float(gy[j, i]); q = max(np.hypot(ux, uy), 1e-9); ux, uy = ux / q, uy / q                 # out to sea
-        near = float(d[j, i]); cx, cy = px[0] + ux * near, py[0] + uy * near                      # on the shore itself
-        ax, ay = cx - ux * R * .62, cy - uy * R * .62                                            # the fan's top, behind the shore
+        # the fan's top: where the river, coming down, is .62 R from the shore; then it opens the way the river runs and the sea lies
+        inside = np.clip(np.stack([(py - K.CY) / (K.DX / 1e3) + K.N / 2, (px - K.CX) / (K.DX / 1e3) + K.N / 2]).astype(int), 0, K.N - 1)
+        deepness = cp.asnumpy(d[cp.asarray(inside[0]), cp.asarray(inside[1])])
+        t0 = int(np.argmax(deepness > .62 * R)) if (deepness > .62 * R).any() else len(px) - 1
+        ax, ay = px[t0], py[t0]
+        shore = int(np.argmax(deepness > 0)); vx, vy = px[shore] - ax, py[shore] - ay; q = max(np.hypot(vx, vy), 1e-6)
+        ux, uy = ux + vx / q, uy + vy / q; q = max(np.hypot(ux, uy), 1e-9); ux, uy = ux / q, uy / q
         e, f = (x - ax) * ux + (y - ay) * uy, (x - ax) * uy - (y - ay) * ux
         r, t = cp.hypot(e, f), cp.arctan2(f, e)
         edge = R * (1 + .09 * cp.cos(5.5 * t + 1.3 * m) + .05 * K.noise(9, s)) - r
@@ -143,15 +143,6 @@ def delta(K, d, x, y):
             bank = cp.minimum(1.0 + W * wide[a] - cp.abs(side), R * 1.16 - r + 2.5 * K.noise(9, s + 21))
             b = cp.where(cp.abs(t) < 1.2, cp.maximum(b, bank), b)
             b = cp.where((cp.abs(t) < 1.2) & (r < R * 1.3), cp.minimum(b, cp.abs(side) - W * wide[a]), b)
-        # the river that feeds them, along its own way down
-        keep = [(u, v) for u, v in zip(px, py) if (u - cx) * ux + (v - cy) * uy < -R * .62]
-        qx, qy = [ax] + [u for u, _ in keep], [ay] + [v for _, v in keep]
-        if len(qx) > 2:
-            for _ in range(2):                                                                 # without the map's corners
-                qx, qy = [[c[0]] + [(u + 2 * v + w) / 4 for u, v, w in zip(c, c[1:], c[2:])] + [c[-1]] for c in (qx, qy)]
-        if len(qx) > 1:
-            off, up = line(qx, qy, x + 1.6 * K.noise(9, s + 31), y + 1.6 * K.noise(9, s + 32))
-            b = cp.where(up < 1.6 * R + 12, cp.minimum(b, off - W), b)
         lakes = 2.4 * (.80 - K.noise(6, s + 33, octaves=2))
         b = cp.where((edge > 1.5) & (r > .45 * R) & (cp.abs(t) < .85) & (R > 15), cp.minimum(b, lakes), b)                    # ponds between the arms
         lagoon = cp.maximum(lagoon, step(.25 * R, 2, -edge) * step(-1, 0, -edge) * step(1.3, 1.0, cp.abs(t)))

@@ -39,7 +39,7 @@ def use(name):
     """Work on another place from now on: where planet.py found the kind `name` purest."""
     global N, CX, CY, LAT, LON, SITE, OUT
     z = np.load(f"{BASE}/planet.npz")
-    LAT, LON = map(float, z["samples"][[str(k) for k in z["kinds"]].index(name)])
+    LAT, LON = shores.RIVERS[name][0] if name in shores.RIVERS else map(float, z["samples"][[str(k) for k in z["kinds"]].index(name)])
     N, CX, CY, SITE, OUT = 800, 0., 0., name, f"{BASE}/sites/{name}"
     os.makedirs(f"{OUT}/tmp", exist_ok=True)
 
@@ -59,7 +59,7 @@ def axes(n=None):
 def noise(L, seed, n=None, octaves=1, gain=.5):
     """Smooth random field, features about L km wide, roughly -1..1. The same field at every n, another one at every site."""
     n = n or N
-    seed += 1000 * (1 + list(shores.SITES).index(SITE)) if SITE != "ksc" else 0
+    seed += 1000 * (1 + [*shores.SITES, *shores.RIVERS].index(SITE)) if SITE != "ksc" else 0
     out, a, norm = 0, 1., 0.
     for o in range(octaves):
         w = N * DX / 1e3 / L
@@ -109,7 +109,8 @@ def rules(blend=11.):
     j, i = np.nonzero(c >= 0)
     px, py = flat(90 - (j + .5) / c.shape[0] * 180, (i + .5) / c.shape[1] * 360 - 180)
     half = N * DX / 2e3
-    near = (np.abs(px - CX) < half + 150) & (np.abs(py - CY) < half + 150)
+    far = np.maximum(np.abs(px - CX), np.abs(py - CY))
+    near = far < max(half + 150, float(np.min(far)) + 30)               # deep inland: whatever shore is nearest
     j, i, px, py = j[near], i[near], cp.asarray(px[near], cp.float32), cp.asarray(py[near], cp.float32)
     k = N // 100
     x, y = axes(N // k)
@@ -124,6 +125,43 @@ def rules(blend=11.):
         if abs(a[0] - CX) < half + 60 and abs(b[0] - CY) < half + 60 and np.hypot(a[0], b[0]) < 4000:
             MOUTHS.append((float(size), a.astype(float), b.astype(float)))
     return {n: up(kind == q) for q, n in enumerate(kinds) if bool((kind == q).any())}
+
+
+def streams(x, y, sea=None):
+    """The planet's rivers (rivers.py) in this square: for every pixel the distance in km to the nearest one's middle, and there its bed (m, 0 = holds water at sea level), water, basin, half width.
+    The curves are exact, the pixels only look up which piece is nearest."""
+    z = np.load(f"{BASE}/rivers.npz")
+    p, first, into = z["points"], z["first"], z["into"]
+    a, b = flat(p[:, 0], p[:, 1])
+    half, px = N * DX / 2e3, DX / 1e3
+    X, Y, V, last = [], [], [], []
+    for i in range(len(into)):
+        s = slice(first[i], first[i + 1])
+        if (np.hypot(a[s] - CX, b[s] - CY) > 1.5 * half + 60).all():
+            continue
+        u, v, q = a[s].astype(float), b[s].astype(float), p[s, 2:6].astype(float)
+        if into[i] < 0:                                                 # on into the sea: our shore may lie further out than stock's
+            k = min(12, len(u) - 1); e, f = u[-1] - u[-1 - k], v[-1] - v[-1 - k]; m = max(np.hypot(e, f), 1e-6); t = np.arange(1, 41) * .4
+            u, v, q = np.append(u, u[-1] + e / m * t), np.append(v, v[-1] + f / m * t), np.concatenate([q, np.repeat(q[-1:], 40, 0)])
+        X.append(u); Y.append(v); V.append(q); last.append(np.arange(len(u)) == len(u) - 1)
+    if not X:
+        return None
+    X, Y, V, last = (cp.asarray(np.concatenate(c), cp.float32) for c in (X, Y, V, last))
+    i, j = ((X - CX + half) / px).astype(cp.int32), ((Y - CY + half) / px).astype(cp.int32)
+    ok = (i >= 0) & (j >= 0) & (i < N) & (j < N)
+    if not bool(ok.any()):
+        return None
+    who = cp.full((N, N), -1, cp.int32); who[j[ok], i[ok]] = cp.nonzero(ok)[0].astype(cp.int32)
+    near = distance_transform_edt(who < 0, return_indices=True)[1]
+    k = who[near[0], near[1]]
+    off, best = cp.full((N, N), 1e9, cp.float32), k
+    for e in range(-3, 3):                                              # exact distance to the pieces around
+        g = cp.clip(k + e, 0, len(X) - 2)
+        dx, dy = X[g + 1] - X[g], Y[g + 1] - Y[g]
+        t = cp.clip(((x - X[g]) * dx + (y - Y[g]) * dy) / cp.maximum(dx * dx + dy * dy, 1e-9), 0, 1)
+        q = cp.where(last[g] > .5, 1e9, cp.hypot(x - X[g] - t * dx, y - Y[g] - t * dy))
+        best = cp.where(q < off, g, best); off = cp.minimum(off, q)
+    return dict(off=off, bed=V[best, 0 + 2], water=V[best, 0], basin=V[best, 1], wide=V[best, 3])
 
 
 def rivers(d, cut, cap):
@@ -141,12 +179,14 @@ def inputs():
     x, y = axes()
     # coast: stock's, without its pixel fringe; then coves and headlands of real size on rugged stretches, long smooth beaches on the others
     land = soft((stock(turned(np.load(f"{ROOT}/logs/stockMaps/Kerbin/map.npz")["height"]), x, y) > 0).astype(cp.float32), 3.0e3 / DX) > .5
+    thin = np.unpackbits(np.load(f"{BASE}/rivers.npz")["thin"])[:2048 * 4096].reshape(2048, 4096)
+    land |= stock(thin.astype(np.float32), x, y) > .15                  # stock's rivers, 8 km wide at this size, are filled and drawn again at a river's width
     home = SITE == "ksc"
     if home:                                                            # two small islands of stock's that the smoothing would swallow; one carries the old airfield
         land |= cp.hypot((x - ISLAND[0]) / 1.4, y - ISLAND[1] - .3 * (x - ISLAND[0])) < ISLAND[2]
         land |= cp.hypot(x - ISLET[0], y - ISLET[1]) < ISLET[2]
     was, px = land, DX / 1e3
-    d = soft((distance_transform_edt(land) - distance_transform_edt(~land)).astype(cp.float32) * px, 1.5 / px)
+    d = soft((distance_transform_edt(land) - distance_transform_edt(~land)).astype(cp.float32) * px, 1.5 / px) if not bool(land.all()) else cp.full((N, N), 60, cp.float32)
     # every kind of coast that the rules put here, each worked out for the whole square, then blended
     weights, me = rules(), sys.modules[__name__]
     total = sum(weights.values())
@@ -178,12 +218,18 @@ def inputs():
     d = cp.maximum(cp.where(cp.abs(new) > 25, d, new), own)
     chalk = sum(weights.get(n, 0) for n in ("cliffs", "ice")) / total * step(1., .92, HILL)      # white cliffs, grey rock where mountains stand behind
     rugged = cp.broadcast_to(cp.asarray(1 - more.pop("low"), cp.float32), d.shape) * (.75 + .25 * step(-.25, .45, noise(75, 1) + .35 * noise(30, 2)))
-    land = clean(d > 0, 4, 14)                                                 # then measure the distance again
+    flow, sea_d = streams(x, y), d
+    if flow:                                                            # rivers that hold water are arms of the sea, a kilometre or two wide
+        flow["holds"] = (flow["bed"] <= 0).astype(cp.float32)
+        d = cp.where(flow["holds"] > .5, cp.minimum(d, flow["off"] - flow["wide"]), d)
+    line = (flow["holds"] > .5) & (flow["off"] < cp.maximum(flow["wide"], .42)) if flow else cp.zeros((N, N), bool)      # unbroken from pixel to pixel, however narrow
+    land = clean(d > 0, 4, 14) & ~line                                         # then measure the distance again
     k, _n = label(~land)                                                # valleys that the blending cut off from the sea are land again
     size, salt = cp.bincount(k.ravel()), cp.bincount(k.ravel(), weights=(~was).astype(cp.float32).ravel())
-    land |= (~land) & ((size < 3000) & (salt < .3 * size))[k]
+    cut_off = (~land) & ((size < 3000) & (salt < .3 * size))[k]
+    land |= cut_off & ~((flow["off"] < 1.5) & (flow["holds"] > .5)) if flow else cut_off
     f = soft((distance_transform_edt(land) - distance_transform_edt(~land)).astype(cp.float32) * px, .6)
-    land = clean(f > 0, 3, 14)                                                 # smoothing can pinch off new specks
+    land = clean(f > 0, 3, 14) & ~line                                                 # smoothing can pinch off new specks
     gy, gx = cp.gradient(d, px)                                         # and inside the pixels at the water's edge, or a straight shore comes out in steps
     fine = cp.clip(d / cp.maximum(cp.hypot(gx, gy), .3), f - .5, f + .5)
     f = cp.where(land == (d > 0), f + (fine - f) * step(2.4, .9, cp.abs(f)), f)
@@ -196,6 +242,7 @@ def inputs():
         if str(name) in BIOME:
             w[BIOME[str(name)]] += stock((b["index"] == i).astype(np.float32), wx, wy)
     more = {k: cp.broadcast_to(cp.asarray(v, cp.float32), f.shape) for k, v in {**more, "chalk": chalk}.items()}
+    more["flow"], more["sea"] = flow, sea_d
     return x, y, f, rugged, spread(w, f, 4.5), w, more
 
 
@@ -249,6 +296,10 @@ def build():
     x, y, coast, rugged, w, raw, more = inputs()
     none, home = cp.zeros((N, N), cp.float32), SITE == "ksc"
     high, deep_, shoal, wall = (more.get(k, none) for k in ("high", "deep", "shoal", "cliff"))
+    flow, sea_d = more.pop("flow"), more.pop("sea")
+    off = flow["off"] if flow else cp.full((N, N), 1e6, cp.float32)
+    if flow:
+        wall = wall * cp.where(flow["holds"] > .5, step(1.5, 5, off), 1)   # no cliffs along a river
     wall = wall * step(7, .8, coast)                                    # a cliff is an edge: the land behind it keeps its own height
     if home:
         wall = cp.minimum(wall, 52 + 400 * step(5, 24, cp.hypot(x, y)))  # and the space center looks out over the sea, not at a rim
@@ -272,42 +323,38 @@ def build():
     hard = cp.exp(-.45 * noise(22, 30, octaves=3))                      # hard and soft rock
     cap, creep, sea = cp.maximum(mix(CAP), 1.1 * high), mix(CREEP), (coast <= 0).astype(cp.float32)
     h = cp.maximum(coast, 0) * 3 + 60 * noise(60, 31, octaves=4) + 90
+    # above their water the great rivers keep the bed that rivers.py gave them, and the land around drains into them
+    line = (off < .45) & (sea < .5) & (flow["bed"] > 0) if flow else cp.zeros((N, N), bool)
+    bed = cp.where(line, flow["bed"], 0) if flow else none
     for k, steps in ((8, 220), (4, 160), (2, 110), (1, 70)):
         dx, n = DX * k, N // k
         s = (mean(sea, k) > .5).astype(cp.float32)
         z = mean(h, k) if k == 8 else zoom(low, 2, order=1, mode="nearest", grid_mode=True)
         z = cp.where(s > .5, 0, cp.maximum(z, .5)) + (1 - s) * k * 4 * noise(dx * 3e-3, 40 + k, n)
+        there = mean(line.astype(cp.float32), k)
+        z = cp.where((there > 0) & (s < .5), mean(bed, k) / cp.maximum(there, 1e-6), z)
+        s = cp.maximum(s, (there > 0).astype(cp.float32))
         u = mean(cut, k) * 100
         low, area = erode(z, u, mean(cap, k), mean(creep, k) * min(1, 1.5 / k), mean(hard, k), s, steps, dx)
         print(f"  {dx:.0f} m: highest {float(low.max()):.0f} m, largest river drains {float(area.max()) / 1e6:.0f} km2", flush=True)
     h = low
     # valley floors: the wider the more a river drains; narrow in hard high country
+    if flow:
+        area = cp.where((off < .6) & (coast > 0), cp.maximum(area, flow["water"] * 2e6), area)      # what they bring from outside the square, as if it rained half a metre a year
     big = cp.maximum(area / 1e6 - 12, 0)
     fw = cp.minimum(230 * big ** .30, 3200) * (1 - .55 * w[M]) * (1 - .3 * w[H]) * (sea < .5)
     cp.asnumpy(h).astype("<f4").tofile(f"{OUT}/tmp/h.f32"); cp.asnumpy(area).astype("<f4").tofile(f"{OUT}/tmp/area.f32"); cp.asnumpy(fw).astype("<f4").tofile(f"{OUT}/tmp/floorw.f32")
     subprocess.run([f"{BASE}/erode", str(N), str(DX), "floors", f"{OUT}/tmp"], check=True)
     h = soft(cp.asarray(np.fromfile(f"{OUT}/tmp/h.f32", "<f4").reshape(N, N)), .6)
-    # the few largest rivers hold real water: their beds lie below sea level as far up as the valley floor is lower than 28 m
-    river = (area > 2.2e9) & (h < 28) & (sea < .5) & (w[C] < .3)          # none over ice
-    k, _n = label(river, cp.ones((3, 3)))                               # stubs of a few km are no rivers
-    river &= (cp.bincount(k.ravel()) >= 25)[k]
-    wet = distance_transform_edt(~(river | (sea > .5))).astype(cp.float32) * DX if bool(river.any()) else cp.full((N, N), 1e9)
-    away = distance_transform_edt(~river).astype(cp.float32) * DX       # with bends: flow over a flat floor is straight
-    i = cp.arange(N, dtype=cp.float32)
-    a, b = cp.meshgrid(i, i, indexing="ij")
-    away = map_coordinates(away, cp.stack([a + 2.6 * noise(9, 70), b + 2.6 * noise(9, 71)]), order=1, mode="nearest")
-    bed = soft(cp.where(away < 900, -9., cp.where(away < 3500, (away - 900) * .010, 1e4)).clip(-9, 400), .8)
-    h = cp.where(away < 3500, cp.minimum(h, bed), h)
     # the sea's edge: beaches rise gently from the water, rugged stretches stand as cliffs; outside a shelf of shallows, then the deep
     m = coast * 1e3
     beach = 1 - .92 * rugged
     rise = .016 * m + 2.2e-5 * cp.maximum(m - 250, 0) ** 1.75
     cliff = cp.maximum(h, 0) * step(-100, 700, m) + .03 * cp.clip(m, 0, 800)
     dry = cp.where(m > 0, beach * cp.minimum(h + .004 * m, rise) + (1 - beach) * cliff, 0)
-    dry = cp.where(away < 3500, cp.minimum(dry, cp.maximum(bed, -9)), dry)
     out = cp.maximum(-m, 0)
     out = out + (soft(out, 9) - out) * step(2500, 9000, out)            # distances meet in creases between two shores
-    dry = cp.where((m > 0) & (wall > 1) & (away > 1500), cp.maximum(dry, wall * step(-300, 500, m)), dry)
+    dry = cp.where((m > 0) & (wall > 1), cp.maximum(dry, wall * step(-300, 500, m)), dry)
     if bool((deep_ * high > .5).any()):                                 # fjords: ice cut walls, except on the outer coast, at the heads and where rivers come in
         inner = step(.80, .55, soft((m < 0).astype(cp.float32), 7e3 / DX)) * step(500, 2000, distance_transform_edt(~((area > 40e6) & (sea < .5))).astype(cp.float32) * DX)
         dry = cp.where(m > 0, cp.maximum(dry, deep_ * high * inner * (780 + 420 * noise(13, 55, octaves=2)) * step(-150, 1500, m)), dry)
@@ -323,12 +370,13 @@ def build():
     h = cp.where(m > 0, h * (1 - k) + k * 64 * step(0, 1500, m), h)
     k, _n = label(h <= 0)                                               # river beds chopped into ponds: dry them up
     sizes, salt = cp.bincount(k.ravel()), cp.bincount(k.ravel(), weights=(coast <= 0).astype(cp.float32).ravel())
-    tiny = ((sizes < 800) & (salt == 0))[k] & (k > 0)
+    tiny = ((sizes < 800) & (salt == 0))[k] & (k > 0) & (coast > 0)
     if bool(tiny.any()):
         h = cp.where((distance_transform_edt(~tiny) < 4) & (coast > 0), cp.maximum(h, 9), h)
     h = cp.where((coast > .6) & (h > 0), cp.maximum(h, 2.5), h)         # valley floors at sea level would flicker between land and water
+    bank = step(3.5, 1.5, off) * flow["holds"] * step(1., 4., sea_d) if flow else none        # river banks are green, not beach
     w, dry = settle(h, area, coast, raw)
-    return dict(h=h, coast=coast, area=area, w=w, dry=dry, rugged=rugged, cliff=wall, chalk=more["chalk"])
+    return dict(bank=bank, stream=cp.minimum(off, 99), h=h, coast=coast, area=area, w=w, dry=dry, rugged=rugged, cliff=wall, chalk=more["chalk"])
 
 
 def rough(h, dx, name):

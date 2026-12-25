@@ -12,6 +12,7 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 - **Kerbin's middle latitudes are milder in the game** (user agreed): `MiniSystemAir.cfg`, checked on mini0, installed in the live game, not flown. Undo: delete it. krpcLab's pinned copy does not have it.
 - **The ground generator now builds the coasts of the rules** (blended kinds, waves in metres from the simulated wind, sand from the simulated rivers, no hand shaping at the space center, which has strip islands and beaches, as the user wished): `notes/kerbin.md`, "Coast". `shoreMaps.png`, `shoreViews.png`, `map.png`,
   `spaceCenterShore.png`.
+- **Rivers** (user: more than stock's, not "straight and geometric"): one planet-wide network, `tools/kerbin/rivers.py`, used by coast rules, deltas and ground. `rivers.png`, `riverMaps.png`, `riverViews.png`.
 - In the game the space center still stands on a flat 15 km square: TPR's `MapDecalTangent` "KSC". It must go when our Kerbin goes in.
 - **Next:** build the mountain kinds as samples and let `region.py` make them by rule too. Laythe waits ("Let's work on kerbin first").
 

@@ -97,23 +97,33 @@ def load():
     b = np.load(f"{K.ROOT}/logs/stockMaps/Kerbin/biomes.npz")
     n = [str(s) for s in b["names"]]
     part = {s: cp.asarray((b["index"] == n.index(s)).astype(np.float32).reshape(1024, 2, 2048, 2).mean((1, 3))) for s in n}
-    return cp.asarray(h, cp.float32), part
+    h = cp.asarray(h, cp.float32)
+    # what lies below sea level is under water in the game, whatever the map paints: stock's shallows are painted Shores (4.5 % of the globe)
+    under = (h <= 0).astype(cp.float32).reshape(1024, 4, 2048, 4).mean((1, 3)) * (1 - sum(part[k] for k in ("Ice Caps", "Northern Ice Shelf", "Southern Ice Shelf")))
+    for k in part:
+        if k != "Water" and "Ice" not in k:
+            part[k] = part[k] * (1 - cp.clip(under / cp.maximum(1 - part["Water"], 1e-3), 0, 1)) if k != "Shores" else cp.maximum(part[k] - cp.maximum(under - part["Water"], 0), 0)
+    part["Water"] = cp.maximum(part["Water"], under)
+    total = cp.maximum(sum(part.values()), 1e-3)
+    return h, {k: v / total for k, v in part.items()}
 
 
-def upstream(river, sea, j, i, km=140):
-    """The way up the greatest river from its mouth: latitude, longitude every pixel or so, NaN after its end."""
-    r = river.copy(); r[sea] = 0
-    path, length, seen = [(lat[j], lon[i])], 0, {(j, i)}
-    while length < km and len(path) < 60:
-        best = max(((r[y, x % W], y, x % W) for y in (j - 1, j, j + 1) for x in (i - 1, i, i + 1) if 0 <= y < H and (y, x % W) not in seen), default=(0, 0, 0))
-        if best[0] < 4e3 or len(path) > 2 and best[0] > 1.05 * last:
+def way_up(z, k, km=150):
+    """The way up from a mouth along the greatest branches of the traced rivers: latitude, longitude every 2 km or so, NaN after its end."""
+    pts, first, into = z["points"], z["first"], z["into"]
+    out, run = [], 0.
+    while True:
+        p = pts[first[k]:first[k + 1]][::-1]
+        out.append(p[::5, :2]); run += .4 * len(p)
+        up = np.nonzero(into == k)[0]
+        if run > km or not len(up):
             break
-        last, y, x = best; length += PX * np.hypot(y - j, min(abs(x - i), W - abs(x - i)) * np.cos(np.radians(lat[j]))); j, i = y, x
-        seen.add((j, i)); path.append((lat[j], lon[i]))
-    return np.array(path + [(np.nan, np.nan)] * (60 - len(path)), np.float32)
+        k = up[np.argmax([pts[first[u + 1] - 1, 2] for u in up])]
+    out = np.concatenate(out)[:90]
+    return np.concatenate([out, np.full((90 - len(out), 2), np.nan)]).astype(np.float32)
 
 
-def shores(high, part, h, sea, river):
+def shores(high, part, h, sea, net):
     """For every coast pixel (land beside water): what the place is like, averaged over some 40 km of shore."""
     land = ~sea
     coast = land & edge(land)
@@ -137,14 +147,16 @@ def shores(high, part, h, sea, river):
     out["cold"] = cp.asarray(warmth(cp.asnumpy(la)), cp.float32)
     out["ice"] = sum(blur(part[k], 25) for k in ("Ice Caps", "Northern Ice Shelf", "Southern Ice Shelf"))[y, x]
     # the river that matters: the greatest whose fan reaches here; a fan's radius grows with the root of the water
-    mouth = (river > 15e3) & sea                                       # 15 km3 of water a year, like the Ebro: enough to build a delta
-    my, mx, MP = points(mouth)
-    size = river[my, mx]; fanr = 28 * cp.sqrt(size / 1e5)
+    last = net["first"][1:] - 1                                         # 15 km3 of water a year, like the Ebro: enough to build a delta
+    ends = np.nonzero((net["into"] < 0) & (net["points"][last, 2] > 15e3))[0]
+    ends = ends[np.argsort(-net["points"][last[ends], 2])]
+    MP = vec(cp.asarray(net["points"][last[ends], 0]), cp.asarray(net["points"][last[ends], 1]))
+    size = cp.asarray(net["points"][last[ends], 2]); fanr = 28 * cp.sqrt(size / 1e5)
     out["river"] = cp.zeros(len(y), cp.float32)
     keep = []
-    for j in cp.asnumpy(cp.argsort(-size)):
-        if all(float(MP[j] @ MP[k]) < np.cos(60 / R) for k in keep):
-            keep.append(int(j))
+    for j in range(len(ends)):
+        if all(float(MP[j] @ MP[k]) < np.cos(60 / R) for k in keep) and float((P @ MP[j]).max()) > np.cos(25 / R):
+            keep.append(j)
     MP, size, fanr = MP[keep], size[keep], fanr[keep]
     d = 2 * R * cp.arcsin(cp.sqrt(cp.clip((1 - P @ MP.T) / 2, 0, 1)))
     out["river"] = cp.where(d < fanr[None] + 6, size[None], 0).max(1)
@@ -158,10 +170,11 @@ def shores(high, part, h, sea, river):
         return cp.concatenate(r)
     for k in ("hill", "sheer", "wave", "deep"):
         out[k] = along(out[k], 30)
-    # sand: the water of all rivers, small ones too, that reach this stretch, per km of shore; the waves carry it some 60 km along
-    ry, rx, RP = points(sea & (river > 0)); q, km = river[ry, rx], PX * (1 + rows[y, 0]) / 2
+    # sand: what all rivers, small ones too, bring to this stretch, per km of shore (million tons a year, rivers.py); the waves carry it some 60 km along
+    load = cp.asarray(net["mud"]); ry, rx, RP = points(sea & (load > 0)); q, km = load[ry, rx], PX * (1 + rows[y, 0]) / 2
     out["sand"] = cp.concatenate([(lambda a, b: (a @ q) / cp.maximum(b @ km, 1))(cp.exp(((P[i:i + 2000] @ RP.T) - 1) * (R / 60) ** 2), cp.exp(((P[i:i + 2000] @ P.T) - 1) * (R / 60) ** 2)) for i in range(0, len(y), 2000)])
-    return y, x, P, out, along, (cp.asnumpy(cp.asarray(lat)[my[keep]]), cp.asnumpy(cp.asarray(lon)[mx[keep]]), cp.asnumpy(size), np.array([upstream(cp.asnumpy(river), cp.asnumpy(sea), int(a), int(b)) for a, b in zip(my[keep], mx[keep])]))
+    e = last[ends[keep]]
+    return y, x, P, out, along, (net["points"][e, 0], net["points"][e, 1], cp.asnumpy(size), np.array([way_up(net, int(k)) for k in ends[keep]]))
 
 
 def rank(a):
@@ -174,6 +187,7 @@ def coasts(c, along, length):
     hill, wave, deep, sand = rank(c["hill"]), c["wave"], rank(c["deep"]), rank(c["sand"])
     # where rivers bring plenty, waves build beaches in front of the hills and quiet bays silt up; only the steepest coasts stay rock
     sandy = step(.62, .80, sand) * step(.98, .94, hill)
+    deep = deep - .35 * step(.72, .95, sand)                            # and what the rivers bring builds the sea floor up in front of them
     low, high = step(.45, .35, hill), step(.68, .78, hill)
     mid = 1 - low - high
     low, mid, high = cp.maximum(low, sandy), mid * (1 - sandy), high * (1 - sandy)
@@ -273,26 +287,13 @@ def finish(img, title, legend, name, dots=(), lines=()):
 def main():
     high, part = load()
     h = high.reshape(H, 4, W, 4).mean((1, 3))
-    land = part["Water"] < .5
-    small, _ = bodies(land); land &= small > 300                        # specks and puddles follow later, from noise
-    small, _ = bodies(~land); land |= small < 300
-    sea = ~land
+    if not os.path.exists(f"{OUT}/rivers.npz"):
+        sys.exit("run climate.py, waves.py and rivers.py first")
+    net = dict(np.load(f"{OUT}/rivers.npz"))
+    sea = cp.asarray(net["sea"]) & (part["Ice Caps"] + part["Northern Ice Shelf"] + part["Southern Ice Shelf"] < .4); land = ~sea      # there the ice counts as an outlet, here as land
+    river = cp.asarray(net["water"])
     h = cp.where(land, cp.maximum(h, 5), cp.minimum(h, -5))
-    # rivers: what the simulated rain leaves after evaporation (Budyko), in units of a metre a year
-    if not os.path.exists(f"{OUT}/climate.npz"):
-        sys.exit("run climate.py first")
-    c = {k: cp.asarray(np.repeat(np.repeat(v, 2, 0), 2, 1)) for k, v in np.load(f"{OUT}/climate.npz").items() if k == "rain"}
-    need = 58.93 * cp.asarray(np.clip(warmth(lat[:, None], np.maximum(cp.asnumpy(h), 0) * .33), 1, 30), cp.float32)
-    rain = c["rain"] * cp.exp(-need / cp.maximum(c["rain"], 1)) / 1000 * AREA
-    os.makedirs(f"{OUT}/tmp", exist_ok=True)
-    exe = f"{OUT}/flow"
-    if not os.path.exists(exe) or os.path.getmtime(exe) < os.path.getmtime(f"{HERE}/flow.cpp"):
-        subprocess.run(["g++", "-O3", "-march=native", "-o", exe, f"{HERE}/flow.cpp"], check=True)
-    for k, a in dict(h=cp.where(land, blur(h, 9), 0).clip(0) + land * .5, rain=rain).items():
-        cp.asnumpy(a).astype("<f4").tofile(f"{OUT}/tmp/{k}.f32")
-    subprocess.run([exe, str(W), str(H), f"{OUT}/tmp"], check=True)
-    river = cp.asarray(np.fromfile(f"{OUT}/tmp/river.f32", "<f4").reshape(H, W))
-    y, x, P, c, along, mouths = shores(cp.where(cp.repeat(cp.repeat(sea, 4, 0), 4, 1), cp.minimum(high, -1), cp.maximum(high, 1)), part, h, sea, river)
+    y, x, P, c, along, mouths = shores(cp.where(cp.repeat(cp.repeat(sea, 4, 0), 4, 1), cp.minimum(high, -1), cp.maximum(high, 1)), part, h, sea, net)
     kind, ranks = coasts(c, along, None)
     length = PX * cp.where(rows[y, 0] > 0, (1 + rows[y, 0]) / 2, 1)                                             # km of shore a pixel stands for, roughly
     share = cp.asnumpy(cp.bincount(kind, length, len(COAST))); print("shore, share of its length:", ", ".join(f"{n} {v:.0%}" for n, v in zip(COAST, share / share.sum())))

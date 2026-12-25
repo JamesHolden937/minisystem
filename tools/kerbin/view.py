@@ -27,7 +27,7 @@ VIEWS = {
     "range": (-118, -20, 9, 160, 238, -3, 60, 160, 38, "The western range from its foothills"),
     "peaks": (-160, -45, 7, 90, 300, -11, 66, 225, 36, "Among the peaks"),
     "coast": (12, -34, 1.2, 260, 0, -5, 64, 165, 38, "The beach 35 km south of the space center, looking north"),
-    "valleys": (-350, -30, .8, 1500, 0, -12, 64, 250, 38, "Drowned valleys on the west coast"),
+    "valleys": (-268, 78, 0, 2600, 100, -14, 62, 250, 38, "The river to the west coast, looking upstream"),
     "lagoon": (97, 131, 1.5, 1300, 0, -11, 64, 215, 38, "Strip island and lagoon, 160 km north-northeast"),
     "steppe": (-272, -30, 3, 200, 250, -9, 64, 215, 34, "From meadow over dry grass to the desert, 270 km west"),
     "desert": (-350, -30, 10, 90, 175, -7, 64, 265, 26, "Desert, on the west coast"),
@@ -109,7 +109,7 @@ F_ V3 ground(const G&g,float x,float y,float z,V3 sun,float dist,float px,V3 d,f
   float ee=fmaxf(e,90),hol=(g.h(x+ee,y)+g.h(x-ee,y)+g.h(x,y+ee)+g.h(x,y-ee))*.25f-z;
   float zs=zn+420*sat(hol/(ee*.12f)+.3f)-120;float sf=(zs-2900-500*(n1-.5f))/900+.55f*(n2-.5f)+.45f*(n3-.5f);
   float snow=sm(-.10f,.12f,sf)*(1-sm(.95f,1.35f,slope+.4f*(n3-.5f)-.25f*sat(sf)))*(1-g.p->bare);snow=fmaxf(snow,sm(.35f,.65f,g.w(6,x,y)+.3f*(n2-.5f))*(1-sm(1.6f,2.4f,slope)));c=lerp(c,v(.86f,.89f,.95f),snow);
-  float bea=(1-sm(3.2f+3*(n2-.5f),7.5f+5*(n2-.5f),z))*(1-sm(.3f,.5f,slope))*sm(2.4f,1.4f,co)*(1-sat(2*g.w(6,x,y)));V3 sand=lerp(v(.80f,.67f,.42f),v(.90f,.80f,.57f),n2);sand=sand*(.62f+.38f*sm(.1f,1.0f,z));c=lerp(c,sand,bea);
+  float bea=(1-sm(3.2f+3*(n2-.5f),7.5f+5*(n2-.5f),z))*(1-sm(.3f,.5f,slope))*sm(2.4f,1.4f,co)*(1-sat(2*g.w(6,x,y)))*(1-.93f*g.w(15,x,y));V3 sand=lerp(v(.80f,.67f,.42f),v(.90f,.80f,.57f),n2);sand=sand*(.62f+.38f*sm(.1f,1.0f,z));c=lerp(c,sand,bea);
   float amb=1;V3 n;
   if(g.p->plain>.5f){float l=sm(0,3000,z);c=lerp(v(.12f,.12f,.12f),v(.75f,.75f,.75f),l);cv=0;}
   if(canopy>0){bool k=tint<0;float t=fabsf(tint);c=k?lerp(v(.018f,.070f,.022f),v(.045f,.125f,.034f),t):lerp(v(.045f,.150f,.018f),v(.125f,.270f,.035f),t);c=c*(.75f+.5f*vn(x*1.3f,(y+canopy)*1.3f,3));if(!k&&t>.985f)c=v(.30f,.24f,.045f);n=tn;amb=.35f+.65f*frac*frac;}
@@ -182,7 +182,7 @@ class World:
         x, y = cp.meshgrid(s(cx) / 1e3, s(cy) / 1e3)
         region.LAT, region.LON = lat, lon
         c = np.load(f"{OUT}/climate.npz")                             # rain decides snow and woods: climate.py
-        self.wt = cp.concatenate([self.wt, cp.stack([region.stock(c[k], x, y).astype(cp.float32) for k in ("line", "trees", "moist")]), cp.asarray(r["chalk"])[None]])
+        self.wt = cp.concatenate([self.wt, cp.stack([region.stock(c[k], x, y).astype(cp.float32) for k in ("line", "trees", "moist")]), cp.asarray(r["chalk"])[None], cp.asarray(r["bank"])[None]])
         self.far = self.patch(*self.grid, "far")
         self.k = cp.RawModule(code=CODE, options=("-std=c++14", "-use_fast_math")).get_function("shoot")
 
@@ -198,7 +198,7 @@ class World:
         return px[i] + a / q * off, py[j] + b / q * off, head or (np.degrees(np.arctan2(a, b)) - 104) % 360
 
     def patch(self, x0, y0, n, dx, name):
-        f = f"{OUT}/tmp/{name}.f32"
+        f = f"{OUT}/tmp/{name}{os.getpid()}.f32"
         subprocess.run([f"{OUT}/ground", f"{self.dir}/map", f, *map(str, (x0, y0, n, dx, *self.at))], check=True)
         a = np.fromfile(f, "<f4").reshape(n, n)
         os.remove(f)
@@ -261,10 +261,14 @@ if __name__ == "__main__":
         names = sys.argv[2:] or list(shores.SITES)
         tops, looks = Image.new("RGB", (5 * 640 - 10, 640 * ((len(names) + 4) // 5) - 10), (255, 255, 255)), Image.new("RGB", (1930, 490 * ((len(names) + 1) // 2) - 10), (255, 255, 255))
         for i, k in enumerate(names):
-            (half, up, off, pitch, t), W = shores.SITES[k], World(k)
+            (half, up, off, pitch, t), W = shores.SITES[k] if k in shores.SITES else shores.RIVERS[k][1], World(k)
             t += f", {abs(W.at[3]):.0f}° {'north' if W.at[3] > 0 else 'south'}"
             x, y, head = W.shore(0, 0, off, 0)
-            if k == "delta":                                             # from the sea, over the river's mouth
+            if k in shores.RIVERS:                                      # along the river, from over its middle
+                region.use(k); q = region.streams(*region.axes()); a, b = (cp.asnumpy(v) for v in region.axes())
+                m = np.where(cp.asnumpy(q["off"]) < .5, np.hypot(a, b), 1e9); at = divmod(int(m.argmin()), m.shape[1])
+                x, y, head = a[at], b[at], 60
+            elif k == "delta":                                             # from the sea, over the river's mouth
                 region.use(k), region.rules()
                 m = min(region.MOUTHS, key=lambda m: np.hypot(m[1][0], m[2][0]) - m[0] / 1e4)
                 R = 28 * np.sqrt(m[0] / 1e5)
@@ -276,7 +280,8 @@ if __name__ == "__main__":
             tops.paste(label(W.top(0, 0, half, 630), t), (640 * (i % 5), 640 * (i // 5)))
             looks.paste(label(W.view(x, y, 0, up, head, pitch, 64, head + 215, 38, ""), t).resize((960, 480)), (970 * (i % 2), 490 * (i // 2)))
             print(k, flush=True)
-        tops.save(f"{OUT}/shoreMaps.png"), looks.save(f"{OUT}/shoreViews.png")
+        n = "river" if names[0] in shores.RIVERS else "shore"
+        tops.save(f"{OUT}/{n}Maps.png"), looks.save(f"{OUT}/{n}Views.png")
         sys.exit()
     want, W = sys.argv[1:] or ["map", "compare", "snow", "canopy", *VIEWS], World()
     for k in want:
