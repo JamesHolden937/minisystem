@@ -8,3 +8,4 @@ __pycache__/
 GameData/MiniSystem/Plugins/
 GameData/MiniSystem/PluginData/
 tools/bake/MiniBake/MiniBake.dll
+data/kerbin/height16k.r16

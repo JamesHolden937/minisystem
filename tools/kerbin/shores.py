@@ -87,24 +87,29 @@ def ice(K, d, x, y):
 
 
 def flood(K, d, area, h, dx, least, reach, top, half, head):
-    """The sea fills the river valleys: of rivers that drain over `least` km2, up to `reach` km inland, below `top` m. Half width in km at the mouth and at the head."""
+    """The sea fills the river valleys: of rivers that drain over `least` km2, below `top` m. A large river's bay is long and wide, a small one's short and narrow; none is cut into the polar ice: `reach` km inland and `half` width in km at the mouth
+    are those of a river ten times `least`; `head` is the half width at the inner end."""
     n = area.shape[0]
     far = K.zoom(cp.maximum(d, 0), n / K.N, order=1, grid_mode=True, mode="nearest")
-    run = (area > least * 1e6) & (far < reach) & (h < top) & (far > 0)
+    big = cp.clip((area / (least * 1e7)), .1, 4)
+    run = (cp.abs(K.spots(n)[3]) < np.radians(71)) & (area > least * 1e6) & (far < reach * big ** .42) & (h < top) & (far > 0)
+    if not bool(run.any()):
+        return d
     e, i = K.distance_transform_edt(~run, return_indices=True)
-    w = head + (half - head) * (1 - step(0, 1, far[i[0], i[1]] / reach))
+    b = big[i[0], i[1]]
+    w = head * b ** .2 + (half * b ** .45 - head * b ** .2) * (1 - step(0, 1, far[i[0], i[1]] / (reach * b ** .42)))
     gap = K.soft(e.astype(cp.float32) * dx / 1e3 - w, 1.)
     gap = K.zoom(gap, K.N / n, order=1, grid_mode=True, mode="nearest")
     j = cp.arange(K.N, dtype=cp.float32)
     a, b = cp.meshgrid(j, j, indexing="ij")
     gap = K.map_coordinates(gap, cp.stack([a + 1.6 * K.noise(9, 351), b + 1.6 * K.noise(9, 352)]), order=1, mode="nearest") + .35 * K.noise(4, 353)
-    return cp.where(d > -1, cp.minimum(d, gap), d)
+    return K.soft(cp.where(d > -1, cp.minimum(d, gap), d), .75e3 / K.DX)                       # no sharp corners at the mouths
 
 
 def fjords(K, d, x, y):
     b = d + 2.0 * K.noise(17, 361) + 1.2 * K.noise(6, 362)
     area, h, dx = K.rivers(b, .55, 1.0)
-    b = flood(K, b, area, h, dx, 150, 70, 650, 1.9, 1.0)
+    b = flood(K, b, area, h, dx, 55, 44, 650, 2.4, 1.4)
     isl = 4 * (K.noise(8, 363, octaves=3) - .30 - 3 * step(5, 22, -d))
     return dict(d=cp.maximum(b, cp.where(d < -.5, isl, -9)), low=0., high=step(95, 50, cp.abs(d)), deep=1.)
 
@@ -112,7 +117,7 @@ def fjords(K, d, x, y):
 def drowned(K, d, x, y):
     b = d + 3.0 * K.noise(24, 371) + 1.6 * K.noise(9, 372)
     area, h, dx = K.rivers(b, .20, .5)
-    return dict(d=flood(K, b, area, h, dx, 70, 34, 160, 2.8, .5), low=.55, deep=.1)
+    return dict(d=flood(K, b, area, h, dx, 45, 24, 170, 2.9, .8), low=.55, deep=.1)
 
 
 def delta(K, d, x, y):
@@ -133,8 +138,9 @@ def delta(K, d, x, y):
         ux, uy = ux + vx / q, uy + vy / q; q = max(np.hypot(ux, uy), 1e-9); ux, uy = ux / q, uy / q
         e, f = (x - ax) * ux + (y - ay) * uy, (x - ax) * uy - (y - ay) * ux
         r, t = cp.hypot(e, f), cp.arctan2(f, e)
-        edge = R * (1 + .09 * cp.cos(5.5 * t + 1.3 * m) + .05 * K.noise(9, s)) - r
-        b = cp.maximum(b, cp.minimum(edge, 30 * (step(1.10, .80, cp.abs(t)) - .5)))
+        # a rounded lobe, widest ahead, that runs back into the shore on both sides without a corner
+        edge = R * (.34 + .66 * cp.maximum(cp.cos(.82 * cp.clip(t, -2.4, 2.4)), 0) ** .8 + .07 * cp.cos(5.5 * t + 1.3 * m) + .05 * K.noise(9, s)) - r
+        b = cp.maximum(b, edge)
         arms = 3 + int(R > 22) + int(R > 36)
         wide = np.random.default_rng(s).uniform(.55, 1.1, arms); wide[arms // 2] = 1.15
         for a in range(arms):

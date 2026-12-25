@@ -4,7 +4,7 @@ traced as smooth curves that wind and, on flat ground, meander. Coast rules (san
 
   .venv/bin/python tools/kerbin/rivers.py          -> logs/procKerbin/rivers.npz and rivers.png (after climate.py, before planet.py)
   .venv/bin/python tools/kerbin/rivers.py earth    the sediment formula against 18 real rivers
-rivers.npz: water, basin, mud on the 2048 x 1024 grid; points: lat, lon, water (km3 a year x 1000), basin km2, bed height m (0 = holds water at sea level), half width km, stock (1) or ours; first: where each reach starts;
+rivers.npz: height (OUR land: planet.ours()), up, hard, water, basin, mud on the 2048 x 1024 grid; points: lat, lon, water (km3 a year x 1000), basin km2, bed height m (0 = holds water at sea level), half width km, stock (1) or ours; first: where each reach starts;
 into: the reach it joins, -1 for the sea. Points run downstream."""
 import os
 import subprocess
@@ -68,17 +68,7 @@ def carve(h, up, run, hard, sea):
         subprocess.run([exe, str(m), str(n), str(R * 1e3), str(steps), d], check=True)
         low = cp.asarray(np.fromfile(f"{d}/h.f32", "<f4").reshape(n, m))
     f = lambda k, t="<f4": np.fromfile(f"{d}/{k}", t).reshape(H, W)
-    return cp.asnumpy(low), f("water.f32"), f("basin.f32"), f("top.f32"), f("to.i32", "<i4")
-
-
-def field(km, seed, octaves=1):
-    """Smooth random field on the globe, roughly -1..1, features about `km` wide."""
-    out, a = 0, 1.
-    for o in range(octaves):
-        q = P.blur(cp.asarray(np.random.default_rng(seed * 100 + o).normal(size=(H, W)), cp.float32), km / 2 ** o / 5)
-        q = q / cp.sqrt((q * q).mean(1, keepdims=True) + 1e-12)
-        out = out + a * q; a *= .6
-    return out * .6
+    return cp.asnumpy(low), f("water.f32"), f("basin.f32"), f("top.f32"), f("to.i32", "<i4"), f("eff.f32")
 
 
 def noise3(p, km, seed):
@@ -169,6 +159,34 @@ def meander(y, wide, flat, seed):
     return out / np.linalg.norm(out, axis=1, keepdims=True)
 
 
+def unring(y, wide):
+    """Cut every loop whose neck is narrower than about two river widths: real rivers break through there. Returns the indices that stay."""
+    keep, i, n = [0], 0, len(y)
+    while i < n - 1:
+        far = np.nonzero(np.linalg.norm(y[i + 12:] - y[i], axis=1) * R < 2.6 * wide[i] + .35)[0] if i + 12 < n else []
+        i = i + 12 + far[-1] if len(far) else i + 1
+        keep.append(i)
+    return np.array(keep)
+
+
+def untangle(out, into):
+    """Where a reach runs into the river it joins before its own end, it ends there; returns how many did."""
+    n = 0
+    v = lambda o: np.column_stack([np.cos(np.radians(o[:, 0])) * np.cos(np.radians(o[:, 1])), np.cos(np.radians(o[:, 0])) * np.sin(np.radians(o[:, 1])), np.sin(np.radians(o[:, 0]))])
+    for i, j in enumerate(into):
+        others = [j] + [k for k in np.nonzero(into == j)[0] if k != i and len(out[k]) > len(out[i])] if j >= 0 else []
+        for k in others:                                                 # the river below, and a longer one that joins at the same place
+            a, b = v(out[i]), v(out[k])
+            lim = (2.0 * out[i][:, 5] + .3) / R
+            d = np.concatenate([np.linalg.norm(b[None] - a[s:s + 300, None], axis=2).min(1) for s in range(0, len(a), 300)])
+            hit = np.nonzero((d < lim) & (np.arange(len(a)) < len(a) - 8))[0]
+            if len(hit) and hit[0] > 3:
+                h = hit[0]; q = np.linalg.norm(b - a[h], axis=1).argmin()
+                end = out[i][h:h + 1].copy(); end[0, :2] = out[k][q, :2]
+                out[i] = np.concatenate([out[i][:h + 1], end]); n += 1
+    return n
+
+
 def main():
     P.R = R
     high, part = P.load()
@@ -180,21 +198,24 @@ def main():
     sea = ~land
     c = np.load(f"{P.OUT}/climate.npz")
     rain = cp.asarray(np.repeat(np.repeat(c["rain"], 2, 0), 2, 1))
-    z0 = cp.maximum(h, 0) * SHRINK
-    need = 58.93 * cp.asarray(np.clip(warmth(P.lat[:, None], cp.asnumpy(z0)), 1, 30), cp.float32)
+    z0 = cp.maximum(h, 0) * SHRINK                                       # stock's land only as the starting point, so that its great divides stay where they are
+    need = 58.93 * cp.asarray(np.clip(warmth(P.lat[:, None], cp.asnumpy(P.ours())), 1, 30), cp.float32)
     ice = sum(part[k] for k in ("Ice Caps", "Northern Ice Shelf", "Southern Ice Shelf")) > .4
     solid, sea = sea, sea | ice                                          # rivers end at the ice
     run = rain * cp.exp(-need / cp.maximum(rain, 1)) / 1000 * ~ice                                  # m a year left after evaporation (Budyko)
     CUT = dict(Grasslands=.125, Highlands=.185, Mountains=.60, Deserts=.07, Badlands=.16, Tundra=.05, Shores=.10)
-    up = P.blur(sum(part[k] * v for k, v in CUT.items()), 7) * cp.clip(1 + .5 * field(60, 5, 2), .35, 2)
-    hard = cp.exp(.55 * field(70, 6, 3))
-    start = P.blur(z0 * land, 10) + 90 * field(150, 7, 5) + 160
+    up = P.blur(sum(part[k] * v for k, v in CUT.items()), 7) * cp.clip(1 + .5 * P.field(60, 5, 2), .35, 2)
+    hard = cp.exp(.55 * P.field(70, 6, 3))
+    start = P.blur(z0 * land, 10) + 90 * P.field(150, 7, 5) + 160
     la, lo = np.meshgrid(P.lat, P.lon, indexing="ij")                    # no river through the space center: a low swell of hard rock turns them aside
     home = cp.asarray(np.arccos(np.clip(np.sin(np.radians(la)) * np.sin(np.radians(K.LAT)) + np.cos(np.radians(la)) * np.cos(np.radians(K.LAT)) * np.cos(np.radians(lo - K.LON)), -1, 1)) * R, cp.float32)
-    hill = cp.exp(-(home / 17) ** 2)
-    hard = hard * (1 - .9 * hill); up = up + .45 * hill * land; start = start + 260 * hill
+    hill = cp.exp(-(home / 15) ** 2)
+    hard = hard * (1 - .9 * hill); up = up + .30 * hill * land; start = start + 200 * hill
     up, hard, start = cp.where(claim, 0, up), cp.where(claim, 30, hard), cp.where(claim, 1, start)    # stock's rivers: already down at the sea, so the water finds them
-    z, water, basin, top, to = carve(cp.where(sea, 0, cp.maximum(start, 2)), up * ~sea, run * ~sea, hard, sea)
+    z, water, basin, top, to, eff = carve(cp.where(sea, 0, cp.maximum(start, 2)), up * ~sea, run * ~sea, hard, sea)
+    f = z * P.GAIN                                                         # real mountains: what the wide ranges pile up above 2.4 km counts less and less, 6 to 7 km at most. Water still runs the same way
+    z = np.where(f > 2400, 2400 + (f - 2400) / (1 + np.maximum(f - 2400, 0) / 5200), f) / P.GAIN
+    calm = np.exp(-(cp.asnumpy(home) / 21) ** 2); z = np.where(z > 0, z * (1 - calm) + 64 / P.GAIN * calm, z)      # the swell was only there to turn the rivers
     sea_, claim_ = cp.asnumpy(sea), cp.asnumpy(claim)
     warm = np.maximum(warmth(P.lat[:, None], .35 * top), 2)
     load = np.where(water > 0, mud(water / 1e3, basin, top / 1e3, warm), 0) * cp.asnumpy(solid)
@@ -215,9 +236,9 @@ def main():
         k = c.copy()
         if sea_.ravel()[c[-1]] or len(c) > 1:
             k[-1] = c[-2] if len(c) > 1 else c[-1]                       # at a junction the other river's water is already in: take this one's own
-        Q, A, own = at(water.ravel()[k]), at(basin.ravel()[k]), at(claim_.ravel()[k].astype(float))
+        Q, A, E_, own = at(water.ravel()[k]), at(basin.ravel()[k]), at(eff.ravel()[k]), at(claim_.ravel()[k].astype(float))
         ds = np.linalg.norm(np.diff(q[:, :3], axis=0), axis=1) * R * 1e3 * 1.35                      # bends make it longer
-        slope = at(np.clip(cut.ravel()[k], .02, .5)) / (2 * Q + .02 * A + 1) ** .58 * (own < .5)
+        slope = at(np.clip(cut.ravel()[k], .02, .5)) / np.maximum(E_, 1) ** .58 * (own < .5)
         base = ends.get(into[i], (0., 0))[0] if into[i] >= 0 else 0.
         bed = base + np.concatenate([np.cumsum((slope[:-1] * ds)[::-1])[::-1], [0]])
         ends[i] = (bed[0], 0)
@@ -230,9 +251,12 @@ def main():
         head = run_[dry[-1]] if len(dry) else (0. if not np.any(np.array(into) == i) else -99.)
         wide = wide * np.clip(.45 + .55 * (run_ - head) / 16, .45, 1)    # where its water begins a river is narrow
         out[i] = np.column_stack([np.degrees(np.arcsin(np.clip(y[:, 2], -1, 1))), np.degrees(np.arctan2(y[:, 1], y[:, 0])), Q, A, level_, wide, own])
+        o = out[i]; x = np.column_stack([np.cos(np.radians(o[:, 0])) * np.cos(np.radians(o[:, 1])), np.cos(np.radians(o[:, 0])) * np.sin(np.radians(o[:, 1])), np.sin(np.radians(o[:, 0]))])
+        out[i] = o[unring(x, o[:, 5])]
+    print("reaches that ran into their river early:", untangle(out, np.array(into)), "then", untangle(out, np.array(into)))
     first = np.concatenate([[0], np.cumsum([len(o) for o in out])])
     pts = np.concatenate(out).astype(np.float32)
-    np.savez_compressed(f"{P.OUT}/rivers.npz", water=water, basin=basin, mud=load.astype(np.float32), height=z, sea=sea_, thin=np.packbits(thin), points=pts, first=first, into=np.array(into))
+    np.savez_compressed(f"{P.OUT}/rivers.npz", water=water, basin=basin, mud=load.astype(np.float32), height=z, up=cp.asnumpy(up), hard=cp.asnumpy(cp.where(claim, 1, hard)), sea=sea_, thin=np.packbits(thin), points=pts, first=first, into=np.array(into))
     report(pts, first, np.array(into), claim_)
     draw(pts, first, solid, cp.asarray(z))
 
@@ -257,6 +281,12 @@ def report(pts, first, into, claim):
     sin, w = np.array(sin), np.array(w); print(f"winding (length against the straight line, 50 km pieces): with water {np.median(sin[w]):.2f}, above {np.median(sin[~w]):.2f}; Earth's rivers mostly 1.1 to 2")
     here = P.vec(cp.asarray([K.LAT], cp.float32), cp.asarray([K.LON], cp.float32))[0]
     print(f"nearest river to the space center: {float(cp.arccos(cp.clip(v @ here, -1, 1)).min()) * R:.0f} km")
+    # rings: points of one reach that come back to themselves
+    ring = 0
+    for i in range(len(into)):
+        q = cp.asnumpy(v[first[i]:first[i + 1]]); k = len(q)
+        ring += sum((np.linalg.norm(q[a + 12:] - q[a], axis=1) * R < pts[first[i] + a, 5] * 1.6).any() for a in range(0, k - 12, 2))
+    print(f"places where a river touches itself: {ring}")
     y, x = np.nonzero(claim); near = P.vec(cp.asarray(P.lat[y], cp.float32), cp.asarray(P.lon[x], cp.float32))
     c = cp.concatenate([(near[i:i + 500] @ v.T).max(1) for i in range(0, len(near), 500)]); print(f"stock's long rivers: {float((cp.arccos(cp.clip(c, -1, 1)) * R < 9).mean()):.0%} of their length has one of ours within 9 km")
 

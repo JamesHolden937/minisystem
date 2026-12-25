@@ -8,7 +8,7 @@ lumpy ones separately. "make the kerbol system get another layer of realism". Mu
 |---|---|
 | this one | rules, map size, how orbit and ground must match |
 | `mun.md` | the Mun: map (approved offline), and the crater PQS layer (offline prototype) |
-| `kerbin.md` | Kerbin: decisions, measurements, approach; space center region and coast samples, offline |
+| `kerbin.md` | Kerbin: decisions, climate, rivers, coasts; the whole planet's height and biome maps, offline |
 | `erosionNoise.md` | Kerbin's noise layer prototype |
 | `worlds.md` | what each world should be; squashed Tylo |
 

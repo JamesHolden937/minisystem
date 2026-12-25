@@ -4,7 +4,7 @@
   .venv/bin/python tools/kerbin/climate.py          Kerbin -> logs/procKerbin/climate.npz (rows from north, columns from longitude -180, 9 km a pixel) and climate.png
   .venv/bin/python tools/kerbin/climate.py earth    the same simulation on the real Earth's map against measured rain at 52 places
   .venv/bin/python tools/kerbin/climate.py tune     looks for better KNOBS on Earth (never on Kerbin)
-In: the coast and rough heights, temperature (air.py), the planet's radius and day. Rules, numbers, limits: notes/kerbin.md, "Climate"."""
+In: the coast and OUR land's heights (planet.ours(): run rivers.py and this in turn twice), temperature (air.py), the planet's radius and day. Rules, numbers, limits: notes/kerbin.md, "Climate"."""
 import os
 import sys
 
@@ -26,10 +26,10 @@ KNOBS = dict(sink=.5, calm=.05, storm=.3, wet=.047, back=.81, drizzle=.72, gyre=
 
 
 class Planet:
-    def __init__(self, radius, spin, warmth, z, sea, storm=65., seasons=(0.,)):
+    def __init__(self, radius, spin, warmth, z, sea, storm=65., seasons=(0.,), wander=0.):
         """z: ground in m (sea 0), rows from north; warmth(lat, z, season) in C; seasons: latitudes the sun's belt stands over in turn."""
         self.H, self.W = z.shape
-        self.R, self.spin, self.warmth, self.z, self.sea, self.storm, self.seasons = radius, spin, warmth, np.asarray(z, np.float32), cp.asarray(sea), storm, seasons
+        self.R, self.spin, self.warmth, self.z, self.sea, self.storm, self.seasons, self.wander = radius, spin, warmth, np.asarray(z, np.float32), cp.asarray(sea), storm, seasons, wander
         self.lat = 90 - (np.arange(self.H) + .5) / self.H * 180
         self.hadley = np.degrees(np.sqrt(5 / 3 * 9.81 * 9000 * .2) / (spin * radius))       # how far the trade winds reach (Held and Hou)
 
@@ -73,7 +73,9 @@ class Planet:
         cos = np.maximum(np.cos(np.radians(self.lat)), .05)
         ground = P.blur(cp.asarray(self.z), 60); high = cp.asnumpy(ground)       # what the wind feels, the same on fine and coarse maps
         wrap = lambda q: cp.concatenate([q[:, -2:], q, q[:, :2]], 1)
-        total, humid = 0, 0
+        total, humid, weight = 0, 0, 0
+        # where in its range the rain belt mostly stands differs from meridian to meridian, as on Earth: no ruler line across the continents
+        lon = np.arange(W) / W * 2 * np.pi; g = np.random.default_rng(12); lean = sum(g.normal() / k ** .5 * np.sin(k * lon + g.uniform(0, 6.28)) for k in range(1, 9)); lean = lean / np.abs(lean).max() * max(np.abs(self.seasons).max(), 0) * self.wander
         for belt in self.seasons:
             u, v, part, free, west = self.winds(belt, K)
             t = self.warmth(self.lat[:, None], high, belt)
@@ -104,8 +106,9 @@ class Planet:
                 fell += (fall * DAY / dt - fell) * .05
                 if i >= n // 2:
                     got += fall * DAY / dt / (n - n // 2); damp += rh / (n - n // 2)
-            total, humid = total + got / len(self.seasons), humid + damp / len(self.seasons)
-        return total * YEAR, humid
+            share = cp.asarray(np.exp(-((belt - lean) / 4.5) ** 2) if self.wander else np.ones(W), cp.float32)[None]
+            total, humid, weight = total + got * share, humid + damp * share, weight + share
+        return total / weight * YEAR, humid / weight
 
 
 # measured rain, mm a year, from memory of climate tables, rounded: good to some 20 %
@@ -160,16 +163,13 @@ def tune(rounds=int(os.environ.get("ROUNDS", 110))):
             print(i, f"error x{10 ** e:.2f}, rank agreement {c:.2f}", {n: round(v, 3) for n, v in k.items()}, flush=True)
 
 
-SHRINK = .33                             # stock's heights down to those of our mountains
-
-
 def kerbin(w=1024):
-    high, part = P.load()
+    part, land_m = P.load()[1], P.ours()
     k = lambda a: a.reshape(w // 2, a.shape[0] // (w // 2), w, a.shape[1] // w).mean((1, 3))
     part = {n: k(a) for n, a in part.items()}
     sea = part["Water"] >= .5
     # no tilt, so no seasons; the belt of rain only wanders with the weather
-    return Planet(1500e3, 2 * np.pi / 32252.5, lambda lat, z, season: air.warmth(lat, z), cp.asnumpy(cp.where(sea, 0, cp.maximum(k(high), 0) * SHRINK)), sea, seasons=(-7., -3.5, 0., 3.5, 7.)), part
+    return Planet(1500e3, 2 * np.pi / 32252.5, lambda lat, z, season: air.warmth(lat, z), cp.asnumpy(cp.where(sea, 0, cp.maximum(k(land_m), 0))), sea, seasons=(-9., -6., -3., 0., 3., 6., 9.), wander=.85), part
 
 
 def versus(p, part, rain, what):

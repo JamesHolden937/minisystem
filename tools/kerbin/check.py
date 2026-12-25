@@ -35,7 +35,7 @@ both = float(((land == (h > 0))[I, I]).mean())
 edge = distance_transform_edt(~land) + distance_transform_edt(land)
 off = edge[(cp.abs(r["coast"]) < .6) & (base > 25) & (r["bank"] < .05) & (r["stream"] > 4)] * K.DX / 1e3     # the sea's shore, not river banks
 row("stock's coast", both > .96, f"{both:.1%} of the map agrees on land or sea; new shore on average {float(off.mean()):.1f} km from stock's, 95 % within {float(cp.percentile(off, 95)):.1f} km")
-b = np.load(f"{K.ROOT}/logs/stockMaps/Kerbin/biomes.npz")
+b = np.load(f"{K.ROOT}/data/kerbin/biomes.npz")
 mine, s = cp.argmax(r["w"], 0), cp.full(h.shape, -1)
 for i, n in enumerate(b["names"]):
     if str(n) in K.BIOME:
@@ -46,8 +46,14 @@ row("stock's biomes", same > .85, f"{same:.1%} of the land outside stock's shore
 high = h > 2500
 mount = float((mine == K.M)[high].mean())
 row("high ground is mountain biome", mount > .8, f"{mount:.0%} of the land above 2.5 km")
-small = [int((cp.bincount(label(m)[0].ravel())[1:] < n).sum()) for m, n in ((r["coast"] <= 0, 14), (r["coast"] > 0, 3))]
-row("no specks", sum(small) == 0, f"{small[0]} ponds under 5 km2, {small[1]} islets under 1 km2")
+def specks(m, n):
+    k = label(m)[0]; size = cp.bincount(k.ravel()); rim = cp.unique(cp.concatenate([k[:4].ravel(), k[-4:].ravel(), k[:, :4].ravel(), k[:, -4:].ravel()]))      # what the square's border cuts is no speck
+    size[rim] = 1 << 30; size[0] = 1 << 30
+    return int((size < n).sum())
+
+
+small = [specks(m, n) for m, n in ((r["coast"] <= 0, 10), (r["coast"] > 0, 2))]
+print("     specks in this cut-out:", f"{small[0]} ponds under 3 km2, {small[1]} islets under 0.7 km2", "(cutting chops narrow inlets; the planet itself: checkWhole.py)")
 import view
 fine = view.World().patch(-3000, -3000, 600, 20., "check").get()         # the finished ground, 12 km square from 3 km west and south
 xx, yy = np.meshgrid((np.arange(600) + .5) * .02 - 3, (np.arange(600) + .5) * .02 - 3)

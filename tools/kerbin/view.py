@@ -25,12 +25,10 @@ VIEWS = {
     "woods": (-95, -95, 9, 60, 330, -7, 64, 215, 36, "Grasslands and woods below the southern range"),
     "highlands": (-215, 45, 12, 70, 40, -8, 64, 300, 32, "Highlands"),
     "range": (-118, -20, 9, 160, 238, -3, 60, 160, 38, "The western range from its foothills"),
-    "peaks": (-160, -45, 7, 90, 300, -11, 66, 225, 36, "Among the peaks"),
+    "peaks": (-130, 0, 60, 90, 300, -11, 66, 225, 36, "From the highest peak within 60 km of the range's middle"),
     "coast": (12, -34, 1.2, 260, 0, -5, 64, 165, 38, "The beach 35 km south of the space center, looking north"),
-    "valleys": (-268, 78, 0, 2600, 100, -14, 62, 250, 38, "The river to the west coast, looking upstream"),
+    "valleys": (-318, 36, 0, 2600, 78, -14, 62, 250, 38, "The river to the west coast, looking upstream"),
     "lagoon": (97, 131, 1.5, 1300, 0, -11, 64, 215, 38, "Strip island and lagoon, 160 km north-northeast"),
-    "steppe": (-272, -30, 3, 200, 250, -9, 64, 215, 34, "From meadow over dry grass to the desert, 270 km west"),
-    "desert": (-350, -30, 10, 90, 175, -7, 64, 265, 26, "Desert, on the west coast"),
 }
 
 CODE = r"""
