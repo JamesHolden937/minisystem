@@ -230,8 +230,40 @@ to be: the space center, beaches, river plains.
 - Weak: the pictures' cameras are placed automatically, so coves and strip islands look duller there than they are; delta arms are at least 1 km wide (map pixels).
 - Cliffs: a 576 m map cannot hold a wall. `ground.cpp` builds it from the wall's height and the distance to the shore, and lowers the map's own ramp in front of it. **In the game the terrain plugin must do the same.**
 
-## Canopy: woods in the distance (2026-12-24) [user's idea, prototyped in the viewer only]
-- Single trees to 3 km, beyond that one raised skin over the treetops (`shell()` in `view.py`): 20 to 40 m above the ground, crowns as bumps while a pixel can show them, then only light and dark swells; its
-  edge shades the meadow. Woods keep their height and texture to the horizon instead of turning into flat green at 7 km. Picture: `logs/procKerbin/canopy.png` (old way above, new below).
-- **For the game [P, not tried]:** a separate mesh over the far terrain squares, without collision. Raising the terrain itself would raise what craft land on. It would replace most of the far trees (3 to 5.5 ms a frame,
-  above) and reach past Parallax's 10.5 km. Open: its own cost, and the change from trees to skin while flying.
+## Canopy: woods in the distance (2026-12-24) [user's idea]
+- Single trees to 3 km, beyond that one raised skin over the treetops. First tried in the viewer (`shell()` in `view.py`, `logs/procKerbin/canopy.png`); the one in the game is below.
+
+## In the game: `tools/kerbin/game/` (2026-12-25)
+```
+tools/kerbin/game/export.py [map] [biomes] [orbit] [cfg]   # height16k + biomes -> GameData/MiniSystem/PluginData/Kerbin/ and MiniSystemKerbin.cfg (written by config.py)
+tools/kerbin/game/build.sh                                 # the plugins; OUT=dir builds elsewhere
+tools/kerbin/game/testDll.py                               # the game's DLL against the offline tool, under Wine
+tools/farm/kerbinTour.py OUT PLACE.. | globe | time | heights   # pictures, frame times, heights on kscale1
+```
+- **Ground:** `kerbinMap.h` is the one source of height, colour and plants; `kerbinTool` (offline) and `kerbinGround.dll` (a PQSMod through BurstPQS, `KerbinGround.cs`) both compile it. `Light` scales the ground's colour for the game, `LeafLight` the map's
+  wood colour in the canopy.
+- **Trees:** Parallax places them by our own plant values, not by its noise and biomes (`KerbinTrees.cs`, Harmony). Densities, distances and tints: `config.py`. `LEAF` is one colour per kind; every one of Parallax's pictures (near leaves, flat
+  tree, flat top) is tinted so that its mean gives that colour. Parallax's own tints drift from olive to mustard and from brown to black with distance.
+- **Canopy** (`canopy/`): over every terrain quad with wood, 14 layers between the wood's floor and its highest top (7, 3, 1 on coarser quads), each cut to the crowns that reach it. `CanopyMesh.cs` and `Canopy.shader` are used by the game and by the lab.
+  - Its pictures are photographs of Parallax's own trees from above, at true size and density: `lab/mu.py`, `lab/lab.sh bake`, `crowns.py`. They come from the user's installed mod: **generated on this machine, never in git** (`PluginData/` is ignored).
+  - Kinds and borders: on quads up to 80 m between vertices the very mask that places the trees; coarser ones cannot hold that mask's 95 m patches and get density and share of needle trees, broken up by a noise in the shader.
+    That noise is turned by 64ths and a quad's uv starts at a multiple of 64, or it would jump at every quad border.
+  - It is complete at 2.75 km, before the trees thin out (2.64 to 3.3 km). From 5 to 25 km it drifts to the map's wood colour, which is what orbit shows.
+- **The lab** (`canopy/lab/`): the same Unity as the game's (2019.4.18f1), Parallax's meshes, textures, three distance steps and lighting rules on a piece of our Kerbin; each view with single trees all the way (the target) and with the canopy.
+  `lab.sh shoot broad:0:0:2200:300:25:60`, then `compare.py` with the same views. About 20 s for four views, against minutes in the game.
+  - Mean colour mostly within 5 to 10 % of the single trees, worst 16 % (far oak woods against the light). Known differences: small groups of needle trees in oak woods fade out far away; steep stony slopes look fuller than the real trees there.
+- **Seen before the rebuild** (user: "it doesn't look too great right now, doesn't match up with the trees well"): crowns painted by hand at half the trees' size and height, borders and colours of their own.
+
+### Traps
+- **Kerbin's stock land classes add their colour** to whatever the ground has (`PQSLandControl _LandClassOcean`, order 9999991). TPR hides it by writing its map later; our ground runs at order 10, so beaches and shallows went white and all grass was too
+  bright. `MiniSystemKerbinLandClass.cfg` turns their colours off. Every colour tuned by eye before that was tuned against it.
+- **Parallax's ground takes every height for 1500 km** when the planet's textures were loaded before it asks for them (`EventHandler.RequestLoad` returns early, `_PlanetRadius` stays 0): tiles with two ground textures show the upper one only, so every shore has
+  hard square edges, on TPR's Kerbin too. `KerbinGround.cs` sets the radius each frame, for whichever planet is near.
+- No tone mapping in this game: under a bright cloud the ground shows about 1.8 times its mesh colour. `Shown()` presses sand down, only in the game's mesh, not in the orbit map.
+- **Snow needs more than white.** Parallax multiplies the mesh colour by its texture's brightness + .5: sand 1.23, grass 1.09, the rubble above 3.5 km .83, and few clouds stand above a peak to light it. Snow at .59 showed as .25, plain rock. Mesh colours are floats and may pass 1: 1.6 up there, .85 low down.
+- A helper DLL sees the game's drive, not Linux's: `/tmp/x` is another folder there. Use `X:/minisystem/...` (X: is the home folder).
+- `kerbinTour.py` over deep water: the probe sinks to the sea floor and the pictures are black.
+- White sand under a bright cloud on **TPR's** Kerbin is another thing: Deferred's `ambientBrightness` 0.9 (its default); at 0.6 nothing clips. It is the user's install and dims shade in the whole game: not changed.
+- Parallax's binormal is cross(tangent, normal), Unity's the other way round; one corner of its `pine2` has no tangent. Both only matter to whoever draws its meshes outside Parallax.
+- The other launch sites are not levelled ("forget about other sites, we'll deal with em later"); Mahi Mahi stands at 540 m under the sea.
+- `KSP.log` is written in blocks: an idle scene shows nothing until the next load.

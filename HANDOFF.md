@@ -3,10 +3,10 @@
 Design, commands and traps: `CLAUDE.md`. Visual layers: `notes/visuals.md`. Our own planets: `notes/procPlanets.md`. The long history up to 2026-12-20 (every
 earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
-**Next step: Kerbin's climate features within biomes** (offered 2026-12-25, no answer yet). Also offered, no answer: smaller craters (5-40 m) on the Mun; they need the finer mesh, which is in.
+**Next step: the user's look at the new Kerbin in the live game.** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun.
 
-## 2026-12-25 evening: Kerbin -- a whole new planet, finished offline (d3a063c); in the game only its milder air
-Everything with numbers, rules, all of the user's words and limits: **`notes/kerbin.md`**. Here: what came out, how the user decides, what is open.
+## 2026-12-25 night: our own Kerbin is in the game, with distant woods -- installed in the live game; the user has not looked yet
+How everything works, commands, traps: **`notes/kerbin.md`**, "In the game". Here: what the user asked, what was seen, what is open.
 
 **What the user wants**
 - Two lines for Kerbin: "kerbin is kind of like a nursery in the game", and "earth, but more green, perfect, and no big cities". Not flat, not tamed: "an absolutely stunning gorgeous home ... make it recognizably stock kerbin".
@@ -16,38 +16,36 @@ Everything with numbers, rules, all of the user's words and limits: **`notes/ker
   followed the pixel grid). So look for the missing cause before placing anything by hand.
 - Laythe waits: "Let's work on kerbin first". Kerbin must not be toned down for Laythe; Laythe gets really alien instead (`notes/worlds.md`).
 
-**What exists**
-- `data/kerbin/biomes.npz` (+ `.png`): **final, frozen**, chosen from three maps ("number 2 is good enough ... save that as the final version, along with the heightmap"). Coasts, mountains, highlands and ice as stock; deserts, badlands, tundra moved to
-  where the climate wants them, at stock's shares.
-- `data/kerbin/height16k.r16`: 16384 x 8192, 576 m a pixel, 268 MB, **not in git** (format in the notes; `height4k.png` is). `tools/kerbin/make.sh` makes everything again in 7 min: climate and rivers in turn, waves, coast rules, planet, checks.
-- `region.py` cuts squares out of the planet, `view.py` draws them. Pictures: `logs/procKerbin/{globes,planet,map,arrival,sheet,shoreMaps,riverMaps}.png`.
-- **In the live game:** only `MiniSystemAir.cfg` (user: "sure, we could mild out the middle latitudes"): milder between 30 deg and the poles, air up to 7.6 % thinner near 55 deg. Undo: delete it. krpcLab's pinned copy does not have it.
+- "get our kerbin working in game so I can test it"; the canopy: "because it doesn't look too great right now, doesn't match up with the trees well. fix it offline first" -> rebuilt from Parallax's own trees in an offline lab, then shown in the game.
+- "forget about other sites, we'll deal with em later": only the space center has level ground. No new tree models or packs.
 
-**Checked** (all on the saved files, 2026-12-25): `checkWhole.py` 11 of 11, `check.py` exit 0. 98.6 % of the globe agrees with stock on land or sea; finished ground against the land the rules used 0.99; 96 % of the land above 3 km is mountain biome;
-rivers unbroken, none touches itself; space center level at 64 m, nearest water 5.6 km. Rain, waves and river sediment were set or tested on the real Earth (rain: typically off by a factor 3 at one place, pattern right; waves 0.4 m; sediment a factor 3 to 4;
-the real values are from memory). Air: `airTemp.py check` on mini0, within 0.1 K.
-**Not checked:** none of the new ground has been in KSP; nobody has flown in the milder air; the user has not commented on the finished planet or the final pictures yet.
+**What is in the game now**
+- Ground, colours, biomes and orbit map from `data/kerbin/{height16k.r16,biomes.npz}` (final, frozen; `tools/kerbin/make.sh` makes them again in 7 min; the 16k map is not in git). Oak, pine, palm and baobab stand where the climate wants them.
+- Woods beyond the last single trees: layers cut to the shape of Parallax's crowns, same places, same colours, complete at 2.75 km.
+- **White beaches** had two causes: stock's land classes added their colour to ours (`MiniSystemKerbinLandClass.cfg`), and sand clips under a bright cloud (`Shown()` in `KerbinGround.cs` holds sand back). The user has always had white beaches on
+  TPR's Kerbin too: there it is Deferred's `ambientBrightness` 0.9 (`~/KSP-Retooled/GameData/zzz_Deferred/Deferred.cfg`; 0.6 cures it, dims shade everywhere). Told to the user, not changed. Pictures: `logs/kerbinGame/white/`.
+- **Snow** looked like bare rock (dark rubble texture above 2.5 km): `Shown()` paints it up to 1.6, brighter than white, there.
+- **Square tiles along every shore**: Parallax's `_PlanetRadius` stayed 0; our plugin sets it, for every planet.
+- Pictures: `logs/kerbinGame/{u2b,u5,u6,u8,u9}.png` (game), `lab8.png` (offline, single trees left, canopy right).
+
+**Checked:** in kscale1, same mods as the live game: heights as offline within 1 m on most spots (2.4 m on a needle ridge, 7 m on the ice cap); 16.6 ms a frame at the 60 fps cap, standing and flying, GPU 33-46 % (measured before the last colour change);
+no exception from our plugins; `testDll.py` passes; `diff -r` with the live copy empty; saves before it in `backups/saves-before-kerbin`. No craft stood on Kerbin.
+**Not checked:** the ice caps in sunlight (fog and dusk in both pictures; low snow is .85); a real landing or launch; long flights; IVA and map view; other planets with the corrected radius (their mixed ground textures now follow height, as Parallax means them to); `check.py` and `verify.py` were not run again (no orbit or size changed).
 
 **Open, in order**
-1. User's verdict on the finished planet.
-2. "we should mostly use the climate to place features within biomes": done for woods, dry grass, tree line and snow. Not done: which of Parallax's own trees stands where (user: no new trees, "too much might start feeling
-   too earthy"), wetlands, oases, shores by warmth.
-   Badlands look like sand with pits, not striped red canyons (`fineNoise.py`: the fine terrain with and without, biome by biome; it needs mesh level 12).
-3. Mountains: only one kind in the ground. `planet.npz` already holds an origin (folds, blocks, volcanoes ...) and a ridge direction for each range. When asked to start on them (in the same message as the blunt river ends, 6.): "let's worry about that later".
-4. Into the game: maps for Kopernicus; Water and Shores of the biome map fitted to our coast; a terrain plugin like the Mun's (`ground.cpp` is what it must do: cliffs and all detail under 576 m); textures and plants; **TPR's `MapDecalTangent` "KSC" must go**,
-   it stamps the flat 15 km square on which the space center stands today.
-5. Distant woods as a raised canopy (user's idea): works in the viewer only. Dense forests in Parallax were measured on kscale1: 3 to 5.5 ms a frame if trees turn flat at 800 m; the user likes them.
-6. Small: rivers end bluntly where their water begins (a painted stream bed could hide it); hills of 170 to 260 m 5 to 15 km from the space center, where rivers are turned aside; a few rivers end in small lakes; the one tiny joke
-   stretch of fjords on the equator and the biome "Cornfield" (`notes/worlds.md`) are not built.
+1. User's verdict on Kerbin in the game.
+2. Other launch sites (postponed by the user); Mahi Mahi stands at 540 m under the sea.
+3. Badlands look like yellow sand with pits, not striped red canyons. Wetlands, oases, shores by warmth.
+4. Mountains: one kind only; `planet.npz` already holds origin and ridge direction of each range ("let's worry about that later").
+5. Shallows under a closed cloud cover are pale beige. From 9 km up, coarse triangles of sand along the strip islands. Small groups of needle trees in oak woods fade out far away.
+6. Rivers end bluntly where their water begins; hills of 170 to 260 m 5 to 15 km from the space center; a few rivers end in small lakes.
 
 **Traps paid**
-- **Look at the finished result, not at a stage before it.** Cliffs had lifted the space center to 120 m behind a rim, and only the fine ground showed it; rain had flattened the jungle belt, fjords had cut into the ice cap, and only the whole globe showed it.
-- A rule must read the same land that is built. Rules on stock's heights agreed with our ground at 0.29.
-- Water is what lies below sea level in stock's height map; its biome map paints the shallows as Shores (4.5 % of the globe).
-- Tune simulations on Earth, never on Kerbin: a wind that turned the wrong way round showed at once there (the tuner pushed it to zero).
-- Several `view.py` at once overwrote each other's scratch files (garbled picture, failed run); they carry the process id now. `whole.py` still must run alone.
-- `moveBiomes.py freeze` refuses while the final map exists. Don't delete that map: every later step is built on it.
-- `logs/` is not in git: `logs/procKerbin/whole/` (7 GB) and `logs/stockMaps/Kerbin/` (stock's maps, from `stockMaps.py` and `stockBiomes.py`) are needed to build and view.
+- Colours were tuned by eye for a day against ground that something else was brightening. When a colour looks wrong, read the mesh's vertex colour first.
+- **Look at the finished result, not at a stage before it**; a rule must read the same land that is built; tune simulations on Earth, never on Kerbin.
+- Water is what lies below sea level in stock's height map; its biome map paints the shallows as Shores.
+- `moveBiomes.py freeze` refuses while the final map exists. Don't delete that map: every later step is built on it. `logs/procKerbin/whole/` (7 GB) and `logs/stockMaps/Kerbin/` are needed to build and view.
+- The canopy's pictures need `lab/lab.sh bake` once per machine; `PluginData/` is not in git.
 
 ## 2026-12-24: the Mun's mesh at level 12 -- installed in the live game, rocks not seen yet
 - User, after the measurement below: "just install it." `LEVEL` in `tools/munpqs/export.py` writes it into `MiniSystemMun.cfg`: `Preset` nodes for Kopernicus and `spawnChance / 64` for the rocks.

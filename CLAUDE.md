@@ -35,7 +35,8 @@ This mod changes the game itself. It is not an autopilot, so the "cheaty" rule d
 - The KSP wikis block bots. The game is the data source: `tools/dumpBodies.py [port] [out]` over kRPC.
 
 ## Generate, check, test
-- Never edit a generated cfg (its first line names the generator). The hand-written ones are `HDSunflareCompat.cfg` and `MiniSystemCloudHaze.cfg`.
+- Never edit a generated cfg (its first line names the generator). The hand-written ones are `HDSunflareCompat.cfg`, `MiniSystemCloudHaze.cfg` and
+  `MiniSystemKerbinLandClass.cfg`.
 - After a design change: `tools/genPatch.py`, `BASE=data/live/bodies_quarter.json tools/check.py`, then in game: dump and
   `BASE=data/live/bodies_quarter.json tools/verify.py DUMP` (exit 0 = every value as designed). Then update the delta-v map (`README.md`).
 - When the live mod list or TPR changes, re-dump the base from a game **without** MiniSystem first.
