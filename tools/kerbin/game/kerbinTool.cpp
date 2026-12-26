@@ -2,6 +2,7 @@
 //   kerbinTool MAP points IN OUT [FAR]     IN: unit vectors, 3 doubles each -> OUT: n heights (f64), n x rgba (f32), n x PLANTS (f32)
 //   kerbinTool MAP orbit OUT W S           averaged over S x S points a pixel -> OUT.h32, OUT.rgba in MiniBake's layout
 //   kerbinTool MAP noise                   spread of the noise, to match the viewer's
+//   kerbinTool MAP woods                   the masks of coarser quads against the finest quads' own vertices
 //   kerbinTool MAP bench                   cost per vertex
 #include "kerbinMap.h"
 #include <chrono>
@@ -35,6 +36,15 @@ int main(int argc, char** v) {
     } else if (cmd == "noise") {
         std::mt19937 r(1); std::normal_distribution<double> G; double a = 0, b = 0, g = 0; int n = 2000000; for (int i = 0; i < n; i++) { double x = G(r), y = G(r), z = G(r), k = RADIUS / sqrt(x * x + y * y + z * z); H4 q = noise(D3{x * k, y * k, z * k}, 1000, 7); a += q.h; b += q.h * q.h; g += dot(q.g, q.g); }
         printf("mean %.4f, spread %.4f, slope spread x L %.3f\n", a / n, sqrt(b / n), sqrt(g / n) * 1000);
+    } else if (cmd == "woods") {
+        std::mt19937 r(4); std::uniform_real_distribution<double> U(-.95, .95); long n = 0, bad = 0, wood = 0; double ns = 0; int quads = 0;
+        for (int step = 2; step <= 4; step += 2) for (int t = 0; t < 6000; t++) {        // a quad on a face of the cube, as the game makes them
+            int level = step == 2 ? 11 : 10, face = t % 6, side = 14 * step + 1; double s = 2. / (1 << level), u = floor(U(r) / s) * s, w = floor(U(r) / s) * s;
+            auto dir = [&](double a, double b, double* o) { double p[3]; p[face / 2] = face & 1 ? 1 : -1; p[face / 2 == 0 ? 1 : 0] = u + a * s; p[face / 2 == 2 ? 1 : 2] = w + b * s; double l = 1 / sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]); for (int e = 0; e < 3; e++) o[e] = p[e] * l; };
+            double d[675], h[225] = {}; float c[900], p[225 * PLANTS]; for (int i = 0; i < 225; i++) dir(i % 15 / 14., i / 15 / 14., d + 3 * i); ground(map, d, 225, 0, h, c, p); bool any = false; for (int i = 0; i < 225; i++) any |= p[i * PLANTS + DENSE] > 0; if (!any) continue; quads++;
+            static float f[57 * 57 * 2]; auto a = std::chrono::steady_clock::now(); woods(map, d, step, f); ns += std::chrono::duration<double>(std::chrono::steady_clock::now() - a).count() * 1e9 / (side * side);
+            for (int k = 0; k < 40; k++) { int x = r() % side, y = r() % side; double q[3], z = 0; float C[4], P[PLANTS]; dir((double)x / (side - 1), (double)y / (side - 1), q); ground(map, q, 1, 0, &z, C, P); bool o = P[OAK] > .5f, e = P[PINE] > .5f; n++; wood += o || e; bad += o != (f[2 * (y * side + x)] > 0) || e != (f[2 * (y * side + x) + 1] > 0); } }
+        printf("%d quads with wood, %ld points, %ld wooded, %ld differ; %.0f ns a point\n", quads, n, wood, bad, ns / quads);
     } else if (cmd == "bench") {
         std::mt19937 r(3); std::normal_distribution<double> G; int n = 2000; std::vector<double> d(3 * 256 * n), h(256 * n); std::vector<float> c(4 * 256 * n), p(PLANTS * 256 * n);
         for (int i = 0; i < n; i++) { double x = G(r), y = G(r), z = G(r), k = 1 / sqrt(x * x + y * y + z * z); x *= k; y *= k; z *= k; for (int j = 0; j < 256; j++) { double X = x + (j % 16) * 2.5e-5, Y = y + (j / 16) * 2.5e-5, q = 1 / sqrt(X * X + Y * Y + z * z); double* o = &d[3 * (256 * i + j)]; o[0] = X * q; o[1] = Y * q; o[2] = z * q; } }

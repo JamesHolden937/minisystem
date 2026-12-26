@@ -5,6 +5,7 @@
 static kerbin::Map MAP;
 API int kerbinOpen(const void* file, unsigned long long size) { return MAP.open(file, size); }       // the file, mapped into memory; it must stay there. 1 = it looks right
 API void kerbinGround(const double* dir, int count, float far, double* height, float* rgba, float* plant) { kerbin::ground(MAP, dir, count, far, height, rgba, plant); }
+API void kerbinWoods(const double* dir, int step, float* woods) { kerbin::woods(MAP, dir, step, woods); }
 extern "C" { int _fltused = 0;                       // what the compiler expects from a C runtime
 __attribute__((no_builtin)) void* memset(void* d, int c, size_t n) { volatile char* p = (volatile char*)d; while (n--) *p++ = (char)c; return d; }
 __attribute__((no_builtin)) void* memcpy(void* d, const void* s, size_t n) { volatile char* p = (volatile char*)d; const char* q = (const char*)s; while (n--) *p++ = *q++; return d; }

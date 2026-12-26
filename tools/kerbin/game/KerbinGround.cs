@@ -28,6 +28,8 @@ namespace MiniSystem
         [DllImport("kernel32", SetLastError = true)] static extern IntPtr MapViewOfFile(IntPtr mapping, uint access, uint high, uint low, UIntPtr size);
         [UnmanagedFunctionPointer(CallingConvention.Winapi)] delegate int OpenFn(void* file, ulong size);
         [UnmanagedFunctionPointer(CallingConvention.Winapi)] public delegate void GroundFn(double* dir, int count, float far, double* height, float* rgba, float* plant);
+        [UnmanagedFunctionPointer(CallingConvention.Winapi)] public delegate void WoodsFn(double* dir, int step, float* woods);
+        public static WoodsFn Woods;
         public static GroundFn Ground;          // null = not loaded: Kerbin is then a smooth ball, and the log says why
         static bool tried;
 
@@ -44,6 +46,7 @@ namespace MiniSystem
                 if (file != new IntPtr(-1)) { IntPtr mapping = CreateFileMappingW(file, IntPtr.Zero, 2, 0, 0, null); if (mapping != IntPtr.Zero) view = MapViewOfFile(mapping, 4, 0, 0, UIntPtr.Zero); }
                 if (view == IntPtr.Zero) throw new Exception("ground.bin cannot be mapped, Windows error " + Marshal.GetLastWin32Error());
                 if (Marshal.GetDelegateForFunctionPointer<OpenFn>(GetProcAddress(lib, "kerbinOpen"))((void*)view, (ulong)size) != 1) throw new Exception("ground.bin is damaged");
+                Woods = Marshal.GetDelegateForFunctionPointer<WoodsFn>(GetProcAddress(lib, "kerbinWoods"));
                 Ground = Marshal.GetDelegateForFunctionPointer<GroundFn>(GetProcAddress(lib, "kerbinGround"));
                 Debug.Log($"[MiniSystem] Kerbin ground loaded: {size >> 20} MB mapped");
             }
@@ -55,7 +58,7 @@ namespace MiniSystem
     public static unsafe class KerbinPlants
     {
         public const int Side = 15, Count = Side * Side, Values = 12;      // kerbinMap.h: Plant
-        public const int Oak = 0, Pine = 1, Palm = 2, Baobab = 3, Green = 4, Cover = 5, Leaf = 6, Conifer = 9;
+        public const int Oak = 0, Pine = 1, Palm = 2, Baobab = 3, Green = 4, Cover = 5, Leaf = 6, Conifer = 9, Dense = 10;
         static readonly Dictionary<PQ, IntPtr> used = new Dictionary<PQ, IntPtr>(); static readonly Stack<IntPtr> free = new Stack<IntPtr>();
         public static float* Of(PQ quad) { return used.TryGetValue(quad, out IntPtr p) ? (float*)p : null; }
         internal static float* Take(PQ quad)
@@ -63,7 +66,19 @@ namespace MiniSystem
             if (!used.TryGetValue(quad, out IntPtr p)) { p = free.Count > 0 ? free.Pop() : Marshal.AllocHGlobal(Count * Values * sizeof(float)); used[quad] = p; }
             UnsafeUtility.MemClear((void*)p, Count * Values * sizeof(float)); return (float*)p;
         }
-        internal static void Give(PQ quad) { if (used.TryGetValue(quad, out IntPtr p)) { used.Remove(quad); free.Push(p); } }
+        internal static void Give(PQ quad) { if (used.TryGetValue(quad, out IntPtr p)) { used.Remove(quad); free.Push(p); } if (fine.TryGetValue(quad, out p)) { fine.Remove(quad); spare.Push(p); } }
+
+        /// Trees stand by a mask with patches of 95 m, which the vertices of coarser quads (76 and 153 m apart) cannot hold: those two levels get it at the finest quads' own points, or their canopy showed woods where no trees are found later
+        public const int Finest = 12, Most = 4;                            // config.py: LEVEL; points between two vertices, at most
+        static readonly Dictionary<PQ, IntPtr> fine = new Dictionary<PQ, IntPtr>(); static readonly Stack<IntPtr> spare = new Stack<IntPtr>();
+        public static int Step(PQ quad) { int k = Finest - quad.subdivision; return k == 1 ? 2 : k == 2 ? 4 : 0; }
+        public static float* Woods(PQ quad) { return fine.TryGetValue(quad, out IntPtr p) ? (float*)p : null; }       // oak and pine, less .5; the first is NaN where there is no wood
+        internal static float* TakeWoods(PQ quad)
+        {
+            if (Step(quad) == 0) return null; int side = 14 * Most + 1;
+            if (!fine.TryGetValue(quad, out IntPtr p)) { p = spare.Count > 0 ? spare.Pop() : Marshal.AllocHGlobal(side * side * 2 * sizeof(float)); fine[quad] = p; }
+            *(float*)p = float.NaN; return (float*)p;
+        }
     }
 
     public unsafe class PQSMod_KerbinGround : PQSMod
@@ -110,16 +125,18 @@ namespace MiniSystem
         public override void OnQuadPreBuild(PQ quad, BatchPQSJobSet jobSet)
         {
             base.OnQuadPreBuild(quad, jobSet);
-            if (KerbinNative.Ground != null) jobSet.Add(new Job { radius = mod.sphere.radius, far = quad.subdivision < PQSMod_KerbinGround.Painted ? 1 : 0, plant = quad.subdivision < PQSMod_KerbinGround.Painted ? null : KerbinPlants.Take(quad) });
+            if (KerbinNative.Ground != null) jobSet.Add(new Job { radius = mod.sphere.radius, far = quad.subdivision < PQSMod_KerbinGround.Painted ? 1 : 0, plant = quad.subdivision < PQSMod_KerbinGround.Painted ? null : KerbinPlants.Take(quad), woods = KerbinPlants.TakeWoods(quad), step = KerbinPlants.Step(quad) });
         }
 
         struct Job : IBatchPQSHeightJob, IBatchPQSVertexJob
         {
-            public float far; public double radius; [NativeDisableUnsafePtrRestriction] public float* plant; [NativeDisableUnsafePtrRestriction] Color* colour;
+            public float far; public double radius; public int step; [NativeDisableUnsafePtrRestriction] public float* woods; [NativeDisableUnsafePtrRestriction] public float* plant; [NativeDisableUnsafePtrRestriction] Color* colour;
             public void BuildHeights(in BuildHeightsData data)
             {
                 int n = data.VertexCount; colour = (Color*)UnsafeUtility.Malloc(n * sizeof(Color), 16, Allocator.Temp);
                 KerbinNative.Ground((double*)data.directionFromCenter.GetDataPtr(), n, far, data.vertHeight.GetDataPtr(), (float*)colour, n == KerbinPlants.Count ? plant : null); double* h = data.vertHeight.GetDataPtr(); for (int i = 0; i < n; i++) colour[i] = PQSMod_KerbinGround.Shown(colour[i], h[i] - radius);
+                if (woods == null || plant == null || n != KerbinPlants.Count) return; bool any = false; for (int i = 0; i < n; i++) any |= plant[i * KerbinPlants.Values + KerbinPlants.Dense] > 0;
+                if (any) KerbinNative.Woods((double*)data.directionFromCenter.GetDataPtr(), step, woods);
             }
             public void BuildVertices(in BuildVerticesData data) { Color* o = (Color*)data.vertColor.GetDataPtr(); for (int i = 0; i < data.VertexCount; i++) o[i] = colour[i]; }
         }
@@ -131,9 +148,9 @@ namespace MiniSystem
     {
         const float Near = 2200, Far = 2750;        // metres from the camera over which it appears: complete before the trees thin out, 2640 to 3300 (config.py: RANGE)
         const int PerFrame = 12;
-        class Sheet { public PQ quad; public GameObject thing; public MeshRenderer renderer; public Mesh mesh; public float size; public bool on, close; public int trees; }
+        class Sheet { public PQ quad; public GameObject thing; public MeshRenderer renderer; public Mesh mesh; public Texture2D woods; public float size; public bool on, close; public int trees; }
         static readonly Dictionary<PQ, Sheet> sheets = new Dictionary<PQ, Sheet>(); static readonly List<Sheet> all = new List<Sheet>(); static Material material, whole;      // whole: does not give way near the camera
-        static readonly int radius = Shader.PropertyToID("_PlanetRadius");
+        static readonly int radius = Shader.PropertyToID("_PlanetRadius"), woods = Shader.PropertyToID("_Woods");
         /// Do single trees stand on this quad? Set by KerbinTrees.cs. Parallax plants only the finest quads, and above 500 m/s BurstPQS makes no new ones: there the canopy has to stay, however near
         public static Func<PQ, bool> Trees;
         const int Overlap = 10;                     // frames the canopy stays after the trees were ordered: the graphics card answers a little later
@@ -154,16 +171,17 @@ namespace MiniSystem
         static Texture2D Picture(string dir, string name) { var t = new Texture2D(2, 2, TextureFormat.RGBA32, true, true) { wrapMode = TextureWrapMode.Repeat, anisoLevel = 8 }; t.LoadImage(File.ReadAllBytes(Path.Combine(dir, name)), false); t.Compress(true); t.Apply(true, true); return t; }
 
         static double Spacing(PQ q) { return Math.PI / 2 * q.sphereRoot.radius / Math.Pow(2, q.subdivision) / 14; }
+        static bool Any(float* w, int side) { if (w == null || float.IsNaN(*w)) return false; for (int i = 0; i < 2 * side * side; i++) if (w[i] > 0) return true; return false; }
         internal static void Built(PQ quad)
         {
             Gone(quad); float* p = KerbinPlants.Of(quad); if (p == null) return;
-            if (!CanopyMesh.Any(p, Spacing(quad))) return;
+            if (KerbinPlants.Step(quad) > 0 ? !Any(KerbinPlants.Woods(quad), 14 * KerbinPlants.Step(quad) + 1) : !CanopyMesh.Any(p, Spacing(quad))) return;
             var s = new Sheet { quad = quad, size = (float)(2 * quad.sphereRoot.radius / Math.Pow(2, quad.subdivision)) }; sheets[quad] = s; all.Add(s);
         }
         internal static void Gone(PQ quad)
         {
             if (!sheets.TryGetValue(quad, out Sheet s)) return; sheets.Remove(quad); all.Remove(s);
-            if (s.mesh != null) Destroy(s.mesh); if (s.thing != null) Destroy(s.thing);
+            if (s.mesh != null) Destroy(s.mesh); if (s.woods != null) Destroy(s.woods); if (s.thing != null) Destroy(s.thing);
         }
 
         void LateUpdate()
@@ -205,8 +223,13 @@ namespace MiniSystem
                 ups[i] = to.inverse.MultiplyVector((Vector3)d.normalized).normalized; uv[i] = new Vector2((float)(u - U0), (float)(v - V0)); Vector3 n = normals[i], t = along - n * Vector3.Dot(along, n), other = Vector3.zero; other[c] = 1;
                 flip[i] = Vector3.Dot(Vector3.Cross(n, t), to.inverse.MultiplyVector(other)) < 0 ? -1 : 1;
             }
-            Mesh m = CanopyMesh.Build(verts, normals, ups, uv, along, flip, p, PQS.cacheIndices[0], Spacing(q), PQSMod_KerbinGround.LeafLight); m.UploadMeshData(true); s.mesh = m;
+            Mesh m = CanopyMesh.Build(verts, normals, ups, uv, along, flip, p, PQS.cacheIndices[0], Spacing(q), PQSMod_KerbinGround.LeafLight, KerbinPlants.Step(q)); m.UploadMeshData(true); s.mesh = m;
             s.thing = new GameObject("canopy") { layer = q.gameObject.layer }; s.thing.transform.SetParent(own, false); s.thing.AddComponent<MeshFilter>().sharedMesh = m; s.renderer = s.thing.AddComponent<MeshRenderer>(); s.renderer.sharedMaterial = material;
+            if (KerbinPlants.Step(q) > 0)
+            {
+                int side = 14 * KerbinPlants.Step(q) + 1; s.woods = new Texture2D(side, side, TextureFormat.RGFloat, false, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear }; s.woods.LoadRawTextureData((IntPtr)KerbinPlants.Woods(q), side * side * 8); s.woods.Apply(false, true);
+                var block = new MaterialPropertyBlock(); block.SetTexture(woods, s.woods); s.renderer.SetPropertyBlock(block);
+            }
             s.renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; s.on = true;
             s.renderer.motionVectorGenerationMode = MotionVectorGenerationMode.Camera;       // or Unity draws every layer again, uncut; the right motion comes from tools/planetMotion
         }

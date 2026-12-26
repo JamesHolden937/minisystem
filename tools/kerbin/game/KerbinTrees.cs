@@ -20,6 +20,7 @@ namespace MiniSystem
             var h = new Harmony("MiniSystem.KerbinTrees");
             h.Patch(AccessTools.Method(typeof(ScatterData), "InitializeDistribute"), postfix: new HarmonyMethod(typeof(Trees), nameof(Trees.Place)));
             h.Patch(AccessTools.Method(typeof(ScatterData), "Cleanup"), postfix: new HarmonyMethod(typeof(Trees), nameof(Trees.Clear)));
+            h.Patch(AccessTools.Method(typeof(ScatterRenderer), "Prerequisites"), postfix: new HarmonyMethod(typeof(Trees), nameof(Trees.Dry)));
             Canopy.Trees = Trees.Stand;
             Debug.Log("[MiniSystem] Kerbin's trees follow our map");
         }
@@ -29,6 +30,7 @@ namespace MiniSystem
         static readonly Dictionary<string, int> kinds = new Dictionary<string, int> {
             { "Kerbin-OakTree", KerbinPlants.Oak }, { "Kerbin-PineTree", KerbinPlants.Pine }, { "Kerbin-PalmTree", KerbinPlants.Palm }, { "Kerbin-BaobabTreeTrunk", KerbinPlants.Baobab },
             { "Kerbin-KerbinGrass", KerbinPlants.Green }, { "Kerbin-KerbinGrassTall", KerbinPlants.Green }, { "Kerbin-KerbinFern", KerbinPlants.Green }, { "Kerbin-Daisy", KerbinPlants.Green }, { "Kerbin-Roses", KerbinPlants.Green }, { "Kerbin-KerbinShrub", KerbinPlants.Green } };
+        static readonly HashSet<string> ice = new HashSet<string> { "Kerbin-Icebergs", "Kerbin-SmallIcebergs", "Kerbin-TinyIcebergs", "Kerbin-GiantBerg" };
         static readonly Dictionary<ScatterData, ComputeBuffer> buffers = new Dictionary<ScatterData, ComputeBuffer>(); static readonly Vector3[] values = new Vector3[KerbinPlants.Count];
         static readonly AccessTools.FieldRef<ScatterSystemQuadData, Vector3[]> uvs = AccessTools.FieldRefAccess<ScatterSystemQuadData, Vector3[]>("uvs");
         static readonly AccessTools.FieldRef<ScatterData, int> kernel = AccessTools.FieldRefAccess<ScatterData, int>("distributeKernel"); static readonly AccessTools.FieldRef<ScatterData, ComputeShader> shader = AccessTools.FieldRefAccess<ScatterData, ComputeShader>("scatterShader");
@@ -37,11 +39,32 @@ namespace MiniSystem
 
         internal static void Place(ScatterData __instance)
         {
-            if (!kinds.TryGetValue(scatter(__instance).scatterName, out int kind)) return;
+            Scatter s = scatter(__instance); PQ q = parent(__instance).quad;
+            if (ice.Contains(s.scatterName))
+            {   // a tile one level coarser gets half the pieces, two levels a quarter: from 20 km off a field of floes looked all but empty, and filled up as one came near. Every candidate counts now, on any tile
+                shader(__instance).SetInt(ParallaxScatterShaderProperties.populationMultiplierID, s.distributionParams.populationMultiplier << (q.sphereRoot.maxLevel - q.subdivision)); return;
+            }
+            if (!kinds.TryGetValue(s.scatterName, out int kind)) return;
             float* p = KerbinPlants.Of(parent(__instance).quad); Vector3[] own = uvs(parent(__instance)); if (p == null || own == null || own.Length != KerbinPlants.Count) return;
             for (int i = 0; i < values.Length; i++) { values[i] = own[i]; values[i].z = own[i].z > .5f ? p[i * KerbinPlants.Values + kind] : 0; }
             if (!buffers.TryGetValue(__instance, out ComputeBuffer b)) buffers[__instance] = b = new ComputeBuffer(KerbinPlants.Count, 12, ComputeBufferType.Structured);
             b.SetData(values); shader(__instance).SetBuffer(kernel(__instance), ParallaxScatterShaderProperties.parentUVsBufferID, b);
+        }
+        // After rain EVE lays puddles, mirrors of a white sky, on all that faces straight up. The flat pictures that stand for far trees say they do, all over, and turned white: they lean a little now.
+        // Every tree is turned another way, so a wood is as bright as before. The meshes are Parallax's own copies, one set for each scatter.
+        const float Up = .97f;
+        internal static void Dry(ScatterRenderer __instance)
+        {
+            Scatter s = AccessTools.FieldRefAccess<ScatterRenderer, Scatter>("scatter")(__instance); if (s == null || !s.scatterName.StartsWith("Kerbin-") || !s.scatterName.Contains("Tree")) return;
+            foreach (Mesh m in new[] { __instance.meshLOD1, __instance.meshLOD2 })
+            {
+                if (m == null || !m.isReadable) continue; Vector3[] n = m.normals; float side = Mathf.Sqrt(1 - Up * Up);
+                for (int i = 0; i < n.Length; i++)
+                {
+                    Vector3 a = n[i].normalized; if (a.y <= Up) continue; Vector2 to = new Vector2(a.x, a.z); to = to.magnitude > .05f ? to.normalized : new Vector2(0, 1); n[i] = new Vector3(to.x * side, Up, to.y * side);
+                }
+                m.normals = n;
+            }
         }
         internal static bool Stand(PQ quad)
         {

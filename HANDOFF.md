@@ -3,31 +3,25 @@
 Design, commands and traps: `CLAUDE.md`. Visual layers: `notes/visuals.md`. Our own planets: `notes/procPlanets.md`. The long history up to 2026-12-20 (every
 earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
-**Next step: the user's next look at Kerbin in the live game (ground between crowns, no canopy on rock).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun.
+**Next step: the user's next look at Kerbin in the live game (tall cliffs, sea ice from afar, woods in rain).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun; smoother canopy for woods beyond 2 to 3 km.
 
-## 2026-12-25 night: full terrain detail and real trees at speed -- installed in the live game
-- User: canopy trees close up at high speed "look really bad"; asked for as much terrain as BurstPQS can handle without stutter. Its fixed 500 m/s limit is replaced on Kerbin by one that follows the measured cost. `notes/kerbin.md`, "Full detail at speed". Picture: `logs/kerbinGame/rocks/full.png`.
-- Undo: copy `backups/kerbin-before-speed/` over the live folder.
-- **Not checked:** 4K; a big craft; physics warp; long flights. Offered, no answer: smoother canopy for woods beyond 2 to 3 km.
+## 2026-12-25 last: cliffs, trees against canopy, white trees, sea ice -- installed in the live game; not looked at by the user yet
+- User: "the cliffs look unnaturally sharp ... if this is actually realistic, feel free to keep it like this"; "places where trees from the canopy and parallax still disagree"; "up north, around 60 degrees Lat, sometimes the canopy draws trees white"; "is the sea ice a parallax scatter? could we make it visible from further?"
+- **Cliffs:** to 160 m high unchanged (realistic); taller ones lean back and are more gullied (84 deg became 67).
+- **Trees and canopy:** the canopy of tiles 3 to 12 km off now uses the very mask of the trees that will stand there.
+- **White trees** were Parallax's far trees wearing rain puddles, not the canopy, at any latitude. Cured in both.
+- **Sea ice** is a Parallax scatter: 60 km instead of 20, and as dense far off as near.
+- Causes, numbers, proof: `notes/kerbin.md`, "Tall cliffs lean back" and the three sections from "Canopy and trees, coarser tiles". Pictures: `logs/kerbinGame/differ/{cliff,wetfix,ice2}/sheet.png`. Tools: `kerbinDiffer.py`, `kerbinWet.py`.
+- Undo: copy `backups/kerbin-before-ice/` over the live folder.
+- **Not checked:** 4K; ice from above the clouds; the southern ice; real rain (the soaked state was forced); the orbit map keeps the old cliffs (not visible from there).
 
-## 2026-12-25 night: ground computed three times faster -- installed in the live game
-- User asked for slope only where trees grow, faster noise, or slope straight from the noise. First two done, third measured and dropped. How, numbers: `notes/kerbin.md`, "Faster ground". The ground is the same.
-- Undo: copy `backups/kerbin-before-faster/` over the live folder.
-- **Also fixed, user said yes:** above 500 m/s woods vanished near the camera (terrain mod makes no finest tiles then, trees stand on no others). The canopy now stays on tiles without trees: `notes/kerbin.md`, "Canopy stays where no trees stand". Undo: `backups/kerbin-before-keep/`.
-- **Not checked:** 4K.
-
-## 2026-12-25 night: grey ground between crowns, canopy trees on rock -- fixed, installed in the live game; not looked at by the user yet
-- User: "trees from 4km up, why is the in between ground grey? also parallax and your canopy still disagree on tree existance, but only in steep rocky places".
-- The canopy painted a dark floor and mirrored the sky; its slope rule was looser than Parallax's. One rule now, in our map. Causes, numbers, proof: `notes/kerbin.md`, "Grey ground between crowns, canopy on rock".
-- **Steep slopes are barer than before, near and from orbit** (woods 26 % of the land there, were 30). Ground heights did not change.
-- Pictures: `logs/kerbinGame/rocks/far_sheet.png` (single trees left, canopy right), `after_rocks.png`. Undo: copy `backups/kerbin-before-rocks/` over the live folder.
-- **Not checked:** palms and baobabs on slopes (they keep Parallax's rule, and have no canopy); low sun.
-
-## 2026-12-25 night: canopy trees vanished on approach -- fixed, installed in the live game; not looked at by the user yet
-- User: "flying around at around 400m/s ... some of the canopy trees just disappear as I got close". Cause: Parallax's own noise left out five of six trees; now off for oak and pine. Numbers, proof: `notes/kerbin.md`, "Woods that vanished on approach".
-- **Near woods are now as full as the canopy always showed them, about six times the trees standing before.** If the user finds them too dense: `DENSITY` in `config.py`, then `lab.sh bake` and `canopy/build.sh`.
-- Pictures: `logs/kerbinGame/holes/sheet.png` (before, after, after). Undo: `backups/kerbin-before-trees/MiniSystemKerbin.cfg`; saves from before beside it.
-- **Not checked:** frame cost at 4K with the added trees; tree colliders in a landing or low flight through woods; other places than 40 km west of the space center.
+## 2026-12-25 night: four earlier fixes -- installed in the live game; not looked at by the user yet
+Causes, numbers, proof are in `notes/kerbin.md` under the names in brackets. Undo: copy the named folder in `backups/` over the live one (newest first).
+- **Woods vanished on approach** ("Woods that vanished on approach"; `kerbin-before-trees`): Parallax's own noise left out five of six trees. Near woods are now six times as full as before; if too dense: `DENSITY` in `config.py`, then `lab.sh bake` and `canopy/build.sh`.
+- **Grey ground between crowns, canopy on rock** ("Grey ground between crowns, canopy on rock"; `kerbin-before-rocks`): one slope rule for both. Steep slopes are barer than before, near and from orbit (woods 26 % of the land there, were 30).
+- **Ground computed three times faster**, same ground ("Faster ground"; `kerbin-before-faster`), and the canopy stays on tiles without trees ("Canopy stays where no trees stand"; `kerbin-before-keep`).
+- **Full terrain detail and real trees at speed** ("Full detail at speed"; `kerbin-before-speed`): BurstPQS's fixed 500 m/s limit follows the measured cost on Kerbin.
+- **Not checked:** 4K, with the added trees too; a big craft; physics warp; long flights; tree colliders in a landing; palms and baobabs on slopes (Parallax's rule, no canopy); low sun.
 - User also asked to look at **Mirage** (ballisticfox's streamed virtual-texture terrain for Sol): closed beta, no public source or download found. Its tiles hold ready-made height, colour and normals; our ground is computed. Nothing to use yet.
 
 ## 2026-12-25 late: the user's first flight over Kerbin, four fixes -- installed in the live game; not looked at yet

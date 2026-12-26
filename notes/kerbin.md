@@ -229,6 +229,9 @@ to be: the space center, beaches, river plains.
 - Each kind is a function of the distance to stock's shore; fjords and drowned valleys first run a quick erosion, then let the sea fill the rivers' valleys. Snow, needle trees and the tree line follow the air temperature.
 - Weak: the pictures' cameras are placed automatically, so coves and strip islands look duller there than they are; delta arms are at least 1 km wide (map pixels).
 - Cliffs: a 576 m map cannot hold a wall. `ground.cpp` builds it from the wall's height and the distance to the shore, and lowers the map's own ramp in front of it. **In the game the terrain plugin must do the same.**
+- **Tall cliffs lean back** [U, 2026-12-25: "the cliffs look unnaturally sharp ... if this is actually realistic, feel free to keep it like this"]. Real ones up to some 200 m do stand sheer with grass to the edge (Moher, 214 m), so walls to 160 m are as before
+  (face 70 to 74 deg). But every wall was 56 m deep however high: 80 deg at 200 to 300 m, 84 above. Real cliffs that high fall in slabs and gullies. Now each metre over 160 adds a metre of depth, and deeper notches (`lean()` in `kerbinMap.h` and `ground.cpp`, keep them alike): 67 deg.
+  11 % of the cliff shore is over 200 m. Picture: `logs/kerbinGame/differ/cliff/sheet.png`, top. The orbit map was not made again (nothing to see from there).
 
 ## Canopy: woods in the distance (2026-12-24) [user's idea]
 - Single trees to 3 km, beyond that one raised skin over the treetops. First tried in the viewer (`shell()` in `view.py`, `logs/procKerbin/canopy.png`); the one in the game is below.
@@ -314,6 +317,25 @@ tools/farm/kerbinDlss.py OUT KM NORTH_KM [CASE..]          # the same view with 
 - Guard tested by a budget of 0: back at the 500 m/s rule, canopy in place of trees; full detail again within 14 s.
 - The canopy that stays where no trees stand (above) remains as the fallback.
 - Other bodies keep BurstPQS's rule. Parallax can also plant on coarser quads (`minimumSubdivisionLevel`): not needed now.
+
+### Canopy and trees, coarser tiles (2026-12-25)
+- User: "places where trees from the canopy and parallax still disagree. they aren't common". On finest tiles they agree (`KerbinProbe.differ`, 58 N: 33,507 oaks and pines stand, 33,458 wanted). The canopy of **level 11 and 10** tiles did not know the trees that would stand there later:
+  it read the woods' mask at its own, coarser points (level 11: 6 % of the canopy without trees, 12 % of the trees without canopy) or a density and another noise (level 10). So the woods changed shape as a tile split, 3 to 12 km off.
+- Now the plugin works out the mask at the points the finest tiles will have (`woods()` in `kerbinMap.h`, 29 or 57 points a side) and hands it to the canopy as a small picture (`_Woods`). `kerbinTool woods`: 131,840 points on 3296 quads, none differs; 586 ns a point, on worker threads.
+- Flown at 400 and 700 m/s over the steep woods 135 km west: 0 gaps in 22160 and 2556 wooded tiles, frame 7.4 ms median, 13.5 at 99 % (as before).
+- Level 9 and coarser (12 km and more) keep density and noise: single crowns are not seen there.
+
+### White trees in rain (2026-12-25)
+- User: "around 60 degrees Lat, sometimes the canopy draws trees white". They were **Parallax's own far trees**, 800 m and more away, in or after rain, at any latitude. EVE's wet surfaces lay puddles, mirrors of the white sky, on all that faces straight up; the flat pictures that stand for far trees say
+  they do, all over. `terrainSmoothness` 0 does not help: puddles are a term of their own.
+- `Dry()` in `KerbinTrees.cs` leans such normals to .97 (14 deg; .98 is enough, `KerbinProbe.tilt`), in Parallax's own copies of the meshes. Each tree is turned another way, so a wood stays as bright. The canopy's flat tops, far off, do the same pixel by pixel.
+- `tools/farm/kerbinWet.py` takes dry and soaked pictures of one place. `logs/kerbinGame/differ/{tilt,wetfix}/sheet.png`.
+
+### Sea ice from further (2026-12-25)
+- The floes are Parallax scatters (`Icebergs` 1.3 to 2 km wide, `SmallIcebergs` .4 to .8, `TinyIcebergs` .14 to .45, `GiantBerg` 1.2), drawn to 20, 20, 17 and 10 km. Now 60, 40, 25 and 60 (`ICE` in `config.py`).
+- **Range alone shows almost nothing:** Parallax gives a tile half the pieces for every level it is coarser, so a dense field had 1 in 16 of its floes at 25 km and filled up as one came near. `Place()` in `KerbinTrees.cs` multiplies the candidates back for ice. It keeps the same places: a tile that splits moves nothing.
+- Same view from 25 km (1500 m up): 23 large floes before, 377 now; near floes stand exactly where they stood (`logs/kerbinGame/differ/ice2/sheet.png`). Frame 6.9 ms there, 7.5 inside the field, 1600x900, no cap.
+- Ice lies in fields near cold coasts, not everywhere: good places to look are 63.25 N 37.49 E (inside a field) and 63 N 35.46 E, heading 75 (the same field, 25 km off).
 
 ### Traps
 - **One photo in motion proves nothing**: the smear differs from frame to frame, and twice a broken fix looked good. Read the numbers (`KerbinProbe.grab`), or take four photos of each, alternating.

@@ -12,6 +12,8 @@ CANOPY = "OakTree", "PineTree"           # the canopy shows these in every wood 
 STEPS = 120, 800
 BLADES = {"KerbinGrass": "1.2,1.25,1.1,1", "KerbinGrassTall": "1.25,1.3,1.15,1"}         # blades take the ground's colour times this; Parallax's own 1.3,1.4,1 and 1.5,1.5,1.2 turn them yellow
 LOW = {"KerbinGrass": 3.5, "KerbinGrassTall": 4.5, "KerbinDryGrass": 5, "KerbinFern": 6, "Daisy": 5, "Roses": 5, "KerbinShrub": 6}       # stock's beaches end at 50 m, ours at 5
+# Sea ice, m it is drawn to and most pieces beyond the second step: Parallax stops at 20, 20, 17 and 10 km, but these floes are 1.3 to 2 km, 600 m, 300 m and 1.2 km wide. 60 km is the horizon from 1200 m up
+ICE = {"Icebergs": (60000, 9000), "SmallIcebergs": (40000, 9500), "TinyIcebergs": (25000, 16000), "GiantBerg": (60000, 1500)}
 # Leaf colours. Parallax tints each of its pictures by hand: its oaks go from olive to mustard with distance, its pines from brown to black. Here every picture is brought to one colour a kind,
 # LEAF, which is also about what our map says of woods: LEAF / the picture's mean colour (sRGB, opaque pixels; canopy/lab)
 LEAF = {"OAK": (.32, .42, .20), "PINE": (.17, .285, .145)}
@@ -143,7 +145,9 @@ def scatters():
                     "    @LODs", "    {", *(f"        @LOD,{i}\n{ind}        {{\n{ind}            %range = {v}\n" + (f"{ind}            @Material\n{ind}            {{\n{ind}                %_Color = {FAR[name]}\n{ind}            }}\n" if i == 1 and name in FAR else "") + f"{ind}        }}" for i, v in enumerate(STEPS)), "    }", "    !BiomeBlacklist {}", "    BiomeBlacklist        // our own map says where they stand (KerbinTrees.cs)", "    {", "        name = None", "    }", "}"]
         elif not shared:
             pop, chance = (float(re.search(rf"\n\s*{k} = (\S+)", part)[1]) for k in ("populationMultiplier", "spawnChance")); per = pop * chance / 4 ** (LEVEL - WAS); new = max(1, int(np.ceil(per - 1e-9)))
+            if name in ICE: L += ["@Optimizations", "{", f"    %maxRenderableObjectsLOD2 = {ICE[name][1]}", "}"]
             L += ["@Distribution", "{", f"    %spawnChance = {per / new:.6f}", f"    %populationMultiplier = {new}"]
+            if name in ICE: L += [f"    %range = {ICE[name][0]}"]
             if name in LOW: L += [f"    %altitudeFadeRange = 1", f"    %minAltitude = {LOW[name]}"]
             elif "Cact" in name: L += ["    %minAltitude = 6"]
             if name in BLADES: L += ["    @LODs", "    {", "        @LOD,1", "        {", "            @Material", "            {", f"                %_Color = {BLADES[name]}", "            }", "        }", "    }"]

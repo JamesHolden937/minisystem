@@ -27,8 +27,8 @@ static float height(double x, double y) {
     float away = HOME ? hypotf(x, y) : 1e6f;          // none on beaches, river beds and the space center's plain
     h += d / sum * smooth(.25f, 2.f, c) * smooth(3, 30, h) * smooth(2400, 6000, away);
     if (cl < 5) return h;             // cliffs: a wall some tens of metres from the water, notched
-    float in = c * 1000 + 75 * noise(p, 900, 901).h + 30 * noise(p, 240, 902).h + 9 * noise(p, 70, 903).h;
-    float t = smooth(6, 62, in); return std::max(foot + (h - foot) * t, cl * (1 + .16f * noise(p, 700, 904).h) * t);
+    float lean = std::max(0.f, cl - 160), rough = 1 + lean / 150, in = c * 1000 + 75 * noise(p, 900, 901).h + rough * (30 * noise(p, 240, 902).h + 9 * noise(p, 70, 903).h);      // up to 160 m a wall may be sheer, as Ireland's or Normandy's; higher ones lean back, or no rock would hold
+    float t = smooth(6, 62 + lean, in); return std::max(foot + (h - foot) * t, cl * (1 + .16f * noise(p, 700, 904).h) * t);
 }
 int main(int argc, char** v) {
     N = atoi(v[7]); X0 = atof(v[8]); Y0 = atof(v[9]); LAT = atof(v[10]) * M_PI / 180; LON = atof(v[11]) * M_PI / 180; HOME = atoi(v[12]); if (argc > 13) NOISE = atoi(v[13]); std::string D = std::string(v[1]) + "/"; H = load(D + "h.f32"); CO = load(D + "coast.f32"); CL = load(D + "cliff.f32"); for (int k = 0; k < 8; k++) W[k] = load(D + "w" + std::to_string(k) + ".f32");

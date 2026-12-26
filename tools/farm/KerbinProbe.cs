@@ -11,6 +11,9 @@
 //   KerbinProbe.stand range=2200 cutoff= steep=     places oak and pine again with these filters of Parallax's (noise cutoff, steepPower; empty = leave) and counts the trees against what our map wants
 //   KerbinProbe.far canopy=1 range=3300      canopy shown or not, and how far single trees stand: canopy=0 range=6000 shows what the canopy should look like
 //   KerbinProbe.hop lat=-.1 lon=-75 height=250 speed=0 heading=270     puts the craft there and holds it that high above the ground, moving at that speed; height=0 lets go
+//   KerbinProbe.differ range=3000          triangle by triangle: trees standing against trees the canopy shows, by slope, height and kind; the tiles that differ most, with their place
+//   KerbinProbe.wet level=1                soaks (or dries) all ground, trees and craft, as after long rain (EVE's wet surfaces); it dries slowly from there. set=scenerySmoothness value=.2 instead turns a number of its shader (terrain-, scenery-, craftSmoothness and -Diffuse)
+//   KerbinProbe.tilt ny=.9                 leans the normals of Kerbin's simple and flat trees that point straighter up than that
 // Built into the instance's GameData/FarmAgent/Plugins (kerbinWest.py build).
 using System;
 using System.Collections.Generic;
@@ -30,7 +33,7 @@ public class KerbinProbe : MonoBehaviour
         DontDestroyOnLoad(gameObject);
         var all = AppDomain.CurrentDomain.GetData("FarmAgent.commands") as Dictionary<string, Func<Dictionary<string, string>, string>>;
         if (all == null) AppDomain.CurrentDomain.SetData("FarmAgent.commands", all = new Dictionary<string, Func<Dictionary<string, string>, string>>());
-        all["KerbinProbe.aa"] = AA; all["KerbinProbe.motion"] = a => { canopy = Text(a, "canopy"); return "canopy=" + canopy; }; all["KerbinProbe.colour"] = Colour; all["KerbinProbe.trees"] = Trees; all["KerbinProbe.hop"] = Hop; all["KerbinProbe.world"] = World; all["KerbinProbe.grab"] = Grab; all["KerbinProbe.cover"] = Cover; all["KerbinProbe.regrow"] = Regrow; all["KerbinProbe.stand"] = Stand; all["KerbinProbe.far"] = Far;
+        all["KerbinProbe.aa"] = AA; all["KerbinProbe.motion"] = a => { canopy = Text(a, "canopy"); return "canopy=" + canopy; }; all["KerbinProbe.colour"] = Colour; all["KerbinProbe.trees"] = Trees; all["KerbinProbe.hop"] = Hop; all["KerbinProbe.world"] = World; all["KerbinProbe.grab"] = Grab; all["KerbinProbe.cover"] = Cover; all["KerbinProbe.regrow"] = Regrow; all["KerbinProbe.stand"] = Stand; all["KerbinProbe.far"] = Far; all["KerbinProbe.differ"] = Differ; all["KerbinProbe.wet"] = Wet; all["KerbinProbe.tilt"] = Tilt;
         all["KerbinProbe.planet"] = a => { var t = AppDomain.CurrentDomain.GetAssemblies().Select(x => x.GetType("MiniSystem.PlanetMotion")).First(x => x != null); t.GetField("On").SetValue(null, Num(a, "on", 1) > 0); t.GetField("Debug_").SetValue(null, Num(a, "debug", 0) > 0); return "on=" + t.GetField("On").GetValue(null); };
     }
     double height, speed, heading; bool moving; Vector3d spot;       // spot: direction from the planet's middle, in the planet's own frame
@@ -148,6 +151,47 @@ public class KerbinProbe : MonoBehaviour
         foreach (var z in sizes) { z.Sort(); if (z.Count > 0) rows += string.Format(C, " | height scale n={0} 5%={1:F2} median={2:F2} 95%={3:F2}", z.Count, z[z.Count / 20], z[z.Count / 2], z[z.Count * 19 / 20]); }
         var o = trees[0].distributionParams; return string.Format(C, "cutoff={0} steep={1} noiseInverted={2} | quads={3} wooded={4} empty={5} wanted={6:F0} standing={7} | wanted/standing per quad:{8}", o.noiseCutoff, o.steepPower, trees[0].noiseParams.inverted, done.Count, wooded, empty, want, real, rows);
     }
+    unsafe string Differ(Dictionary<string, string> a)
+    {
+        var body = FlightGlobals.ActiveVessel.mainBody; var pqs = body.pqsController; var all = new List<PQ>(); foreach (PQ q in pqs.quads) Collect(q, all); Vector3 eye = FlightCamera.fetch.mainCamera.transform.position; float range = Num(a, "range", 3000), dens = Num(a, "density", 1300);
+        var by = new SortedDictionary<string, double[]>(); Action<string, double, double> add = (k, w, n) => { double[] v; if (!by.TryGetValue(k, out v)) by[k] = v = new double[3]; v[0] += w; v[1] += n; v[2]++; }; var worst = new List<KeyValuePair<double, string>>(); int blocked = 0, tiles = 0, none = 0;
+        foreach (var q in all)
+        {
+            float away = (q.transform.position - eye).magnitude; if (!q.isVisible || away > range) continue; float* p = MiniSystem.KerbinPlants.Of(q); if (p == null) continue; bool wood = false; for (int i = 0; i < 225; i++) wood |= Math.Max(p[i * 12], p[i * 12 + 1]) > .5f; if (!wood) continue; tiles++;
+            Parallax.ScatterSystemQuadData d; if (!Parallax.ScatterComponent.scatterQuadData.TryGetValue(q, out d)) { none++; add("tile L" + q.subdivision + " unknown to Parallax", 1, 0); continue; }
+            var uv = Parallax.PQSMod_Parallax.quadPlanetUVs[q]; int[] tri = d.triangles; var n = new int[tri.Length / 3]; string kinds = "";
+            foreach (var x in d.quadScatters.Where(Tree)) { if (x.cleaned || Real(x) <= 0) { kinds += x.scatter.scatterName + (x.cleaned ? "(cleaned)" : "(0)"); continue; } var at = new Parallax.PositionData[Math.Min(Real(x), x.outputScatterDataBuffer.count)]; x.outputScatterDataBuffer.GetData(at); foreach (var y in at) if (y.index / 3 < n.Length) n[y.index / 3]++; }
+            double W = 0, N = 0;
+            for (int t = 0; t < n.Length; t++)
+            {
+                int i = tri[3 * t], j = tri[3 * t + 1], k = tri[3 * t + 2]; float oak = (p[i * 12] + p[j * 12] + p[k * 12]) / 3, pine = (p[i * 12 + 1] + p[j * 12 + 1] + p[k * 12 + 1]) / 3, can = (Math.Max(p[i * 12], p[i * 12 + 1]) + Math.Max(p[j * 12], p[j * 12 + 1]) + Math.Max(p[k * 12], p[k * 12 + 1])) / 3;
+                Vector3 up = d.directionsFromCenter[i], c = Vector3.Cross(d.vertices[j] - d.vertices[i], d.vertices[k] - d.vertices[i]); double flat = Math.Abs(Vector3.Dot(c, up)) / 2e6, slope = Math.Sqrt(Math.Max(0, c.sqrMagnitude / Math.Pow(Vector3.Dot(c, up), 2) - 1)), want = can > .5f ? flat * dens : 0, h = (pqs.transform.InverseTransformPoint(q.transform.TransformPoint(d.vertices[i])).magnitude - pqs.radius);
+                bool all3 = Math.Min(Math.Max(p[i * 12], p[i * 12 + 1]), Math.Min(Math.Max(p[j * 12], p[j * 12 + 1]), Math.Max(p[k * 12], p[k * 12 + 1]))) > .5f; if (all3 && (uv[i].z <= .5f || uv[j].z <= .5f || uv[k].z <= .5f)) blocked++;
+                W += want; N += n[t]; if (want == 0 && n[t] == 0) continue; string L = "L" + q.subdivision + " ";
+                add(L + "all", want, n[t]); add(L + "slope " + (Math.Min(1, Math.Floor(slope * 10) / 10)).ToString("F1", C), want, n[t]); add(L + "height " + (h < 5 ? "0-5" : h < 10 ? "5-10" : h < 100 ? "10-100" : h < 1000 ? "100-1000" : "1000+"), want, n[t]); add(L + (all3 ? "inside" : can > .5f ? "edge" : "outside") + (can > .5f && Math.Max(oak, pine) <= .5f ? ", between oak and pine" : ""), want, n[t]);
+            }
+            if (Math.Abs(W - N) > 25) { Vector3d r = pqs.transform.InverseTransformPoint(q.transform.position); worst.Add(new KeyValuePair<double, string>(Math.Abs(W * .9 - N), string.Format(C, "L{7} lat {0:F3} lon {1:F3}, {2:F0} m high, {3:F0} m off: wanted {4:F0}, standing {5:F0} {6}", Math.Asin(r.normalized.y) * 180 / Math.PI, Math.Atan2(r.z, r.x) * 180 / Math.PI, r.magnitude - pqs.radius, away, W, N, kinds, q.subdivision))); }
+        }
+        return string.Format(C, "tiles={0} unknown={1} blockedCorners={2}\n", tiles, none, blocked) + string.Join("\n", by.Select(x => string.Format(C, "{0}: wanted {1:F0} standing {2:F0} share {3:F2}", x.Key, x.Value[0], x.Value[1], x.Value[1] / Math.Max(1, x.Value[0]))).ToArray()) + "\n" + string.Join("\n", worst.OrderByDescending(x => x.Key).Take(8).Select(x => x.Value).ToArray());
+    }
+    static readonly Dictionary<Mesh, Vector3[]> upright = new Dictionary<Mesh, Vector3[]>();
+    static string Tilt(Dictionary<string, string> a)
+    {
+        float c = Num(a, "ny", 1); string said = "";
+        foreach (var s in Parallax.ConfigLoader.parallaxScatterBodies["Kerbin"].scatters.Values.Where(x => x.scatterName.Contains("Tree"))) foreach (string f in new[] { "meshLOD1", "meshLOD2" })
+        {
+            var m = (Mesh)typeof(Parallax.ScatterRenderer).GetField(f).GetValue(s.renderer); if (m == null) continue; if (!upright.ContainsKey(m)) upright[m] = m.normals; int k = 0;
+            m.normals = upright[m].Select(n => { n = n.normalized; if (n.y <= c) return n; k++; var side = new Vector2(n.x, n.z); side = (side.magnitude > .15f ? side.normalized : new Vector2(0, 1)) * Mathf.Sqrt(1 - c * c); return new Vector3(side.x, c, side.y); }).ToArray(); said += s.scatterName + f.Substring(4) + ":" + k + "/" + m.vertexCount + " ";
+        }
+        return said;
+    }
+    static string Wet(Dictionary<string, string> a)
+    {
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic; var type = AppDomain.CurrentDomain.GetAssemblies().Select(x => x.GetType("Atmosphere.WetSurfacesManager")).First(x => x != null);
+        object r = type.GetProperty("RenderingManager", any).GetValue(null, null), h = r == null ? null : r.GetType().GetField("trackingRT", any).GetValue(r); if (h == null) return "no wet surfaces"; if (Text(a, "set") != "") { var m = (Material)r.GetType().GetField("wetEffectMaterial", any).GetValue(r); float was = m.GetFloat(Text(a, "set")); m.SetFloat(Text(a, "set"), Num(a, "value", 0)); return Text(a, "set") + " was " + was.ToString(C); } float w = Num(a, "level", 1); var old = RenderTexture.active; string said = "";
+        var item = h.GetType().GetProperties(any).First(x => x.GetIndexParameters().Length == 3); foreach (bool flip in new[] { true, false }) { var t = (RenderTexture)item.GetValue(h, new object[] { flip, false, 0 }); RenderTexture.active = t; GL.Clear(false, true, new Color(w, w, w, w)); said += t.width + "x" + t.height + " " + t.format + " "; }
+        RenderTexture.active = old; return said + "active=" + (r.GetType().GetField("activeConfig", any).GetValue(r) != null);
+    }
     static string AA(Dictionary<string, string> a)
     {
         typeof(GameSettings).GetField("ANTI_ALIASING_MODE").SetValue(null, (int)Num(a, "mode", 10)); typeof(GameSettings).GetField("SUPERSAMPLING").SetValue(null, (int)Num(a, "scale", 50));
@@ -171,7 +215,7 @@ public class KerbinProbe : MonoBehaviour
     static string Trees(Dictionary<string, string> a)
     {
         var o = new List<string>(); var body = Parallax.ConfigLoader.parallaxScatterBodies[FlightGlobals.currentMainBody.pqsController.name];
-        foreach (var s in body.scatters.Values.Where(x => x.scatterName.Contains("Tree") || x.scatterName.Contains("Grass"))) for (int i = 0; i < 3; i++)
+        foreach (var s in body.scatters.Values.Where(x => x.scatterName.Contains("Tree") || x.scatterName.Contains("Grass") || x.scatterName.ToLower().Contains("berg"))) for (int i = 0; i < 3; i++)
         {
             var m = (Material)typeof(Parallax.ScatterRenderer).GetField("instancedMaterialLOD" + i, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).GetValue(s.renderer); if (m == null) continue;
             var g = new uint[5]; ((ComputeBuffer)typeof(Parallax.ScatterRenderer).GetField("indirectArgsLOD" + i, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).GetValue(s.renderer)).GetData(g); o.Add(s.scatterName + i + "drawn=" + g[1]); o.Add(Of(s.scatterName + i, m, new[] { "_MainTex" }));

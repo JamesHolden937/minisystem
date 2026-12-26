@@ -97,6 +97,8 @@ struct Map {
         for (int v = 0; v < c; v++) { b.w[SNOWLINE][v] *= 4080; b.w[TREELINE][v] *= 4080; b.w[WARM][v] = b.w[WARM][v] * 85 - 45; }
     }
 
+    // Walls up to 160 m may be sheer, as Ireland's or Normandy's are (56 m from foot to edge). Higher ones lean back: this many metres more, 60 degrees or so at 300 m; or no rock would hold
+    static float lean(float wall) { return wall > 160 ? wall - 160 : 0; }
     // the finished height in metres over the sea, and its slope
     template<bool SLOPE = true> void height(const D3* n, Block& b, int c) const {
         read<!SLOPE>(n, b, c); bool any = false; float most[8] = {0}, *Q = b.q;
@@ -110,14 +112,14 @@ struct Map {
         for (int v = 0; v < c; v++) { t[v] = b.coast[v] <= 0 ? smooth(-300, -1500, b.bh[v]) : 0; any |= t[v] > 0; }
         if (any) recipe<Seabed, SLOPE>(b, t, c);
         const Pick cliffs(c, [&](int v) { return b.wall[v] >= 5; }); float in[QUAD], high[QUAD]; for (int v = 0; v < c; v++) { in[v] = 1e6f; high[v] = 1; }
-        if (cliffs.n) { alignas(32) float x[QUAD], y[QUAD], z[QUAD], f[QUAD], g[QUAD]; const D3 o = b.o; for (int i = 0; i < cliffs.m; i++) { int v = cliffs.at[i]; x[i] = b.x[v]; y[i] = b.y[v]; z[i] = b.z[v]; }
+        if (cliffs.n) { alignas(32) float x[QUAD], y[QUAD], z[QUAD], f[QUAD], g[QUAD], r[QUAD]; const D3 o = b.o; for (int i = 0; i < cliffs.m; i++) { int v = cliffs.at[i]; x[i] = b.x[v]; y[i] = b.y[v]; z[i] = b.z[v]; r[i] = 1 + lean(b.wall[v]) / 150; }
             ERO_IVDEP
-            for (int i = 0; i < cliffs.m; i++) { At p{x[i], y[i], z[i], o}; f[i] = 75 * noise(p, 900, 901).h + 30 * noise(p, 240, 902).h + 9 * noise(p, 70, 903).h; g[i] = 1 + .16f * noise(p, 700, 904).h; }
+            for (int i = 0; i < cliffs.m; i++) { At p{x[i], y[i], z[i], o}; f[i] = 75 * noise(p, 900, 901).h + r[i] * (30 * noise(p, 240, 902).h + 9 * noise(p, 70, 903).h); g[i] = 1 + .16f * noise(p, 700, 904).h; }
             for (int i = 0; i < cliffs.n; i++) { int v = cliffs.at[i]; in[v] = b.coast[v] * 1000 + f[i]; high[v] = g[i]; } }
         ERO_IVDEP
         for (int v = 0; v < c; v++) {
             float h = b.bh[v], co = b.coast[v], cl = b.wall[v], low = co > 0 ? 2 + 60 * co : 60 * co, foot = h + smooth(5, 40, cl) * (std::min(h, low) - h), s = len(V3{b.bx[v] + b.sx[v], b.by[v] + b.sy[v], b.bz[v] + b.sz[v]});
-            float land = h + b.sh[v], k = smooth(6, 62, in[v]), cliff = std::max(foot + (land - foot) * k, cl * high[v] * k), wall = 4 * k * (1 - k) * (cl - 4) * .025f;
+            float land = h + b.sh[v], wide = 56 + lean(cl), k = smooth(6, 6 + wide, in[v]), cliff = std::max(foot + (land - foot) * k, cl * high[v] * k), wall = 4 * k * (1 - k) * (cl - 4) * 1.4f / wide;
             bool sea = co <= 0, edge = cl >= 5; b.h[v] = sea ? foot + b.sh[v] : edge ? cliff : land; b.slope[v] = !sea && edge ? std::max(s, wall) : s; }
         const Head s = *head; const float X = (float)(b.o.x - s.x), Y = (float)(b.o.y - s.y), Z = (float)(b.o.z - s.z);
         ERO_IVDEP
@@ -207,6 +209,15 @@ struct Map {
                 o[GREEN] = .5f + std::min(std::min(.55f - bare, .45f - rock), std::min(.4f - snow, .45f - beach)); o[COVER] = smooth(.12f, .45f, dn); o[LEAFR] = tone(wood.x); o[LEAFG] = tone(wood.y); o[LEAFB] = tone(wood.z); o[CONIFER] = con; o[DENSE] = dn; o[SPARE1] = 0; }
     }
 };
+// Which trees stand between the points of a coarser quad: dir = its 15 x 15 directions; woods = side x side x {oak, pine} less .5 (over 0: they stand), side = 14 * step + 1, at the very points where the finest quads have theirs.
+// So a distant canopy shows the same woods as the trees near by
+static void woods(const Map& map, const double* dir, int step, float* woods) {
+    const D3* d = (const D3*)dir; const int side = 14 * step + 1; Block b; D3 n[QUAD]; float rgba[4 * QUAD], plant[PLANTS * QUAD]; int at[QUAD], c = 0;
+    auto run = [&] { if (!c) return; map.height(n, b, c); map.look(n, b, c, 0, rgba, plant); for (int i = 0; i < c; i++) { woods[2 * at[i]] = plant[PLANTS * i + OAK] - .5f; woods[2 * at[i] + 1] = plant[PLANTS * i + PINE] - .5f; } c = 0; };
+    for (int J = 0; J < side; J += 16) for (int I = 0; I < side; I += 16) { for (int y = J; y < std::min(J + 16, side); y++) for (int x = I; x < std::min(I + 16, side); x++) {
+        int i = std::min(x / step, 13), j = std::min(y / step, 13); double f = (double)(x - i * step) / step, g = (double)(y - j * step) / step, a[4] = {(1 - f) * (1 - g), f * (1 - g), (1 - f) * g, f * g}; const D3 *q = d + 15 * j + i, *p[4] = {q, q + 1, q + 15, q + 16}; D3 s = {0, 0, 0};
+        for (int k = 0; k < 4; k++) { s.x += a[k] * p[k]->x; s.y += a[k] * p[k]->y; s.z += a[k] * p[k]->z; } double l = 1 / sqrt(s.x * s.x + s.y * s.y + s.z * s.z); n[c] = {s.x * l, s.y * l, s.z * l}; at[c++] = y * side + x; } run(); }
+}
 // dir = count unit vectors (3 doubles each, y = north); height += metres over the sea; rgba (4 floats each) and plant (PLANTS floats each) may be null
 static void ground(const Map& map, const double* dir, int count, float far, double* height, float* rgba, float* plant) {
     Block b; for (int o = 0; o < count; o += QUAD) { int c = std::min((int)QUAD, count - o); map.height((const D3*)(dir + 3 * (size_t)o), b, c); for (int v = 0; v < c; v++) height[o + v] += b.h[v]; if (rgba) map.look((const D3*)(dir + 3 * (size_t)o), b, c, far, rgba + 4 * (size_t)o, plant ? plant + PLANTS * (size_t)o : nullptr); }
