@@ -306,6 +306,15 @@ tools/farm/kerbinDlss.py OUT KM NORTH_KM [CASE..]          # the same view with 
 - Proof, from a fresh start: 45 s at 640 to 700 m/s, 0 bare of 18912 wooded tiles (12239 held by canopy); slowed to 300 m/s: all level 12 with trees at the first count, 4 s; 400 m/s: canopy steps in nowhere. `KerbinProbe.cover` counts it as `canopyInstead`.
 - `kerbinHoles.py`: changing the speed of a running flight by `hop speed=` can silently do nothing; check `speed=` in the answer.
 
+### Full detail at speed (2026-12-25)
+- User, on the canopy close up: "look really bad"; then: "Can't you make burst pqs generate as much terrain as it can handle without stuttering".
+- BurstPQS has no budget: it builds every quad it wants within the frame, and guards itself with fixed rules (`GetLinearSpeedLevel`: a level less above 500 m/s and at every doubling; `maxQuadLenghtsPerFrame` .03 of a quad per physics step).
+- `KerbinSpeed.cs` (in `MiniSystemKerbinTrees.dll`, Harmony on `BatchPQS.ScheduleSubdivisionTargets`) replaces both on Kerbin in flight: finest quads up to 2900 m/s. If the terrain takes over 5 ms in two frames within a second, the limit sinks by 30 % a time, down to the mod's own 500 m/s; after 3 calm seconds it rises again, a step a second.
+- Measured (`tools/farm/fastTerrain.py`, 1600x900, no frame cap, nearly empty probe): terrain .1 ms a frame, worst 2.1. Frame ms median / 99 %, limited -> lifted: 700 m/s 7.3 / 12.7 -> 7.6 / 13.2; 1500 m/s 7.3 / 10.3 -> 8.1 / 14.9; 2200 m/s 7.0 / 8.5 -> 8.2 / 16.2. No wooded quad near the camera without trees at 700, 1000, 1500, 2200.
+- Guard tested by a budget of 0: back at the 500 m/s rule, canopy in place of trees; full detail again within 14 s.
+- The canopy that stays where no trees stand (above) remains as the fallback.
+- Other bodies keep BurstPQS's rule. Parallax can also plant on coarser quads (`minimumSubdivisionLevel`): not needed now.
+
 ### Traps
 - **One photo in motion proves nothing**: the smear differs from frame to frame, and twice a broken fix looked good. Read the numbers (`KerbinProbe.grab`), or take four photos of each, alternating.
 - Unity draws upside down into textures (`_ProjectionParams.x` = -1): a full-screen pass that rebuilds positions from depth must turn y. A craft in the middle of the picture hides the mistake.

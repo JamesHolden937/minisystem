@@ -5,6 +5,11 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 
 **Next step: the user's next look at Kerbin in the live game (ground between crowns, no canopy on rock).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun.
 
+## 2026-12-25 night: full terrain detail and real trees at speed -- installed in the live game
+- User: canopy trees close up at high speed "look really bad"; asked for as much terrain as BurstPQS can handle without stutter. Its fixed 500 m/s limit is replaced on Kerbin by one that follows the measured cost. `notes/kerbin.md`, "Full detail at speed". Picture: `logs/kerbinGame/rocks/full.png`.
+- Undo: copy `backups/kerbin-before-speed/` over the live folder.
+- **Not checked:** 4K; a big craft; physics warp; long flights. Offered, no answer: smoother canopy for woods beyond 2 to 3 km.
+
 ## 2026-12-25 night: ground computed three times faster -- installed in the live game
 - User asked for slope only where trees grow, faster noise, or slope straight from the noise. First two done, third measured and dropped. How, numbers: `notes/kerbin.md`, "Faster ground". The ground is the same.
 - Undo: copy `backups/kerbin-before-faster/` over the live folder.
