@@ -15,7 +15,7 @@ def noise(seed, cells=5):               # as kerbinMap.h's vn at 95 m: smooth be
 
 for name, top, seed in (("broad", 44, 3), ("needle", 72, 4)):
     a = np.asarray(Image.open(f"{ROOT}/logs/kerbinGame/trees/{name}.raw.png").convert("RGBA")).astype(np.float32)[::-1] / 255; a = a.reshape(W, 2, W, 2, 4); there = a[..., 3] > .01; n = there.sum((1, 3)); c = (a[..., :3] * there[..., None]).sum((1, 3)) / np.maximum(n, 1)[..., None]; h = a[..., 3].max((1, 3))
-    mean = c[n > 0].mean(0); c = np.where((n > 0)[..., None], c, mean * .6); hs = blur(h, .5) * top; g = SIZE / W; sx, sy = -(np.roll(hs, -1, 1) - np.roll(hs, 1, 1)) / (2 * g), -(np.roll(hs, -1, 0) - np.roll(hs, 1, 0)) / (2 * g); q = np.hypot(sx, sy); s = np.minimum(1, 1.6 / np.maximum(q, 1e-6)); sx, sy = sx * s, sy * s; k = 1 / np.sqrt(1 + sx ** 2 + sy ** 2)
+    mean = c[n > 0].mean(0); c = np.where((n > 0)[..., None], c, mean * .9); hs = blur(h, .5) * top; g = SIZE / W; sx, sy = -(np.roll(hs, -1, 1) - np.roll(hs, 1, 1)) / (2 * g), -(np.roll(hs, -1, 0) - np.roll(hs, 1, 0)) / (2 * g); q = np.hypot(sx, sy); s = np.minimum(1, 1.6 / np.maximum(q, 1e-6)); sx, sy = sx * s, sy * s; k = 1 / np.sqrt(1 + sx ** 2 + sy ** 2)
     light = np.clip(.62 + (hs - blur(hs, 7)) / 26, 0, 1); save = lambda im, out: Image.fromarray(np.rint(np.clip(im, 0, 1) * 255).astype(np.uint8)[::-1]).save(f"{OUT}/{out}.png", compress_level=3)
     save(np.concatenate([c, h[..., None]], -1), name); save(np.stack([.5 + .5 * sx * k, .5 + .5 * sy * k, light, noise(seed)], -1), name + "N")
     print(f"{name:6} covered {(n > 0).mean():.2f}, mean height {h.mean() * top:.0f} m, highest {h.max() * top:.0f}, colour {mean.round(3)}, light {light.mean():.2f}")

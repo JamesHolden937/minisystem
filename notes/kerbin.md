@@ -254,7 +254,7 @@ tools/farm/kerbinDlss.py OUT KM NORTH_KM [CASE..]          # the same view with 
   - It is complete at 2.75 km, before the trees thin out (2.64 to 3.3 km). From 5 to 25 km it drifts to the map's wood colour, which is what orbit shows.
 - **The lab** (`canopy/lab/`): the same Unity as the game's (2019.4.18f1), Parallax's meshes, textures, three distance steps and lighting rules on a piece of our Kerbin; each view with single trees all the way (the target) and with the canopy.
   `lab.sh shoot broad:0:0:2200:300:25:60`, then `compare.py` with the same views. About 20 s for four views, against minutes in the game.
-  - Mean colour mostly within 5 to 10 % of the single trees, worst 16 % (far oak woods against the light). Known differences: small groups of needle trees in oak woods fade out far away; steep stony slopes look fuller than the real trees there.
+  - Mean colour mostly within 5 to 10 % of the single trees, worst 16 % (far oak woods against the light). Known differences: small groups of needle trees in oak woods fade out far away.
 - **Seen before the rebuild** (user: "it doesn't look too great right now, doesn't match up with the trees well"): crowns painted by hand at half the trees' size and height, borders and colours of their own.
 
 ### Greens, woods, flight blur (2026-12-25, after the user's first flight)
@@ -273,6 +273,17 @@ tools/farm/kerbinDlss.py OUT KM NORTH_KM [CASE..]          # the same view with 
 - Proof: `tools/farm/kerbinHoles.py`, tiles with wood but no trees nearer than 2.2 km, in 8 s of flight before and 6 s after: 200 m/s 1546 of 8792 -> 0 of 6033, 400 m/s 4084 of 11816 -> 0 of 8652, 480 m/s 4724 of 11441 -> 0 of 9081, 700 m/s 5553 of 9093 -> 0 of 7608;
   0 up to 2.75 km too, at 400 m/s. Slowest frame 17 ms before and after (1600x900, 60 fps cap). `KerbinProbe.stand` counts trees against the map.
 - BurstPQS has a speed limit of its own (above 500 m/s no new finest quads, and Parallax puts our trees on no others). The probe at 700 m/s still got level 12 everywhere; if woods vanish only when very fast, look there.
+
+### Grey ground between crowns, canopy on rock (2026-12-25)
+- User, from 4 km straight down: "why is the in between ground grey?"; "your canopy will draw trees on rocks ... parallax just says nope". Three causes:
+- **Painted floor:** the canopy's lowest layer was solid, in the pictures' dark filler colour. Since the woods were thinned, 44 % of an oak wood and 59 % of a needle wood is gap. Now the lowest layer is cut too (`Floor` .06 in `CanopyMesh.cs`): gaps show the real ground. Filler `mean * .9` (was .6), because far mip levels blend it in.
+- **Sky reflection:** the canopy used Unity's Standard shading, whose fixed 4 % reflection of a blue sky is more than dark needles have of their own: teal crowns. Parallax's trees have none; now neither (`StandardSpecular`, 0). The lab cannot show this: it has no such sky.
+- **Slope:** Parallax drops trees where it paints rock (`_SteepPower 8`, `_SteepContrast 4.5`, `_SteepMidpoint .731`: thinning from 14 deg, none from 21). Our map allowed woods up to 32 to 40 deg. `soil()` in `kerbinMap.h` now holds that rule for trees, canopy, ground tint and orbit map, and Parallax's own is off for oak and pine (`steepPower = 0`).
+  - `b.slope` was not good enough for it (20 % of ground at 21 to 31 deg stayed wooded): it leaves out how weights and masks change from place to place. `steepness()` measures the finished ground from three more heights 38 m round each point, the same on every mesh level.
+  - Wooded share by true slope, before -> after: 0.25-0.32 43 -> 35 %, 0.32-0.39 49 -> 17 %, over 0.39 58 -> 0 %. Woods cover 26 % of the land 12 deg round the equator west of the space center (was 30).
+- Proof, same view from 3.3 km, single trees drawn out to 6 km against the canopy (`KerbinProbe.far canopy=0 range=6000`): mean colour 69,85,69 and 67,86,69; darkest fifth 39,61,56 and 39,63,58 (50,68,65 with the reflection). `logs/kerbinGame/rocks/far_sheet.png`.
+  400 m/s over the steep woods 135 km west, 39 km north: 0 of 35809 wooded tiles without trees, slowest frame 17 ms. Trees standing against the map there 94 %, among cliffs 77 %.
+- Cost: a vertex takes about 1450 ns instead of 650 (`testDll.py`), on Burst's worker threads.
 
 ### Traps
 - **One photo in motion proves nothing**: the smear differs from frame to frame, and twice a broken fix looked good. Read the numbers (`KerbinProbe.grab`), or take four photos of each, alternating.

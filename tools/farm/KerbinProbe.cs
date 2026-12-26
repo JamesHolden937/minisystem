@@ -9,6 +9,7 @@
 //   KerbinProbe.cover secs=20 range=2200   frame by frame: terrain quads with wood in view and nearer than that (the canopy has given way there), and how many of them carry no trees: holes in the woods
 //   KerbinProbe.regrow range=2200          the holes that cover counts: what each quad still carries; then Parallax places oak and pine there again, and it says how many holes that closes
 //   KerbinProbe.stand range=2200 cutoff= steep=     places oak and pine again with these filters of Parallax's (noise cutoff, steepPower; empty = leave) and counts the trees against what our map wants
+//   KerbinProbe.far canopy=1 range=3300      canopy shown or not, and how far single trees stand: canopy=0 range=6000 shows what the canopy should look like
 //   KerbinProbe.hop lat=-.1 lon=-75 height=250 speed=0 heading=270     puts the craft there and holds it that high above the ground, moving at that speed; height=0 lets go
 // Built into the instance's GameData/FarmAgent/Plugins (kerbinWest.py build).
 using System;
@@ -29,7 +30,7 @@ public class KerbinProbe : MonoBehaviour
         DontDestroyOnLoad(gameObject);
         var all = AppDomain.CurrentDomain.GetData("FarmAgent.commands") as Dictionary<string, Func<Dictionary<string, string>, string>>;
         if (all == null) AppDomain.CurrentDomain.SetData("FarmAgent.commands", all = new Dictionary<string, Func<Dictionary<string, string>, string>>());
-        all["KerbinProbe.aa"] = AA; all["KerbinProbe.motion"] = a => { canopy = Text(a, "canopy"); return "canopy=" + canopy; }; all["KerbinProbe.colour"] = Colour; all["KerbinProbe.trees"] = Trees; all["KerbinProbe.hop"] = Hop; all["KerbinProbe.world"] = World; all["KerbinProbe.grab"] = Grab; all["KerbinProbe.cover"] = Cover; all["KerbinProbe.regrow"] = Regrow; all["KerbinProbe.stand"] = Stand;
+        all["KerbinProbe.aa"] = AA; all["KerbinProbe.motion"] = a => { canopy = Text(a, "canopy"); return "canopy=" + canopy; }; all["KerbinProbe.colour"] = Colour; all["KerbinProbe.trees"] = Trees; all["KerbinProbe.hop"] = Hop; all["KerbinProbe.world"] = World; all["KerbinProbe.grab"] = Grab; all["KerbinProbe.cover"] = Cover; all["KerbinProbe.regrow"] = Regrow; all["KerbinProbe.stand"] = Stand; all["KerbinProbe.far"] = Far;
         all["KerbinProbe.planet"] = a => { var t = AppDomain.CurrentDomain.GetAssemblies().Select(x => x.GetType("MiniSystem.PlanetMotion")).First(x => x != null); t.GetField("On").SetValue(null, Num(a, "on", 1) > 0); t.GetField("Debug_").SetValue(null, Num(a, "debug", 0) > 0); return "on=" + t.GetField("On").GetValue(null); };
     }
     double height, speed, heading; bool moving; Vector3d spot;       // spot: direction from the planet's middle, in the planet's own frame
@@ -117,6 +118,15 @@ public class KerbinProbe : MonoBehaviour
         }
         if (since++ < 20) return null; var done = patient; patient = null;
         return "holes=" + done.Count + " closed=" + done.Count(d => d.quadScatters.Any(x => Tree(x) && !x.cleaned && Real(x) > 0)) + " trees=" + done.Sum(d => d.quadScatters.Where(Tree).Sum(x => Real(x))) + before;
+    }
+    static string Far(Dictionary<string, string> a)
+    {
+        MiniSystem.Canopy.Show = Num(a, "canopy", 1) > 0; float range = Num(a, "range", 3300);
+        foreach (var t in Parallax.ConfigLoader.parallaxScatterBodies["Kerbin"].fastScatters.Where(x => x.scatterName == "Kerbin-OakTree" || x.scatterName == "Kerbin-PineTree"))
+        {   // the steps are shares of the range
+            float k = t.distributionParams.range / range; t.distributionParams.lod1.range *= k; t.distributionParams.lod2.range *= k; t.distributionParams.range = range; foreach (var q in Parallax.ScatterComponent.scatterQuadData.Values) typeof(Parallax.ScatterSystemQuadData).GetMethod("RecalculateMaxRanges", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(q, null);
+        }
+        return "canopy=" + MiniSystem.Canopy.Show + " range=" + range.ToString(C);
     }
     unsafe string Stand(Dictionary<string, string> a)
     {

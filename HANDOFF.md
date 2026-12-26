@@ -3,7 +3,14 @@
 Design, commands and traps: `CLAUDE.md`. Visual layers: `notes/visuals.md`. Our own planets: `notes/procPlanets.md`. The long history up to 2026-12-20 (every
 earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
-**Next step: the user's next look at Kerbin in the live game (woods that stay, greens, spots, sharp trees in flight).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun.
+**Next step: the user's next look at Kerbin in the live game (ground between crowns, no canopy on rock).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun.
+
+## 2026-12-25 night: grey ground between crowns, canopy trees on rock -- fixed, installed in the live game; not looked at by the user yet
+- User: "trees from 4km up, why is the in between ground grey? also parallax and your canopy still disagree on tree existance, but only in steep rocky places".
+- The canopy painted a dark floor and mirrored the sky; its slope rule was looser than Parallax's. One rule now, in our map. Causes, numbers, proof: `notes/kerbin.md`, "Grey ground between crowns, canopy on rock".
+- **Steep slopes are barer than before, near and from orbit** (woods 26 % of the land there, were 30). Ground heights did not change.
+- Pictures: `logs/kerbinGame/rocks/far_sheet.png` (single trees left, canopy right), `after_rocks.png`. Undo: copy `backups/kerbin-before-rocks/` over the live folder.
+- **Not checked:** loading time and stutter at 4K with the dearer vertex (650 -> 1450 ns); palms and baobabs on slopes (they keep Parallax's rule, and have no canopy); low sun.
 
 ## 2026-12-25 night: canopy trees vanished on approach -- fixed, installed in the live game; not looked at by the user yet
 - User: "flying around at around 400m/s ... some of the canopy trees just disappear as I got close". Cause: Parallax's own noise left out five of six trees; now off for oak and pine. Numbers, proof: `notes/kerbin.md`, "Woods that vanished on approach".

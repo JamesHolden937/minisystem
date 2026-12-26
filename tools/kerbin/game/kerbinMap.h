@@ -34,7 +34,7 @@ ERO_FN V3 lerp(V3 a, V3 b, float t) { return a + (b - a) * t; }
 ERO_FN float tone(float x) { x = clamp01(x); float s = sqrtf(x), q = sqrtf(s); return x < .0031308f ? 12.92f * x : clamp01(.662002687f * s + .684122060f * q - .323583601f * sqrtf(q) - .0225411470f * x); }      // linear -> sRGB, within 0.003
 
 struct Block {                                       // one structure of arrays, so that every step runs over all vertices at once
-    D3 p[QUAD]; V3 n[QUAD]; H4 base[QUAD], sum[QUAD]; float coast[QUAD], wall[QUAD], q[QUAD], mask[QUAD], away[QUAD], h[QUAD], slope[QUAD], w[LAYERS][QUAD]; };
+    D3 p[QUAD]; V3 n[QUAD]; H4 base[QUAD], sum[QUAD]; float coast[QUAD], wall[QUAD], q[QUAD], mask[QUAD], away[QUAD], h[QUAD], slope[QUAD], steep[QUAD], w[LAYERS][QUAD]; };
 
 template<Biome B> static void __attribute__((noinline)) recipe(Block& b, const float* w, int c) {
     ERO_IVDEP
@@ -91,6 +91,19 @@ struct Map {
         for (int v = 0; v < c; v++) { double x = b.p[v].x - s.x, y = b.p[v].y - s.y, z = b.p[v].z - s.z; b.away[v] = (float)sqrt(x * x + y * y + z * z); float k = smooth(s.end, s.flat, b.away[v]); b.h[v] += (s.level - b.h[v]) * k; b.slope[v] *= 1 - k; }
     }
 
+    // slope of the finished ground as the game's finest mesh has it, from three more heights 38 m round each point. b.slope leaves out how weights and masks change from place to place: 13 % too gentle in the middle, far more on steep ground.
+    // The same on every mesh level, so that woods do not change as one comes closer
+    void steepness(const D3* n, Block& b, int c) const {
+        bool any = false; for (int v = 0; v < c; v++) { b.steep[v] = b.slope[v]; any |= b.h[v] > 5 && b.coast[v] > 0 && b.away[v] > 2700; } if (!any) return;
+        static const float X[3] = {0, .8660254f, -.8660254f}, Y[3] = {1, -.5f, -.5f}; const double a = 38 / RADIUS; float gx[QUAD] = {0}, gy[QUAD] = {0}; Block s; D3 m[QUAD];
+        for (int k = 0; k < 3; k++) {
+            for (int v = 0; v < c; v++) { double q = std::max(1e-9, sqrt(n[v].x * n[v].x + n[v].z * n[v].z)), ex = -n[v].z / q, ez = n[v].x / q, x = a * X[k], y = a * Y[k];      // east and north
+                D3 t = {n[v].x + ex * x - n[v].y * n[v].x / q * y, n[v].y + q * y, n[v].z + ez * x - n[v].y * n[v].z / q * y}; double l = 1 / sqrt(t.x * t.x + t.y * t.y + t.z * t.z); m[v] = {t.x * l, t.y * l, t.z * l}; }
+            height(m, s, c); for (int v = 0; v < c; v++) { gx[v] += X[k] * s.h[v]; gy[v] += Y[k] * s.h[v]; } }
+        for (int v = 0; v < c; v++) { float x = gx[v] / (1.5f * 38), y = gy[v] / (1.5f * 38); b.steep[v] = sqrtf(x * x + y * y); }
+    }
+    // where Parallax paints rock instead of grass (Terrain.cfg: _SteepPower 8, _SteepContrast 4.5, _SteepMidpoint .731): 1 up to 14 degrees, 0 from 21. No woods on it (the viewer: .62 to .85, 32 to 40 degrees)
+    static float soil(float slope) { float c = 1 / (1 + slope * slope); c *= c; c *= c; return clamp01((c - .731f) * 4.5f + .731f); }
     // colour of the ground (sRGB 0..1) and what grows there. far = 1: seen from so far that the woods are paint on the ground; 0: trees and canopy stand on it
     void look(Block& b, int c, float far, float* rgba, float* plant) const {
         ERO_IVDEP
@@ -105,7 +118,7 @@ struct Map {
             float wn = .5f + .95f * (.40f * (fbm<2>(p, 15000, 9) - .5f) + .42f * (fbm<3>(p, 4200, 11) - .5f) + GLADE * (fbm<3>(p, 620, 17) - .5f) + .05f * smooth(.12f, .35f, slope));
             float t = .500f * W(GRASS) + .462f * W(HIGH) + .44f * W(MOUNT) + .58f * W(SHORE) + .54f * (W(DESERT) + W(BAD)); t -= .05f * (W(WET) - .5f); t += .45f * smooth(.10f, .50f, dr); t += .16f * (1 - smooth(.05f, .75f, mo)) - .030f * (1 - W(GRASS) - W(SHORE)) * smooth(.75f, 1.f, mo);
             float line = 1750 + 1000 * (fbm<3>(p, 2500, 23) - .5f);
-            float room = (1 - smooth(.62f, .85f, slope)) * (1 - smooth(line - 120, line + 80, zn)) * smooth(2700, 4800, b.away[v]) * (z < 5 || W(ICE) > .4f ? 0.f : 1.f);
+            float room = soil(b.steep[v]) * (1 - smooth(line - 120, line + 80, zn)) * smooth(2700, 4800, b.away[v]) * (z < 5 || W(ICE) > .4f ? 0.f : 1.f);
             float dn = smooth(t + FEWER, t + FEWER + SOFT, wn) * room, savanna = smooth(.08f, .2f, dr) * smooth(.62f, .45f, dr) * room, warm = W(WARM), cv = std::max(dn, .035f * savanna);
             float con = clamp01(.12f * W(GRASS) + .65f * W(HIGH) + .95f * W(MOUNT) + .05f * W(SHORE) + smooth(500, 1300, zn) * .7f + .75f * clamp01((16 - warm) / 8));
             // ground: meadow, moor, alpine turf, desert, badlands, tundra, ice
@@ -137,6 +150,6 @@ struct Map {
 };
 // dir = count unit vectors (3 doubles each, y = north); height += metres over the sea; rgba (4 floats each) and plant (PLANTS floats each) may be null
 static void ground(const Map& map, const double* dir, int count, float far, double* height, float* rgba, float* plant) {
-    Block b; for (int o = 0; o < count; o += QUAD) { int c = std::min((int)QUAD, count - o); map.height((const D3*)(dir + 3 * (size_t)o), b, c); for (int v = 0; v < c; v++) height[o + v] += b.h[v]; if (rgba) map.look(b, c, far, rgba + 4 * (size_t)o, plant ? plant + PLANTS * (size_t)o : nullptr); }
+    Block b; for (int o = 0; o < count; o += QUAD) { int c = std::min((int)QUAD, count - o); map.height((const D3*)(dir + 3 * (size_t)o), b, c); for (int v = 0; v < c; v++) height[o + v] += b.h[v]; if (rgba) { map.steepness((const D3*)(dir + 3 * (size_t)o), b, c); map.look(b, c, far, rgba + 4 * (size_t)o, plant ? plant + PLANTS * (size_t)o : nullptr); } }
 }
 }
