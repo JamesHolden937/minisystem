@@ -8,7 +8,7 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 ## 2026-12-25 night: ground computed three times faster -- installed in the live game
 - User asked for slope only where trees grow, faster noise, or slope straight from the noise. First two done, third measured and dropped. How, numbers: `notes/kerbin.md`, "Faster ground". The ground is the same.
 - Undo: copy `backups/kerbin-before-faster/` over the live folder.
-- **Found, not fixed:** above 500 m/s woods still vanish near the camera (terrain mod makes no finest tiles then, trees stand on no others). Idea told to the user: let the canopy stay on tiles without trees.
+- **Also fixed, user said yes:** above 500 m/s woods vanished near the camera (terrain mod makes no finest tiles then, trees stand on no others). The canopy now stays on tiles without trees: `notes/kerbin.md`, "Canopy stays where no trees stand". Undo: `backups/kerbin-before-keep/`.
 - **Not checked:** 4K.
 
 ## 2026-12-25 night: grey ground between crowns, canopy trees on rock -- fixed, installed in the live game; not looked at by the user yet

@@ -131,9 +131,13 @@ namespace MiniSystem
     {
         const float Near = 2200, Far = 2750;        // metres from the camera over which it appears: complete before the trees thin out, 2640 to 3300 (config.py: RANGE)
         const int PerFrame = 12;
-        class Sheet { public PQ quad; public GameObject thing; public MeshRenderer renderer; public Mesh mesh; public float size; public bool on; }
-        static readonly Dictionary<PQ, Sheet> sheets = new Dictionary<PQ, Sheet>(); static readonly List<Sheet> all = new List<Sheet>(); static Material material;
+        class Sheet { public PQ quad; public GameObject thing; public MeshRenderer renderer; public Mesh mesh; public float size; public bool on, close; public int trees; }
+        static readonly Dictionary<PQ, Sheet> sheets = new Dictionary<PQ, Sheet>(); static readonly List<Sheet> all = new List<Sheet>(); static Material material, whole;      // whole: does not give way near the camera
         static readonly int radius = Shader.PropertyToID("_PlanetRadius");
+        /// Do single trees stand on this quad? Set by KerbinTrees.cs. Parallax plants only the finest quads, and above 500 m/s BurstPQS makes no new ones: there the canopy has to stay, however near
+        public static Func<PQ, bool> Trees;
+        const int Overlap = 10;                     // frames the canopy stays after the trees were ordered: the graphics card answers a little later
+        public static bool Covers(PQ quad) { return sheets.TryGetValue(quad, out Sheet s) && s.on && s.close; }
         public static bool Show = true; public static int Drawn;
         static readonly List<Vector3> verts = new List<Vector3>(); static readonly List<Vector3> normals = new List<Vector3>();
         static readonly Vector2[] uv = new Vector2[KerbinPlants.Count]; static readonly Vector3[] ups = new Vector3[KerbinPlants.Count]; static readonly float[] flip = new float[KerbinPlants.Count];
@@ -144,7 +148,7 @@ namespace MiniSystem
             string dir = Path.Combine(KSPUtil.ApplicationRootPath, "GameData", "MiniSystem/PluginData/Kerbin"), file = Path.GetFullPath(Path.Combine(dir, "canopy.bundle"));
             var bundle = File.Exists(file) ? AssetBundle.LoadFromFile(file) : null; Shader shader = bundle == null ? null : bundle.LoadAllAssets<Shader>()[0]; if (bundle != null) bundle.Unload(false);
             if (shader == null || !shader.isSupported) { Debug.LogError("[MiniSystem] canopy shader NOT loaded: distant woods are bare ground"); enabled = false; return; }
-            material = new Material(shader); foreach (var n in new[] { "broad", "needle", "broadN", "needleN" }) material.SetTexture("_" + char.ToUpper(n[0]) + n.Substring(1), Picture(dir, n + ".png")); material.SetVector("_Range", new Vector4(Near, Far, 0, 0));
+            material = new Material(shader); foreach (var n in new[] { "broad", "needle", "broadN", "needleN" }) material.SetTexture("_" + char.ToUpper(n[0]) + n.Substring(1), Picture(dir, n + ".png")); material.SetVector("_Range", new Vector4(Near, Far, 0, 0)); whole = new Material(material); whole.SetVector("_Range", new Vector4(-2, -1, 0, 0));
             Debug.Log("[MiniSystem] canopy ready");
         }
         static Texture2D Picture(string dir, string name) { var t = new Texture2D(2, 2, TextureFormat.RGBA32, true, true) { wrapMode = TextureWrapMode.Repeat, anisoLevel = 8 }; t.LoadImage(File.ReadAllBytes(Path.Combine(dir, name)), false); t.Compress(true); t.Apply(true, true); return t; }
@@ -173,8 +177,15 @@ namespace MiniSystem
             for (int i = all.Count - 1; i >= 0; i--)
             {
                 Sheet s = all[i]; if (s.quad == null) { all.RemoveAt(i); continue; }
-                bool on = Show && s.quad.isVisible && !s.quad.isForcedInvisible && (s.quad.transform.position - eye).magnitude + s.size > Near;
+                bool on = Show && s.quad.isVisible && !s.quad.isForcedInvisible, close = false;
+                if (on)
+                {
+                    float away = (s.quad.transform.position - eye).magnitude;
+                    if (away - s.size < Far) { s.trees = Trees != null && Trees(s.quad) ? s.trees + 1 : 0; close = s.trees == 0 || s.close && s.trees < Overlap; }
+                    on = close || away + s.size > Near;
+                }
                 if (on && s.thing == null) { if (made >= PerFrame || s.quad.isQueuedForNormalUpdate) continue; Make(s); made++; }
+                if (s.thing != null && close != s.close) { s.close = close; s.renderer.sharedMaterial = close ? whole : material; }
                 if (s.thing != null && on != s.on) { s.on = on; s.renderer.enabled = on; }
                 if (on) drawn++;
             }

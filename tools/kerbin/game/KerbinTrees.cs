@@ -20,6 +20,7 @@ namespace MiniSystem
             var h = new Harmony("MiniSystem.KerbinTrees");
             h.Patch(AccessTools.Method(typeof(ScatterData), "InitializeDistribute"), postfix: new HarmonyMethod(typeof(Trees), nameof(Trees.Place)));
             h.Patch(AccessTools.Method(typeof(ScatterData), "Cleanup"), postfix: new HarmonyMethod(typeof(Trees), nameof(Trees.Clear)));
+            Canopy.Trees = Trees.Stand;
             Debug.Log("[MiniSystem] Kerbin's trees follow our map");
         }
     }
@@ -41,6 +42,12 @@ namespace MiniSystem
             for (int i = 0; i < values.Length; i++) { values[i] = own[i]; values[i].z = own[i].z > .5f ? p[i * KerbinPlants.Values + kind] : 0; }
             if (!buffers.TryGetValue(__instance, out ComputeBuffer b)) buffers[__instance] = b = new ComputeBuffer(KerbinPlants.Count, 12, ComputeBufferType.Structured);
             b.SetData(values); shader(__instance).SetBuffer(kernel(__instance), ParallaxScatterShaderProperties.parentUVsBufferID, b);
+        }
+        internal static bool Stand(PQ quad)
+        {
+            if (!ScatterComponent.scatterQuadData.TryGetValue(quad, out ScatterSystemQuadData d) || d.quadScatters == null) return false;
+            foreach (ScatterData x in d.quadScatters) if (!x.cleaned && kinds.TryGetValue(scatter(x).scatterName, out int kind) && kind <= KerbinPlants.Pine) return true;
+            return false;
         }
         internal static void Clear(ScatterData __instance) { if (buffers.TryGetValue(__instance, out ComputeBuffer b)) { b.Dispose(); buffers.Remove(__instance); } }
     }

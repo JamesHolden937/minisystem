@@ -78,11 +78,11 @@ public class KerbinProbe : MonoBehaviour
         else track += string.Format(C, "{0:F3} {1:F3} {2:F3} {3:F3}\n", (planet - planet0).magnitude, (near.transform.position - quad0).magnitude, (eye - eye0).magnitude, (v.transform.position - craft0).magnitude);
         planet0 = planet; quad0 = near.transform.position; eye0 = eye; craft0 = v.transform.position; if (seen++ < 20) return null; seen = 0; return track;
     }
-    float coverEnd; int frames, holed, quads, bare, worst; double slowest; readonly SortedDictionary<string, int> kindsOfHole = new SortedDictionary<string, int>(); readonly Dictionary<int, int> levels = new Dictionary<int, int>(); readonly Dictionary<PQ, int> open = new Dictionary<PQ, int>(); int longest;
+    float coverEnd; int frames, holed, quads, covered, bare, worst; double slowest; readonly SortedDictionary<string, int> kindsOfHole = new SortedDictionary<string, int>(); readonly Dictionary<int, int> levels = new Dictionary<int, int>(); readonly Dictionary<PQ, int> open = new Dictionary<PQ, int>(); int longest;
     unsafe string Cover(Dictionary<string, string> a)
     {
         var v = FlightGlobals.ActiveVessel; var pqs = v.mainBody.pqsController; float range = Num(a, "range", 2200);
-        if (coverEnd == 0) { coverEnd = Time.time + Num(a, "secs", 20); frames = holed = quads = bare = worst = longest = 0; slowest = 0; kindsOfHole.Clear(); levels.Clear(); open.Clear(); }
+        if (coverEnd == 0) { coverEnd = Time.time + Num(a, "secs", 20); frames = holed = quads = covered = bare = worst = longest = 0; slowest = 0; kindsOfHole.Clear(); levels.Clear(); open.Clear(); }
         var all = new List<PQ>(); foreach (PQ q in pqs.quads) Collect(q, all); Vector3 eye = FlightCamera.fetch.mainCamera.transform.position; int now = 0; var seen = new HashSet<PQ>();
         foreach (var q in all)
         {
@@ -90,13 +90,13 @@ public class KerbinProbe : MonoBehaviour
             float* p = MiniSystem.KerbinPlants.Of(q); int wood = 0; if (p != null) for (int i = 0; i < MiniSystem.KerbinPlants.Count; i++) if (Math.Max(p[i * MiniSystem.KerbinPlants.Values + MiniSystem.KerbinPlants.Oak], p[i * MiniSystem.KerbinPlants.Values + MiniSystem.KerbinPlants.Pine]) > .5f) wood++;
             if (p != null && wood < 30) continue; int n; levels.TryGetValue(q.subdivision, out n); levels[q.subdivision] = n + 1; quads++;
             Parallax.ScatterSystemQuadData d; bool trees = Parallax.ScatterComponent.scatterQuadData.TryGetValue(q, out d) && d.quadScatters.Any(x => !x.cleaned && (x.scatter.scatterName == "Kerbin-OakTree" || x.scatter.scatterName == "Kerbin-PineTree"));
-            if (trees) continue; now++; bare++; seen.Add(q); open.TryGetValue(q, out n); open[q] = n + 1; longest = Math.Max(longest, n + 1);
+            if (trees) continue; if (MiniSystem.Canopy.Covers(q)) { covered++; continue; } now++; bare++; seen.Add(q); open.TryGetValue(q, out n); open[q] = n + 1; longest = Math.Max(longest, n + 1);
             string k = "L" + q.subdivision + (p == null ? ",noplants" : "") + (d == null ? ",noquad" : ",scatters" + d.quadScatters.Count) + "," + (int)(far / 500) * 500 + "m"; kindsOfHole.TryGetValue(k, out n); kindsOfHole[k] = n + 1;
         }
         foreach (var q in open.Keys.ToList()) if (!seen.Contains(q)) open.Remove(q);
         frames++; if (now > 0) holed++; worst = Math.Max(worst, now); slowest = Math.Max(slowest, Time.unscaledDeltaTime);
         if (Time.time < coverEnd) return null; coverEnd = 0;
-        return string.Format(C, "frames={0} withHoles={1} woodQuads={2} bare={3} worstFrame={4} longestHole={5}frames slowest={6:F0}ms speed={7:F0} maxLevel={8}\nlevels {9}\nholes {10}", frames, holed, quads, bare, worst, longest, slowest * 1000, v.srfSpeed, pqs.maxLevel, string.Join(" ", levels.OrderBy(x => x.Key).Select(x => "L" + x.Key + "=" + x.Value).ToArray()), string.Join(" ", kindsOfHole.Select(x => x.Key + "=" + x.Value).ToArray()));
+        return string.Format(C, "frames={0} withHoles={1} woodQuads={2} canopyInstead={11} bare={3} worstFrame={4} longestHole={5}frames slowest={6:F0}ms speed={7:F0} maxLevel={8}\nlevels {9}\nholes {10}", frames, holed, quads, bare, worst, longest, slowest * 1000, v.srfSpeed, pqs.maxLevel, string.Join(" ", levels.OrderBy(x => x.Key).Select(x => "L" + x.Key + "=" + x.Value).ToArray()), string.Join(" ", kindsOfHole.Select(x => x.Key + "=" + x.Value).ToArray()), covered);
     }
     List<Parallax.ScatterSystemQuadData> patient; int since; string before;
     static bool Tree(Parallax.ScatterData x) { return x.scatter.scatterName == "Kerbin-OakTree" || x.scatter.scatterName == "Kerbin-PineTree"; }

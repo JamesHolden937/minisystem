@@ -296,8 +296,15 @@ tools/farm/kerbinDlss.py OUT KM NORTH_KM [CASE..]          # the same view with 
 - **Slope straight from the noise does not work:** against the true slope its correlation is .88, inside one biome as well. The recipes leave out how a gully's direction changes along it; exact needs second derivatives in every octave, dearer than the extra heights. (An earlier note blamed the blending of biomes: wrong.)
 - Two extra heights plus the middle one instead of three: 17 % faster, but .97 against .99 to the mesh, and 5000 tree points move. Not taken.
 - The Mun and the offline tools use the old path (`D3`): same machine code as before.
-- **Open: above 500 m/s woods still vanish near the camera.** 700 m/s from a fresh start, old and new DLL alike: 1533 of 10393 wooded tiles nearer than 2.2 km at level 11, without trees. BurstPQS makes no level 12 tiles at that speed.
+- **Above 500 m/s woods still vanished near the camera** (cured the same day, next section). 700 m/s from a fresh start, old and new DLL alike: 1533 of 10393 wooded tiles nearer than 2.2 km at level 11, without trees. BurstPQS makes no level 12 tiles at that speed.
   The "0 at 700 m/s" above came from tiles left over from slower passes: `kerbinHoles.py` must start fresh (no `KEEP`, that speed alone). 400 m/s was clean from a fresh start.
+
+### Canopy stays where no trees stand (2026-12-25)
+- Parallax plants only the finest quads; above 500 m/s BurstPQS makes no new ones. After some 15 s at 640 to 700 m/s **every** wooded tile nearer than 2.2 km is level 11, without trees.
+- `Canopy.Trees` (set by `KerbinTrees.cs`, asks Parallax itself) says whether oak or pine stand on a quad. If not, its canopy gets a second material that does not fade out near the camera. When trees are ordered it stays 10 frames more, until the graphics card has placed them. Without `MiniSystemKerbinTrees.dll` the canopy stays everywhere.
+- Close up the 14 layers show as steps; at that speed bearable (`logs/kerbinGame/rocks/keep.png`, top 700 m/s, below 300 m/s).
+- Proof, from a fresh start: 45 s at 640 to 700 m/s, 0 bare of 18912 wooded tiles (12239 held by canopy); slowed to 300 m/s: all level 12 with trees at the first count, 4 s; 400 m/s: canopy steps in nowhere. `KerbinProbe.cover` counts it as `canopyInstead`.
+- `kerbinHoles.py`: changing the speed of a running flight by `hop speed=` can silently do nothing; check `speed=` in the answer.
 
 ### Traps
 - **One photo in motion proves nothing**: the smear differs from frame to frame, and twice a broken fix looked good. Read the numbers (`KerbinProbe.grab`), or take four photos of each, alternating.
