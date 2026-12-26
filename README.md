@@ -2,7 +2,7 @@
 
 A mod for KSP (built and tested on KSP Retooled 1.13) that makes the Kerbol system compact: every body 2.5x the stock
 radius with stock surface gravity, and planets on 1/20 of their stock orbits. It is a set of Kopernicus and
-TPR patches for ModuleManager, one small plugin, and the tools that design, generate and check them.
+TPR patches for ModuleManager, a few small plugins, and the tools that design, generate and check them.
 
 **Delta-v map:** an interactive page with low-orbit to low-orbit delta-v and travel time between the planets and moons, compared with the
 unpatched system, with bi-elliptic transfers, gravity assists and a live porkchop plot. It lives in [`docs/`](docs) and is served by
@@ -17,6 +17,7 @@ GitHub Pages. Gilly and Minmus orbit the Sun in this design and are not on it.
 | `MiniSystemAeroFX.cfg` | re-entry effects at the higher speeds | `tools/genPatch.py` |
 | `MiniSystemTerrain.cfg`, `MiniSystemOrbit.cfg` | terrain and orbit-view meshes at the new size | `tools/terrainScale.py` |
 | `MiniSystemKerbin.cfg`, `Plugins/MiniSystemKerbin{Ground,Trees}.dll`, `PluginData/Kerbin/` | our own Kerbin: ground, colours, biomes, where which tree stands, distant woods | `tools/kerbin/game/` (`notes/kerbin.md`, "In the game") |
+| `Plugins/MiniSystemPlanetMotion.dll`, `PluginData/motion.bundle` | trees stay sharp in flight under DLSS and TAA, on every body | `tools/planetMotion/build.sh` (`notes/kerbin.md`, "Greens, woods, flight blur") |
 | `MiniSystemKerbinLandClass.cfg` | stock's land classes no longer add their colour to our ground (white beaches) | by hand |
 | `MiniSystemAir.cfg` | Kerbin's middle latitudes milder, so that stock's green land lies above freezing | `tools/kerbin/air.py cfg` |
 | `MiniSystemMun.cfg`, `PluginData/Mun`, `MiniSystemMunGround.dll` | our own Mun instead of TPR's: ground, orbit maps, biomes, shadow on its night side | `tools/procMun.py`, `tools/munpqs/{export.py,plugin/build.sh,plugin/night/build.sh}` |

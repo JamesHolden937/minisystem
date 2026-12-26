@@ -1,6 +1,6 @@
 # minisystem
 
-KSP mod (Kopernicus/ModuleManager patches on TPR, plus two small plugins) that makes the Kerbol system compact. Read `HANDOFF.md` first; rewrite it
+KSP mod (Kopernicus/ModuleManager patches on TPR, plus a few small plugins) that makes the Kerbol system compact. Read `HANDOFF.md` first; rewrite it
 last (`~/.claude/docs/handoff.md`). KSP rules: `~/.claude/docs/ksp.md`. File-by-file overview: `README.md`. Clouds, atmosphere, terrain, Parallax,
 effects: `notes/visuals.md`, before touching any of them. Our own planets (procedural Mun, custom PQS, what each world should be; the Mun is in the game):
 `notes/procPlanets.md`, which says which file covers what.

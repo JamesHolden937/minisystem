@@ -3,9 +3,17 @@
 Design, commands and traps: `CLAUDE.md`. Visual layers: `notes/visuals.md`. Our own planets: `notes/procPlanets.md`. The long history up to 2026-12-20 (every
 earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
-**Next step: the user's look at the new Kerbin in the live game.** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun.
+**Next step: the user's second look at Kerbin in the live game (greens, spots, woods, sharp trees in flight).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun.
 
-## 2026-12-25 night: our own Kerbin is in the game, with distant woods -- installed in the live game; the user has not looked yet
+## 2026-12-25 late: the user's first flight over Kerbin, four fixes -- installed in the live game; not looked at yet
+- User: "kerbin's grass is an odd green, reference stock for a more balanced color. also the meadows west of KSC have a bunch of yellow and grey spots on them. also do the forests need to be so dense? also DLSS really blurs the canopies and billboard trees".
+- All four done; causes, numbers, proof: `notes/kerbin.md`, "Greens, woods, flight blur". Pictures: `logs/kerbinGame/west3/sheet.png` (20 to 180 km west), `dlss6/full.png` (blur, before left, after right).
+- **How the user looks:** from a plane a couple of hundred metres up, west of the space center. `kerbinWest.py` takes a picture every 10 km there.
+- Undo: copy `backups/kerbin-before-greens/` over the live folder; for the blur fix alone, delete `Plugins/MiniSystemPlanetMotion.dll`.
+- Seen on kscale1 at 1600x900 only (4K does not fit in GPU memory there). Heights did not change.
+- **Not checked:** other bodies' scatters with the motion fix; several craft close together, EVA and IVA in flight; the frame cost at 4K; the woods away from the west; the canopy against single trees in the lab since the trees were thinned.
+
+## 2026-12-25 night: our own Kerbin is in the game, with distant woods -- installed in the live game
 How everything works, commands, traps: **`notes/kerbin.md`**, "In the game". Here: what the user asked, what was seen, what is open.
 
 **What the user wants**
@@ -33,7 +41,7 @@ no exception from our plugins; `testDll.py` passes; `diff -r` with the live copy
 **Not checked:** the ice caps in sunlight (fog and dusk in both pictures; low snow is .85); a real landing or launch; long flights; IVA and map view; other planets with the corrected radius (their mixed ground textures now follow height, as Parallax means them to); `check.py` and `verify.py` were not run again (no orbit or size changed).
 
 **Open, in order**
-1. User's verdict on Kerbin in the game.
+1. User's verdict on the four fixes above.
 2. Other launch sites (postponed by the user); Mahi Mahi stands at 540 m under the sea.
 3. Badlands look like yellow sand with pits, not striped red canyons. Wetlands, oases, shores by warmth.
 4. Mountains: one kind only; `planet.npz` already holds origin and ridge direction of each range ("let's worry about that later").

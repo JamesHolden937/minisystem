@@ -197,6 +197,7 @@ namespace MiniSystem
             Mesh m = CanopyMesh.Build(verts, normals, ups, uv, along, flip, p, PQS.cacheIndices[0], Spacing(q), PQSMod_KerbinGround.LeafLight); m.UploadMeshData(true); s.mesh = m;
             s.thing = new GameObject("canopy") { layer = q.gameObject.layer }; s.thing.transform.SetParent(own, false); s.thing.AddComponent<MeshFilter>().sharedMesh = m; s.renderer = s.thing.AddComponent<MeshRenderer>(); s.renderer.sharedMaterial = material;
             s.renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; s.on = true;
+            s.renderer.motionVectorGenerationMode = MotionVectorGenerationMode.Camera;       // or Unity draws every layer again, uncut; the right motion comes from tools/planetMotion
         }
     }
 }

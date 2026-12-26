@@ -6,12 +6,14 @@ KM2 = (2 * np.pi * 1500 / 4 / 2 ** LEVEL) ** 2          # area of a finest quad
 RANGE = 3300                             # trees stand this far and thin out over the last fifth; KerbinGround.cs: Canopy takes over from there
 SRC = os.path.expanduser("~/KSP-Retooled/GameData/Parallax_StockScatterTextures/Configs/Kerbin.cfg")
 # trees per km2 in a closed wood, height range, steps: full trees to a, simple ones to b, then flat pictures
-TREES = {"OakTree": (2400, 3, 9000), "PineTree": (2400, 3, 9000), "PalmTree": (500, 1.5, 40), "BaobabTreeTrunk": (45, 6, 3000)}
+DENSITY = 1300                           # 2400 close the canopy; the user found that too dense (2026-12-25). The canopy's pictures are photographed at this density: lab.sh bake, canopy/build.sh
+TREES = {"OakTree": (DENSITY, 3, 9000), "PineTree": (DENSITY, 3, 9000), "PalmTree": (500, 1.5, 40), "BaobabTreeTrunk": (45, 6, 3000)}
 STEPS = 120, 800
+BLADES = {"KerbinGrass": "1.2,1.25,1.1,1", "KerbinGrassTall": "1.25,1.3,1.15,1"}         # blades take the ground's colour times this; Parallax's own 1.3,1.4,1 and 1.5,1.5,1.2 turn them yellow
 LOW = {"KerbinGrass": 3.5, "KerbinGrassTall": 4.5, "KerbinDryGrass": 5, "KerbinFern": 6, "Daisy": 5, "Roses": 5, "KerbinShrub": 6}       # stock's beaches end at 50 m, ours at 5
 # Leaf colours. Parallax tints each of its pictures by hand: its oaks go from olive to mustard with distance, its pines from brown to black. Here every picture is brought to one colour a kind,
 # LEAF, which is also about what our map says of woods: LEAF / the picture's mean colour (sRGB, opaque pixels; canopy/lab)
-LEAF = {"OAK": (.30, .45, .18), "PINE": (.17, .285, .145)}
+LEAF = {"OAK": (.32, .42, .20), "PINE": (.17, .285, .145)}
 MEAN = {"OAK_NEAR": (.433, .516, .215), "OAK_FAR": (.468, .562, .286), "OAK_TOP": (.464, .574, .267), "PINE_NEAR": (.280, .322, .122), "PINE_FAR": (.117, .184, .123), "PINE_TOP": (.226, .274, .134)}
 DIM = {"OAK_FAR": .80, "OAK_TOP": .80, "PINE_FAR": .90, "PINE_TOP": .90}       # flat pictures have no shade inside the crown and none from their neighbours
 TINT = {k: ",".join(f"{a / b * DIM.get(k, 1):.3f}" for a, b in zip(LEAF[k.split("_")[0]], m)) + ",1" for k, m in MEAN.items()}
@@ -143,7 +145,9 @@ def scatters():
             L += ["@Distribution", "{", f"    %spawnChance = {per / new:.6f}", f"    %populationMultiplier = {new}"]
             if name in LOW: L += [f"    %altitudeFadeRange = 1", f"    %minAltitude = {LOW[name]}"]
             elif "Cact" in name: L += ["    %minAltitude = 6"]
+            if name in BLADES: L += ["    @LODs", "    {", "        @LOD,1", "        {", "            @Material", "            {", f"                %_Color = {BLADES[name]}", "            }", "        }", "    }"]
             L += ["}"]
+            if name in BLADES: L += ["@Material", "{", f"    %_Color = {BLADES[name]}", "}"]
         if L: out += [f"@{'Shared' if shared else ''}Scatter:HAS[#name[{name}]]", "{", *("    " + l for l in L), "}"]
     return "\n".join(ind + l for l in out)
 
@@ -152,4 +156,4 @@ def write(out, rel, lo, hi):
     f = f"{os.path.dirname(os.path.dirname(os.path.dirname(out)))}/MiniSystem/MiniSystemKerbin.cfg"; open(f, "w").write(CFG.format(rel=rel, lo=lo, hi=hi, scatters=scatters(), presets="\n".join(PRESET.format(n, d, LEVEL) for n, d in (("Low", 4), ("Default", 6), ("High", 8))))); print(f)
 
 
-if __name__ == "__main__": print("\n".join(f'export {k}="{v}"' for k, v in TINT.items()))         # for canopy/lab/lab.sh
+if __name__ == "__main__": print("\n".join(f'export {k}="{v}"' for k, v in TINT.items())); print(f'export LAB_DENSITY={DENSITY}')         # for canopy/lab/lab.sh

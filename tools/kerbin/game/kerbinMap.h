@@ -20,6 +20,12 @@ ERO_FN double angle(double y, double x) {            // angle of (x, y) in turns
 }
 ERO_FN float ex(float x) { x = x < -20 ? -20 : x > 20 ? 20 : x; float t = 1 + x * (1.f / 1024); t *= t; t *= t; t *= t; t *= t; t *= t; t *= t; t *= t; t *= t; t *= t; return t * t; }      // e^x, a few per cent off at the ends
 ERO_FN float wave(float x) { float s, c; sincosTurn(x * 0.159154943f, s, c); return s; }
+// woods the user finds light enough (2026-12-25: "do the forests need to be so dense?"): fewer than the climate allows, clearings of some hundred metres, open edges. The viewer has -.012, .042, .30
+#ifndef GLADE
+#define GLADE .45f
+#define FEWER .012f
+#define SOFT .10f
+#endif
 static const float VN = .534f, VL = 1.89f;      // brings this noise to the spread and the width of the viewer's
 ERO_FN float vn(D3 p, float L, uint32_t s) { return clamp01(.5f + VN * noise(p, L * VL, s).h); }
 template<int O> ERO_FN float fbm(D3 p, float L, uint32_t s) { float r = 0, a = .5f, n = 0; ERO_UNROLL for (int k = 0; k < O; k++) { r += a * vn(p, L, s + k); n += a; a *= .5f; L *= .5f; } return r / n; }
@@ -96,23 +102,24 @@ struct Map {
             // height as plants feel it: 1750 where trees end, 2900 where snow stays
             float l = std::max(W(SNOWLINE), 2.f), tl = std::min(std::max(W(TREELINE), 1.f), l - 1), zn = z < tl ? z * 1750 / tl : z < l ? 1750 + (z - tl) * 1150 / (l - tl) : 2900 + z - l;
             // woods
-            float wn = .5f + .95f * (.40f * (fbm<2>(p, 15000, 9) - .5f) + .42f * (fbm<3>(p, 4200, 11) - .5f) + .30f * (fbm<3>(p, 620, 17) - .5f) + .05f * smooth(.12f, .35f, slope));
+            float wn = .5f + .95f * (.40f * (fbm<2>(p, 15000, 9) - .5f) + .42f * (fbm<3>(p, 4200, 11) - .5f) + GLADE * (fbm<3>(p, 620, 17) - .5f) + .05f * smooth(.12f, .35f, slope));
             float t = .500f * W(GRASS) + .462f * W(HIGH) + .44f * W(MOUNT) + .58f * W(SHORE) + .54f * (W(DESERT) + W(BAD)); t -= .05f * (W(WET) - .5f); t += .45f * smooth(.10f, .50f, dr); t += .16f * (1 - smooth(.05f, .75f, mo)) - .030f * (1 - W(GRASS) - W(SHORE)) * smooth(.75f, 1.f, mo);
             float line = 1750 + 1000 * (fbm<3>(p, 2500, 23) - .5f);
             float room = (1 - smooth(.62f, .85f, slope)) * (1 - smooth(line - 120, line + 80, zn)) * smooth(2700, 4800, b.away[v]) * (z < 5 || W(ICE) > .4f ? 0.f : 1.f);
-            float dn = smooth(t - .012f, t + .03f, wn) * room, savanna = smooth(.08f, .2f, dr) * smooth(.62f, .45f, dr) * room, warm = W(WARM), cv = std::max(dn, .035f * savanna);
+            float dn = smooth(t + FEWER, t + FEWER + SOFT, wn) * room, savanna = smooth(.08f, .2f, dr) * smooth(.62f, .45f, dr) * room, warm = W(WARM), cv = std::max(dn, .035f * savanna);
             float con = clamp01(.12f * W(GRASS) + .65f * W(HIGH) + .95f * W(MOUNT) + .05f * W(SHORE) + smooth(500, 1300, zn) * .7f + .75f * clamp01((16 - warm) / 8));
             // ground: meadow, moor, alpine turf, desert, badlands, tundra, ice
-            V3 mead = lerp(rgb(.048f, .145f, .018f), rgb(.125f, .245f, .036f), clamp01(.5f + 2.0f * (n1 - .5f) + 1.1f * (n2 - .5f))); mead = lerp(mead, rgb(.21f, .255f, .060f), .35f * smooth(.55f, .75f, n9)); mead = lerp(mead, rgb(.040f, .150f, .022f), .55f * clamp01(W(WET) - .35f));
-            V3 moor = lerp(rgb(.082f, .140f, .032f), rgb(.185f, .190f, .068f), clamp01(.5f + 2 * (n1 - .5f) + n2 - .5f)); moor = lerp(moor, rgb(.40f, .15f, .34f), .28f * smooth(.56f, .70f, fbm<4>(p, 700, 53)));
+            // greens lie between stock's grass (red .81 and blue .60 of green in the mesh, measured in game) and the viewer's, which look poisonous under the game's light (.66, .38)
+            V3 mead = lerp(rgb(.068f,.125f,.038f), rgb(.146f,.215f,.073f), clamp01(.5f + 2.0f * (n1 - .5f) + 1.1f * (n2 - .5f))); mead = lerp(mead, rgb(.200f, .235f, .085f), .35f * smooth(.55f, .75f, n9)); mead = lerp(mead, rgb(.060f,.130f,.040f), .55f * clamp01(W(WET) - .35f));
+            V3 moor = lerp(rgb(.085f,.130f,.046f), rgb(.150f, .175f, .070f), clamp01(.5f + 2 * (n1 - .5f) + n2 - .5f)); moor = lerp(moor, rgb(.40f, .15f, .34f), .07f * smooth(.50f, .75f, fbm<4>(p, 700, 53)));        // heather: a hint, for the same reason
             V3 alp = lerp(rgb(.105f, .175f, .042f), rgb(.215f, .215f, .088f), n2); alp = lerp(alp, rgb(.30f, .27f, .21f), smooth(1900, 2700, zn + 500 * (n2 - .5f)));
             V3 dune = lerp(rgb(.58f, .36f, .155f), rgb(.72f, .48f, .225f), clamp01(.5f + 1.6f * (n1 - .5f) + n2 - .5f)), red = lerp(rgb(.50f, .17f, .07f), rgb(.72f, .36f, .17f), .5f + .5f * wave(z * .09f + n1 * 3));
             float pa = 2.6f * (fbm<4>(p, 1500, 107) - .5f) + 1.6f * (n2 - .5f), qG = (W(GRASS) + W(DESERT)) * ex(-3 * pa + 1.2f * (W(WET) - .4f)), qS = W(SHORE) * ex(-1.5f * pa), qH = W(HIGH) * ex(3 * pa + clamp01(slope * 2) - .3f), qM = W(MOUNT) * ex(clamp01((zn - 900) / 900) * 2 - 1 + 2 * (n2 - .5f)), qT = 1.2f * W(TUNDRA), qC = W(ICE), all = qG + qH + qM + qS + qT + qC + 1e-4f;
             V3 tun = lerp(rgb(.150f, .155f, .050f), rgb(.330f, .150f, .045f), clamp01(.45f + 1.8f * (n1 - .5f) + 1.4f * (n2 - .5f))); tun = lerp(tun, rgb(.36f, .35f, .27f), .55f * smooth(.52f, .68f, fbm<2>(p, 420, 127)));
             V3 k = (mead * (qG + .85f * qS) + moor * qH + alp * qM + rgb(.55f, .50f, .24f) * (.15f * qS) + tun * qT + rgb(.80f, .85f, .92f) * qC) * (1 / all); k = lerp(k, red, clamp01(W(BAD)));
             V3 straw = lerp(rgb(.31f, .33f, .075f), rgb(.56f, .44f, .150f), clamp01(.5f + 1.4f * (n2 - .5f) + 1.2f * (dr - .4f))); k = lerp(k, straw, smooth(.04f, .32f, dr) * (1 - clamp01(W(BAD)))); float bare = smooth(.54f, .76f, dr + .30f * (n2 - .5f)); k = lerp(k, dune, bare * (1 - clamp01(W(BAD))));
-            float fl = smooth(.60f, .70f, fbm<3>(p, 160, 59)) * .65f * W(GRASS) * smooth(.3f, .1f, dr) * (1 - smooth(.25f, .4f, slope)), fk = fbm<2>(p, 420, 61); k = lerp(k, fk < .45f ? rgb(.82f, .66f, .06f) : fk < .55f ? rgb(.85f, .84f, .72f) : rgb(.72f, .27f, .45f), fl * .33f);
-            V3 leaf = lerp(rgb(.040f, .130f, .018f), rgb(.095f, .225f, .030f), fbm<2>(p, 500, 67)), needle = lerp(rgb(.020f, .075f, .026f), rgb(.040f, .110f, .032f), n2), wood = lerp(leaf, needle, con);
+// no flowers here: ../view.py breaks its drifts up into specks of a metre, a mesh of 38 m shows them as yellow and grey blots. Parallax's daisies and roses are the flowers
+            V3 leaf = lerp(rgb(.053f,.115f,.032f), rgb(.111f,.195f,.053f), fbm<2>(p, 500, 67)), needle = lerp(rgb(.020f, .075f, .026f), rgb(.040f, .110f, .032f), n2), wood = lerp(leaf, needle, con);
             // rock where it is steep, scree below it, sand at the sea, snow on what is high
             V3 rk = lerp(rgb(.21f, .19f, .17f), rgb(.40f, .37f, .33f), clamp01(.5f + 1.1f * (fbm<2>(p, 140, 71) - .5f) + 1.1f * (fbm<4>(p, 900, 73) - .5f) + .10f * wave(z * .035f + 14 * n1 + 5 * n2))); rk = lerp(rk, rgb(.60f, .33f, .16f), clamp01(smooth(.3f, .7f, dr) + W(BAD))); rk = lerp(rk, rgb(.66f, .63f, .55f), z < 260 ? .75f * clamp01(W(SHORE) * 1.5f) : 0.f);
             rk = lerp(rk, rgb(.70f, .67f, .585f), clamp01(W(CHALK)) * smooth(2.45f, 1.4f, co) * smooth(700, 450, z)); float rs = mix(.62f, .50f, clamp01(W(MOUNT))), rock = smooth(rs, rs + .24f, slope + .35f * (n2 - .5f) + .55f * smooth(1900, 3000, zn + 700 * (n2 - .5f) + 500 * (n1 - .5f))); k = lerp(k, rk, rock);
@@ -120,7 +127,7 @@ struct Map {
             float beach = (1 - smooth(3.2f + 3 * (n2 - .5f), 7.5f + 5 * (n2 - .5f), z)) * (1 - smooth(.3f, .5f, slope)) * smooth(2.4f, 1.4f, co) * (1 - clamp01(2 * W(ICE))) * (1 - .93f * clamp01(W(BANK))); V3 sand = lerp(rgb(.80f, .67f, .42f), rgb(.90f, .80f, .57f), n2) * (.62f + .38f * smooth(.1f, 1.0f, z)); sand = sand * .72f; k = lerp(k, sand, beach);
             // Scatterer's water is clear for a hundred metres, so the bed itself has to turn from wet sand to blue-green
             V3 bed = lerp(rgb(.20f, .20f, .145f), rgb(.04f, .13f, .125f), smooth(-.3f, -6, z)); bed = lerp(bed, rgb(.035f, .06f, .035f), .6f * smooth(.5f, .62f, fbm<2>(p, 380, 99)) * smooth(-1, -5, z)); k = z < 0 ? lerp(bed, rgb(.015f, .035f, .05f), smooth(-8, -60, z)) : k;
-            k = lerp(k, far > 0 ? wood * .86f : wood * .55f, far > 0 ? cv : .60f * cv);      // near: the floor of the wood, dark under the trees
+            k = lerp(k, far > 0 ? wood * .86f : wood * .55f, far > 0 ? cv : .45f * cv);      // near: the floor of the wood, dark under the trees
             rgba[4 * v] = tone(k.x); rgba[4 * v + 1] = tone(k.y); rgba[4 * v + 2] = tone(k.z); rgba[4 * v + 3] = 1;
             if (plant) { float* o = plant + PLANTS * v; auto even = [](float x) { return clamp01(.5f + (x - .5f) * 1.9f); }; float h1 = even(vn(p, 95, 501)), h2 = even(vn(p, 170, 502)), dry = room * (z < 0 ? 0.f : 1.f);
                 float stand = dn > 0 ? dn * 1.12f - h1 : -.5f; o[OAK] = .5f + std::min(stand, h2 - con); o[PINE] = .5f + std::min(stand, con - h2);

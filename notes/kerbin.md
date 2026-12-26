@@ -239,6 +239,9 @@ tools/kerbin/game/export.py [map] [biomes] [orbit] [cfg]   # height16k + biomes 
 tools/kerbin/game/build.sh                                 # the plugins; OUT=dir builds elsewhere
 tools/kerbin/game/testDll.py                               # the game's DLL against the offline tool, under Wine
 tools/farm/kerbinTour.py OUT PLACE.. | globe | time | heights   # pictures, frame times, heights on kscale1
+INSTANCE=kscale1 tools/farm/kerbinWest.py build            # the probe for the next two (instance stopped; delete KerbinProbe.dll from its FarmAgent/Plugins afterwards)
+tools/farm/kerbinWest.py OUT [KM..]                        # as the user looks at it: 250 m up, every 10 km west of the space center, 8 s a stop
+tools/farm/kerbinDlss.py OUT KM NORTH_KM [CASE..]          # the same view with other anti-aliasing, standing or flying
 ```
 - **Ground:** `kerbinMap.h` is the one source of height, colour and plants; `kerbinTool` (offline) and `kerbinGround.dll` (a PQSMod through BurstPQS, `KerbinGround.cs`) both compile it. `Light` scales the ground's colour for the game, `LeafLight` the map's
   wood colour in the canopy.
@@ -254,7 +257,19 @@ tools/farm/kerbinTour.py OUT PLACE.. | globe | time | heights   # pictures, fram
   - Mean colour mostly within 5 to 10 % of the single trees, worst 16 % (far oak woods against the light). Known differences: small groups of needle trees in oak woods fade out far away; steep stony slopes look fuller than the real trees there.
 - **Seen before the rebuild** (user: "it doesn't look too great right now, doesn't match up with the trees well"): crowns painted by hand at half the trees' size and height, borders and colours of their own.
 
+### Greens, woods, flight blur (2026-12-25, after the user's first flight)
+- **Greens** are set against stock's grass, by the mesh's vertex colours (`KerbinProbe.colour`): stock r/g .81, b/g .60; ours was .66 and .38 (too little red and blue), now .78 and .58. The blades had Parallax's yellow tint on top: `BLADES` in `config.py`.
+- **Yellow, grey and pink spots** in the meadows were painted flower drifts, 100 m wide: from the air they read as stains. Gone; heather is a hint (.07).
+- **Woods** are groves with glades (`GLADE`, `FEWER`, `SOFT` in `kerbinMap.h`): 46 % of the land within 380 km west of the space center (was 65), 16 % of all land (was 26). `DENSITY` 1300 trees/km2 (was 2400); `lab.sh bake` with `LAB_DENSITY` (printed by `config.py`) must follow it.
+- **Trees smeared by DLSS in flight** (`tools/planetMotion/`): above 5 m/s KSP holds the craft still and moves the planet. Terrain tiles report that motion, but Parallax's trees (`DrawMeshInstancedIndirect`) report none, so DLSS and TAA took them for standing
+  still. `MiniSystemPlanetMotion.dll` writes the motion of everything solid, except inside a box round each craft, from the depth and the planet's movement. Not only Kerbin: every body with scatters.
+  - Proof: `KerbinProbe.grab` reads the motion DLSS is given. Off: 31 % of the right half (the wood) at zero while the ground beside it moves. On: ground within .07 px of Unity's own, trees with it. Four photos each at 200 m/s: near trees 8.0 -> 11.2, middle 6.3 -> 7.5 in fine contrast.
+
 ### Traps
+- **One photo in motion proves nothing**: the smear differs from frame to frame, and twice a broken fix looked good. Read the numbers (`KerbinProbe.grab`), or take four photos of each, alternating.
+- Unity draws upside down into textures (`_ProjectionParams.x` = -1): a full-screen pass that rebuilds positions from depth must turn y. A craft in the middle of the picture hides the mistake.
+- A shader's own stencil value does not survive: Unity overrides it while it draws the deferred geometry.
+- The game's `Z:` is Linux's `/`; plain `/tmp` is not.
 - **Kerbin's stock land classes add their colour** to whatever the ground has (`PQSLandControl _LandClassOcean`, order 9999991). TPR hides it by writing its map later; our ground runs at order 10, so beaches and shallows went white and all grass was too
   bright. `MiniSystemKerbinLandClass.cfg` turns their colours off. Every colour tuned by eye before that was tuned against it.
 - **Parallax's ground takes every height for 1500 km** when the planet's textures were loaded before it asks for them (`EventHandler.RequestLoad` returns early, `_PlanetRadius` stays 0): tiles with two ground textures show the upper one only, so every shore has

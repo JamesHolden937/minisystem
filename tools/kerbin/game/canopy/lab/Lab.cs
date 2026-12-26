@@ -4,7 +4,7 @@
 using System; using System.Collections.Generic; using System.Globalization; using System.IO; using UnityEngine; using UnityEngine.Rendering; using MiniSystem;
 public static unsafe class Lab
 {
-    static string dir = Environment.GetEnvironmentVariable("LAB_OUT"), pics = Environment.GetEnvironmentVariable("LAB_PICS"); static readonly float LeafLight = float.Parse(Environment.GetEnvironmentVariable("LAB_LIGHT") ?? ".86", CultureInfo.InvariantCulture);
+    static string dir = Environment.GetEnvironmentVariable("LAB_OUT"), pics = Environment.GetEnvironmentVariable("LAB_PICS"); static readonly float LeafLight = float.Parse(Environment.GetEnvironmentVariable("LAB_LIGHT") ?? ".86", CultureInfo.InvariantCulture), Density = float.Parse(Environment.GetEnvironmentVariable("LAB_DENSITY"), CultureInfo.InvariantCulture) * 1e-6f;        // trees per m2: config.py
     static float F(string s) { return float.Parse(s, CultureInfo.InvariantCulture); }
     static Color Tint(string key) { var v = Environment.GetEnvironmentVariable(key).Split(','); return new Color(F(v[0]), F(v[1]), F(v[2]), 1); }
     static Mesh Model(string name)
@@ -36,7 +36,7 @@ public static unsafe class Lab
         var trees = Trees("Lab/Bake"); float T = (float)CanopyMesh.Tile; var cam = new GameObject("c").AddComponent<Camera>(); cam.orthographic = true; cam.orthographicSize = T / 2; cam.aspect = 1; cam.transform.position = new Vector3(T / 2, 200, T / 2); cam.transform.rotation = Quaternion.LookRotation(Vector3.down, Vector3.forward); cam.farClipPlane = 250; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.clear;
         for (int kind = 0; kind < 2; kind++)
         {
-            var q = new System.Random(7 + kind); var at = new List<Matrix4x4>(); int n = (int)(2400e-6 * T * T);
+            var q = new System.Random(7 + kind); var at = new List<Matrix4x4>(); int n = (int)(Density * T * T);
             for (int i = 0; i < n; i++) { var p = new Vector3((float)q.NextDouble() * T, 0, (float)q.NextDouble() * T); var r = Quaternion.Euler(0, (float)q.NextDouble() * 360, 0); var s = Size(kind, Grow(q));
                 for (int x = -1; x < 2; x++) for (int z = -1; z < 2; z++) { var w = p + new Vector3(x * T, 0, z * T); if (w.x > -40 && w.z > -40 && w.x < T + 40 && w.z < T + 40) at.Add(Matrix4x4.TRS(w, r, s)); } }
             foreach (var p in trees[kind][1]) p.mat.SetFloat("_Top", kind == 0 ? CanopyMesh.OakTop : CanopyMesh.PineTop); Draw(trees[kind][1], at, cam, false); Save(cam, 4096, 4096, dir + (kind == 0 ? "/broad.raw.png" : "/needle.raw.png"));
@@ -65,7 +65,7 @@ public static unsafe class Lab
                 loaded = v[0]; var b = File.ReadAllBytes(dir + "/" + v[0] + ".patch"); N = BitConverter.ToInt32(b, 0); step = BitConverter.ToSingle(b, 4); g = new float[N * N * 17]; Buffer.BlockCopy(b, 8, g, 0, g.Length * 4);
                 var q = new System.Random(1); for (int k = 0; k < 2; k++) { stand[k] = new List<Vector4>(); turn[k] = new List<Vector2>(); }
                 for (int j = 0; j < N - 1; j++) for (int i = 0; i < N - 1; i++) for (int e = 0; e < 5; e++)
-                { float x = (i - N / 2 + (float)q.NextDouble()) * step, z = (j - N / 2 + (float)q.NextDouble()) * step; float r = Grow(q), t = (float)q.NextDouble() * 360, u = (float)q.NextDouble(); if (q.NextDouble() < .81) for (int k = 0; k < 2; k++) if (Lerp2(x, z, 1 + 4 + k) > .5f) { stand[k].Add(new Vector4(x, Lerp2(x, z, 0), z, r)); turn[k].Add(new Vector2(t, u)); } }
+                { float x = (i - N / 2 + (float)q.NextDouble()) * step, z = (j - N / 2 + (float)q.NextDouble()) * step; float r = Grow(q), t = (float)q.NextDouble() * 360, u = (float)q.NextDouble(); if (q.NextDouble() < Density * step * step / 5) for (int k = 0; k < 2; k++) if (Lerp2(x, z, 1 + 4 + k) > .5f) { stand[k].Add(new Vector4(x, Lerp2(x, z, 0), z, r)); turn[k].Add(new Vector2(t, u)); } }
                 Debug.Log("LAB " + v[0] + ": " + stand[0].Count + " oaks, " + stand[1].Count + " pines");
             }
             float X = F(v[1]), Z = F(v[2]); var eye = new Vector3(X, Mathf.Max(0, Lerp2(X, Z, 0)) + F(v[3]), Z); cam.transform.position = eye; cam.transform.rotation = Quaternion.Euler(F(v[5]), F(v[4]), 0); cam.fieldOfView = F(v[6]); sun.transform.rotation = Quaternion.Euler(35, v.Length > 7 ? F(v[7]) : 270, 0);
