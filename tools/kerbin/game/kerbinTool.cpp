@@ -21,7 +21,8 @@ int main(int argc, char** v) {
     if (cmd == "points") {
         FILE* f = fopen(v[3], "rb"); fseek(f, 0, SEEK_END); size_t n = ftell(f) / 24; rewind(f); std::vector<double> d(3 * n), h(n); std::vector<float> c(4 * n), p(PLANTS * n); if (fread(d.data(), 24, n, f) != n) return 1; fclose(f); float far = argc > 5 ? atof(v[5]) : 0;
         #pragma omp parallel for schedule(dynamic, 16)
-        for (size_t i = 0; i < n; i += QUAD) ground(map, &d[3 * i], (int)std::min((size_t)QUAD, n - i), far, &h[i], &c[4 * i], &p[PLANTS * i]);
+        for (size_t i = 0; i < n; i += QUAD) { size_t m = std::min((size_t)QUAD, n - i); double wide = 0; for (size_t k = i; k < i + m; k++) for (int e = 0; e < 3; e++) wide = std::max(wide, fabs(d[3 * k + e] - d[3 * i + e]));
+            size_t s = wide > .6 ? 1 : m; for (size_t k = i; k < i + m; k += s) ground(map, &d[3 * k], (int)s, far, &h[k], &c[4 * k], &p[PLANTS * k]); }       // points strewn over the globe one by one: places are floats from the middle of a block
         f = fopen(v[4], "wb"); fwrite(h.data(), 8, n, f); fwrite(c.data(), 16, n, f); fwrite(p.data(), 4 * PLANTS, n, f); fclose(f);
     } else if (cmd == "orbit") {       // pixel (x, y): longitude 90 - 360 x / W, latitude 180 y / H - 90 (south first), as Kittopia and MiniBake have it
         int W = atoi(v[4]), H = W / 2, s = atoi(v[5]), per = QUAD / (s * s); std::vector<float> h((size_t)W * H); std::vector<uint8_t> c((size_t)W * H * 4);

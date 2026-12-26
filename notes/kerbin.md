@@ -272,18 +272,32 @@ tools/farm/kerbinDlss.py OUT KM NORTH_KM [CASE..]          # the same view with 
 - With the noise gone the density formula showed its error (1604 trees/km2 for 1300): area of a finest quad and triangles per quad corrected. Measured now: 85 % of 1300 x the wood's share of each tile, sizes as the lab draws them.
 - Proof: `tools/farm/kerbinHoles.py`, tiles with wood but no trees nearer than 2.2 km, in 8 s of flight before and 6 s after: 200 m/s 1546 of 8792 -> 0 of 6033, 400 m/s 4084 of 11816 -> 0 of 8652, 480 m/s 4724 of 11441 -> 0 of 9081, 700 m/s 5553 of 9093 -> 0 of 7608;
   0 up to 2.75 km too, at 400 m/s. Slowest frame 17 ms before and after (1600x900, 60 fps cap). `KerbinProbe.stand` counts trees against the map.
-- BurstPQS has a speed limit of its own (above 500 m/s no new finest quads, and Parallax puts our trees on no others). The probe at 700 m/s still got level 12 everywhere; if woods vanish only when very fast, look there.
+- BurstPQS has a speed limit of its own (above 500 m/s no new finest quads, and Parallax puts our trees on no others). Confirmed later, see "Faster ground", last point.
 
 ### Grey ground between crowns, canopy on rock (2026-12-25)
 - User, from 4 km straight down: "why is the in between ground grey?"; "your canopy will draw trees on rocks ... parallax just says nope". Three causes:
 - **Painted floor:** the canopy's lowest layer was solid, in the pictures' dark filler colour. Since the woods were thinned, 44 % of an oak wood and 59 % of a needle wood is gap. Now the lowest layer is cut too (`Floor` .06 in `CanopyMesh.cs`): gaps show the real ground. Filler `mean * .9` (was .6), because far mip levels blend it in.
 - **Sky reflection:** the canopy used Unity's Standard shading, whose fixed 4 % reflection of a blue sky is more than dark needles have of their own: teal crowns. Parallax's trees have none; now neither (`StandardSpecular`, 0). The lab cannot show this: it has no such sky.
 - **Slope:** Parallax drops trees where it paints rock (`_SteepPower 8`, `_SteepContrast 4.5`, `_SteepMidpoint .731`: thinning from 14 deg, none from 21). Our map allowed woods up to 32 to 40 deg. `soil()` in `kerbinMap.h` now holds that rule for trees, canopy, ground tint and orbit map, and Parallax's own is off for oak and pine (`steepPower = 0`).
-  - `b.slope` was not good enough for it (20 % of ground at 21 to 31 deg stayed wooded): it leaves out how weights and masks change from place to place. `steepness()` measures the finished ground from three more heights 38 m round each point, the same on every mesh level.
+  - `b.slope` was not good enough for it (20 % of ground at 21 to 31 deg stayed wooded): the recipes' own gradient ignores how a gully bends as it branches (see "Faster ground"). `steepness()` measures the finished ground from three more heights 38 m round each point, the same on every mesh level.
   - Wooded share by true slope, before -> after: 0.25-0.32 43 -> 35 %, 0.32-0.39 49 -> 17 %, over 0.39 58 -> 0 %. Woods cover 26 % of the land 12 deg round the equator west of the space center (was 30).
 - Proof, same view from 3.3 km, single trees drawn out to 6 km against the canopy (`KerbinProbe.far canopy=0 range=6000`): mean colour 69,85,69 and 67,86,69; darkest fifth 39,61,56 and 39,63,58 (50,68,65 with the reflection). `logs/kerbinGame/rocks/far_sheet.png`.
   400 m/s over the steep woods 135 km west, 39 km north: 0 of 35809 wooded tiles without trees, slowest frame 17 ms. Trees standing against the map there 94 %, among cliffs 77 %.
-- Cost: a vertex takes about 1450 ns instead of 650 (`testDll.py`), on Burst's worker threads.
+- Cost: a vertex took about 1450 ns instead of 650 (`testDll.py`), on Burst's worker threads. Cured the same day, next section.
+
+### Faster ground (2026-12-25)
+- User: "do the tree only slope calculation. also look through your noise algorithms to see if you could speed them up. or maybe the algorithm could calculate slope directly".
+- The real DLL under Wine, one thread, quads with land: 1085 -> **352 ns a vertex** (397 before there was a slope rule); height alone 247 -> 99. `testDll.py`, all mesh levels, 8 threads: 1450 -> 376. Same ground: heights within 9 mm, colour within .0015, 57 of 77,000 tree points differ.
+  1. **Slope only where something would grow** (`grow` in `look()`).
+  2. **Each noise only where it can change the result** (`Pick`, `layer`): no heather in a desert, no rock noise on a meadow. Needed points are packed together and filled up to a multiple of 8.
+  3. **Noise in floats from the middle of the tile** (`At` in `erosionNoise.h`) instead of doubles from the planet's centre: 8 points an instruction, not 4. Same lattice, same terrain. Seams 0.5 mm at levels 12 to 10, 26 mm at level 2, whose points lie 50 km apart.
+  4. **Five of the nine biome recipes were not vectorised at all** by clang; now all are. How to check: comment in `build.sh`. Only the Windows target tells: for Linux clang fails on them, so timings of a Linux build mean nothing.
+  5. **Map lookup:** some 70 integer divisions a point for wrapping at the map's edge; now only at the edge (`patch`).
+- **Slope straight from the noise does not work:** against the true slope its correlation is .88, inside one biome as well. The recipes leave out how a gully's direction changes along it; exact needs second derivatives in every octave, dearer than the extra heights. (An earlier note blamed the blending of biomes: wrong.)
+- Two extra heights plus the middle one instead of three: 17 % faster, but .97 against .99 to the mesh, and 5000 tree points move. Not taken.
+- The Mun and the offline tools use the old path (`D3`): same machine code as before.
+- **Open: above 500 m/s woods still vanish near the camera.** 700 m/s from a fresh start, old and new DLL alike: 1533 of 10393 wooded tiles nearer than 2.2 km at level 11, without trees. BurstPQS makes no level 12 tiles at that speed.
+  The "0 at 700 m/s" above came from tiles left over from slower passes: `kerbinHoles.py` must start fresh (no `KEEP`, that speed alone). 400 m/s was clean from a fresh start.
 
 ### Traps
 - **One photo in motion proves nothing**: the smear differs from frame to frame, and twice a broken fix looked good. Read the numbers (`KerbinProbe.grab`), or take four photos of each, alternating.

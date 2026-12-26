@@ -30,6 +30,7 @@ ERO_FN float clamp01(float x) { x = x > 0 ? x : 0; return x < 1 ? x : 1; }
 ERO_FN float mix(float a, float b, float t) { return a + (b - a) * t; }
 ERO_FN float smooth(float a, float b, float x) { float t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }
 struct D3 { double x, y, z; };
+struct At { float x, y, z; D3 o; };                // a point as metres from an origin nearby: the same lattice and the same terrain as for D3, in floats alone (8 points an instruction, not 4). Exact to 1e-7 of the distance to o
 struct H4 { float h; V3 g; };                       // height (m) and its gradient (m/m), tangent to the sphere
 
 ERO_FN uint32_t hash3(int x, int y, int z, uint32_t seed) {
@@ -66,8 +67,25 @@ ERO_FN Cell cell(D3 p, float invL, uint32_t seed) {
     c.h[2] = hash3(i + i2, j + j2, k + k2, seed); c.h[3] = hash3(i + 1, j + 1, k + 1, seed);
     return c;
 }
+ERO_FN Cell cell(At p, float invL, uint32_t seed) {
+    // in the skewed lattice (u = x + sum / 3, back: x = u - sum of u / 6) the origin splits into a whole cell and a rest; both are the same for all points, so a loop works them out once
+    double ox = p.o.x * invL, oy = p.o.y * invL, oz = p.o.z * invL, os = (ox + oy + oz) * (1.0 / 3), u = std::floor(ox + os), v = std::floor(oy + os), w = std::floor(oz + os);
+    float X = p.x * invL, Y = p.y * invL, Z = p.z * invL, s = (X + Y + Z) * (1.f / 3); X += (float)(ox + os - u) + s; Y += (float)(oy + os - v) + s; Z += (float)(oz + os - w) + s;
+    float fi = floorf(X), fj = floorf(Y), fk = floorf(Z); X -= fi; Y -= fj; Z -= fk; float t = (X + Y + Z) * (1.f / 6);
+    uint32_t xy = -(uint32_t)(X >= Y), yz = -(uint32_t)(Y >= Z), xz = -(uint32_t)(X >= Z), i1 = xy & xz, j1 = ~xy & yz, k1 = ~xz & ~yz, i2 = xy | xz, j2 = ~xy | yz, k2 = ~(xz & yz);      // all ones or all zeros
+    X -= t; Y -= t; Z -= t; const float G = 1.f / 6; Cell c;
+    c.d[0] = {X, Y, Z};
+    c.d[1] = {X + G + (float)(int)i1, Y + G + (float)(int)j1, Z + G + (float)(int)k1};
+    c.d[2] = {X + 2 * G + (float)(int)i2, Y + 2 * G + (float)(int)j2, Z + 2 * G + (float)(int)k2};
+    c.d[3] = {X - 0.5f, Y - 0.5f, Z - 0.5f};
+    // hash3 of the four corners, with the coordinates multiplied once
+    const uint32_t A = 73856093u, B = 19349663u, C = 83492791u; uint32_t S = seed * 2654435761u, a = ((uint32_t)(int)u + (uint32_t)(int)fi) * A, b = ((uint32_t)(int)v + (uint32_t)(int)fj) * B, d = ((uint32_t)(int)w + (uint32_t)(int)fk) * C;
+    auto mixed = [](uint32_t h) { h ^= h >> 15; h *= 0x7feb352du; h ^= h >> 14; h *= 0x846ca68bu; h ^= h >> 16; return h; };
+    c.h[0] = mixed(a ^ b ^ d ^ S); c.h[1] = mixed((a + (i1 & A)) ^ (b + (j1 & B)) ^ (d + (k1 & C)) ^ S); c.h[2] = mixed((a + (i2 & A)) ^ (b + (j2 & B)) ^ (d + (k2 & C)) ^ S); c.h[3] = mixed((a + A) ^ (b + B) ^ (d + C) ^ S);
+    return c;
+}
 // gradient noise, about -1..1, with its gradient per metre
-ERO_FN H4 noise(D3 p, float L, uint32_t seed) {
+template<class P = D3> ERO_FN H4 noise(P p, float L, uint32_t seed) {
     Cell c = cell(p, 1 / L, seed);
     float v = 0; V3 g{0, 0, 0};
     ERO_UNROLL for (int n = 0; n < 4; n++) {
@@ -84,7 +102,7 @@ ERO_FN H4 noise(D3 p, float L, uint32_t seed) {
 // which is what makes them fork and join instead of fading.
 struct Phase { float c, s, m; };
 static const float STRIPES = 1.5f;                  // waves per lattice unit: more = longer, more parallel stripes
-ERO_FN Phase stripes(D3 p, float L, V3 across, uint32_t seed) {
+template<class P = D3> ERO_FN Phase stripes(P p, float L, V3 across, uint32_t seed) {
     Cell c = cell(p, 1 / (L * STRIPES), seed);
     float C = 0, S = 0, W = 0;
     ERO_UNROLL for (int n = 0; n < 4; n++) {
@@ -105,7 +123,7 @@ struct Gully {
     float cap;       // slope beyond which gullies grow no deeper
     float mask;      // 0..1: keep small gullies off the crests and floors of larger ones
 };
-ERO_FN H4 gullies(D3 p, V3 n, H4 H, const Gully& G, uint32_t seed, float amount = 1) {
+template<class P = D3> ERO_FN H4 gullies(P p, V3 n, H4 H, const Gully& G, uint32_t seed, float amount = 1) {
     float L = G.L, a = G.depth * G.L * 0.32f * amount, m = 1;
     ERO_UNROLL for (int o = 0; o < G.oct; o++) {
         float gm = len(H.g);
@@ -125,7 +143,7 @@ ERO_FN H4 gullies(D3 p, V3 n, H4 H, const Gully& G, uint32_t seed, float amount 
 ERO_FN H4 add(H4 a, H4 b, float k) { return {a.h + b.h * k, a.g + b.g * k}; }
 ERO_FN H4 flat(H4 a, V3 n) { a.g = a.g - n * dot(a.g, n); return a; }
 // asymmetric waves (dunes, sastrugi): 'wind' = unit vector downwind, 'lee' = share of a wave taken by the steep downwind side
-ERO_FN H4 waves(D3 p, H4 H, V3 wind, float L, float height, float lee, uint32_t seed) {
+template<class P = D3> ERO_FN H4 waves(P p, H4 H, V3 wind, float L, float height, float lee, uint32_t seed) {
     Phase f = stripes(p, L, wind, seed);
     float t = turn(f.s, f.c);
     float up = t / (1 - lee), dn = (1 - t) / lee, x = std::min(up, dn);

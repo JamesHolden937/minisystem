@@ -4,6 +4,7 @@
 set -e
 cd "$(dirname "$(readlink -f "$0")")"
 R=${OUT:-../../../GameData/MiniSystem}; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; mkdir -p $R/PluginData/Kerbin $R/Plugins
+# All loops marked ERO_IVDEP must run 8 points an instruction. To see: add -Rpass-missed=loop-vectorize and drop -Wno-pass-failed. Only this Windows target tells: for Linux clang leaves the noise one point at a time
 clang++ --target=x86_64-pc-windows-msvc -O3 -march=x86-64-v3 -ffast-math -fno-finite-math-only -std=c++17 -Wno-pass-failed -nostdinc -ffreestanding -Ishim -c -o $T/g.obj kerbinGround.cpp
 lld-link /dll /nodefaultlib /entry:_DllMainCRTStartup /out:$T/kerbinGround.dll $T/g.obj; cp --remove-destination $T/kerbinGround.dll $R/PluginData/Kerbin/
 M=~/kspfarm/stockref/KSP_x64_Data/Managed; G=~/KSP-Retooled/GameData; U="-r:$M/Assembly-CSharp.dll -r:$M/UnityEngine.dll -r:$M/UnityEngine.CoreModule.dll"
