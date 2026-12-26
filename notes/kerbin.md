@@ -265,6 +265,15 @@ tools/farm/kerbinDlss.py OUT KM NORTH_KM [CASE..]          # the same view with 
   still. `MiniSystemPlanetMotion.dll` writes the motion of everything solid, except inside a box round each craft, from the depth and the planet's movement. Not only Kerbin: every body with scatters.
   - Proof: `KerbinProbe.grab` reads the motion DLSS is given. Off: 31 % of the right half (the wood) at zero while the ground beside it moves. On: ground within .07 px of Unity's own, trees with it. Four photos each at 200 m/s: near trees 8.0 -> 11.2, middle 6.3 -> 7.5 in fine contrast.
 
+### Woods that vanished on approach (2026-12-25)
+- User, flying at about 400 m/s: "some of the canopy trees just disappear as I got close". **Not speed**: standing still a quarter of the wooded tiles near the camera held no trees either.
+- Parallax's own noise still ran after our map had spoken: `cutoffScale` .9 left out five trees of six, and all of them on many tiles. The canopy shows every wood of the map, so those woods ended where it gives way (2.2 to 2.75 km).
+  Now 0 for oak and pine (`CANOPY` in `config.py`). It still thins palms and baobabs, which have no canopy; their numbers in `TREES` were set by eye with it.
+- With the noise gone the density formula showed its error (1604 trees/km2 for 1300): area of a finest quad and triangles per quad corrected. Measured now: 85 % of 1300 x the wood's share of each tile, sizes as the lab draws them.
+- Proof: `tools/farm/kerbinHoles.py`, tiles with wood but no trees nearer than 2.2 km, in 8 s of flight before and 6 s after: 200 m/s 1546 of 8792 -> 0 of 6033, 400 m/s 4084 of 11816 -> 0 of 8652, 480 m/s 4724 of 11441 -> 0 of 9081, 700 m/s 5553 of 9093 -> 0 of 7608;
+  0 up to 2.75 km too, at 400 m/s. Slowest frame 17 ms before and after (1600x900, 60 fps cap). `KerbinProbe.stand` counts trees against the map.
+- BurstPQS has a speed limit of its own (above 500 m/s no new finest quads, and Parallax puts our trees on no others). The probe at 700 m/s still got level 12 everywhere; if woods vanish only when very fast, look there.
+
 ### Traps
 - **One photo in motion proves nothing**: the smear differs from frame to frame, and twice a broken fix looked good. Read the numbers (`KerbinProbe.grab`), or take four photos of each, alternating.
 - Unity draws upside down into textures (`_ProjectionParams.x` = -1): a full-screen pass that rebuilds positions from depth must turn y. A craft in the middle of the picture hides the mistake.

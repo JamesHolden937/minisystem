@@ -3,7 +3,14 @@
 Design, commands and traps: `CLAUDE.md`. Visual layers: `notes/visuals.md`. Our own planets: `notes/procPlanets.md`. The long history up to 2026-12-20 (every
 earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
-**Next step: the user's second look at Kerbin in the live game (greens, spots, woods, sharp trees in flight).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun.
+**Next step: the user's next look at Kerbin in the live game (woods that stay, greens, spots, sharp trees in flight).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun.
+
+## 2026-12-25 night: canopy trees vanished on approach -- fixed, installed in the live game; not looked at by the user yet
+- User: "flying around at around 400m/s ... some of the canopy trees just disappear as I got close". Cause: Parallax's own noise left out five of six trees; now off for oak and pine. Numbers, proof: `notes/kerbin.md`, "Woods that vanished on approach".
+- **Near woods are now as full as the canopy always showed them, about six times the trees standing before.** If the user finds them too dense: `DENSITY` in `config.py`, then `lab.sh bake` and `canopy/build.sh`.
+- Pictures: `logs/kerbinGame/holes/sheet.png` (before, after, after). Undo: `backups/kerbin-before-trees/MiniSystemKerbin.cfg`; saves from before beside it.
+- **Not checked:** frame cost at 4K with the added trees; tree colliders in a landing or low flight through woods; other places than 40 km west of the space center.
+- User also asked to look at **Mirage** (ballisticfox's streamed virtual-texture terrain for Sol): closed beta, no public source or download found. Its tiles hold ready-made height, colour and normals; our ground is computed. Nothing to use yet.
 
 ## 2026-12-25 late: the user's first flight over Kerbin, four fixes -- installed in the live game; not looked at yet
 - User: "kerbin's grass is an odd green, reference stock for a more balanced color. also the meadows west of KSC have a bunch of yellow and grey spots on them. also do the forests need to be so dense? also DLSS really blurs the canopies and billboard trees".

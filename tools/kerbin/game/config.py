@@ -2,12 +2,13 @@
 import os, re
 import numpy as np
 LEVEL, WAS = 12, 10                      # terrain mesh: 12 = a point every 38 m on Kerbin; stock's preset gives 10 (153 m). Parallax sets its plants per finest quad
-KM2 = (2 * np.pi * 1500 / 4 / 2 ** LEVEL) ** 2          # area of a finest quad
+KM2 = (2 * 1500 / 2 ** LEVEL) ** 2       # area of a finest quad in the middle of a cube's face; Parallax thins the plants of the smaller ones towards its corners itself
 RANGE = 3300                             # trees stand this far and thin out over the last fifth; KerbinGround.cs: Canopy takes over from there
 SRC = os.path.expanduser("~/KSP-Retooled/GameData/Parallax_StockScatterTextures/Configs/Kerbin.cfg")
 # trees per km2 in a closed wood, height range, steps: full trees to a, simple ones to b, then flat pictures
 DENSITY = 1300                           # 2400 close the canopy; the user found that too dense (2026-12-25). The canopy's pictures are photographed at this density: lab.sh bake, canopy/build.sh
-TREES = {"OakTree": (DENSITY, 3, 9000), "PineTree": (DENSITY, 3, 9000), "PalmTree": (500, 1.5, 40), "BaobabTreeTrunk": (45, 6, 3000)}
+TREES = {"OakTree": (DENSITY, 3, 9000), "PineTree": (DENSITY, 3, 9000), "PalmTree": (617, 1.5, 40), "BaobabTreeTrunk": (55.5, 6, 3000)}
+CANOPY = "OakTree", "PineTree"           # the canopy shows these in every wood of our map, so all of them must stand: Parallax's own noise (cutoffScale .9) would leave out five of six, and whole tiles. It still thins palms and baobabs
 STEPS = 120, 800
 BLADES = {"KerbinGrass": "1.2,1.25,1.1,1", "KerbinGrassTall": "1.25,1.3,1.15,1"}         # blades take the ground's colour times this; Parallax's own 1.3,1.4,1 and 1.5,1.5,1.2 turn them yellow
 LOW = {"KerbinGrass": 3.5, "KerbinGrassTall": 4.5, "KerbinDryGrass": 5, "KerbinFern": 6, "Daisy": 5, "Roses": 5, "KerbinShrub": 6}       # stock's beaches end at 50 m, ours at 5
@@ -134,11 +135,11 @@ def scatters():
     for part in re.split(r"\n\s*(?=(?:Shared)?Scatter\s*\n\s*\{)", text)[1:]:
         shared = part.startswith("Shared"); name = re.search(r"\n\s*name = (\S+)", part)[1]; parent = re.search(r"parentName = (\S+)", part); kind = parent[1] if parent else name; L = []
         if kind in TREES:
-            dens, lo, hi = TREES[kind]; per = dens * KM2 / 196; pop = max(1, int(np.ceil(per / .95)))
+            dens, lo, hi = TREES[kind]; per = dens * KM2 / 392; pop = max(1, int(np.ceil(per / .95)))
             room = [int(v) for v in (dens * np.pi * (STEPS[0] / 1e3) ** 2 * 1.2 + 200, dens * np.pi * (STEPS[1] / 1e3) ** 2 + 500, dens * np.pi * (RANGE / 1e3) ** 2)]
             L += ["@Optimizations", "{", *(f"    %maxRenderableObjectsLOD{i} = {v}" for i, v in enumerate(room)), "}"]
             if name in LEAVES: L += ["@Material", "{", f"    %_Color = {LEAVES[name][0]}", "}", "@Distribution", "{", "    @LODs", "    {", "        @LOD,1", "        {", "            @MaterialOverride", "            {", f"                %_Color = {LEAVES[name][1]}", "            }", "        }", "    }", "}"]
-            if not shared: L = ["%useCraftPositionForDistanceCulling = False        // the canopy begins at a distance from the camera", *L, "@Distribution", "{", f"    %spawnChance = {per / pop:.4f}", f"    %range = {RANGE}", f"    %populationMultiplier = {pop}", "    %altitudeFadeRange = 1", f"    %minAltitude = {lo}", f"    %maxAltitude = {hi}",
+            if not shared: L = ["%useCraftPositionForDistanceCulling = False        // the canopy begins at a distance from the camera", *L, "@Distribution", "{", f"    %spawnChance = {per / pop:.4f}", *(["    %cutoffScale = 0"] if name in CANOPY else []), f"    %range = {RANGE}", f"    %populationMultiplier = {pop}", "    %altitudeFadeRange = 1", f"    %minAltitude = {lo}", f"    %maxAltitude = {hi}",
                     "    @LODs", "    {", *(f"        @LOD,{i}\n{ind}        {{\n{ind}            %range = {v}\n" + (f"{ind}            @Material\n{ind}            {{\n{ind}                %_Color = {FAR[name]}\n{ind}            }}\n" if i == 1 and name in FAR else "") + f"{ind}        }}" for i, v in enumerate(STEPS)), "    }", "    !BiomeBlacklist {}", "    BiomeBlacklist        // our own map says where they stand (KerbinTrees.cs)", "    {", "        name = None", "    }", "}"]
         elif not shared:
             pop, chance = (float(re.search(rf"\n\s*{k} = (\S+)", part)[1]) for k in ("populationMultiplier", "spawnChance")); per = pop * chance / 4 ** (LEVEL - WAS); new = max(1, int(np.ceil(per - 1e-9)))

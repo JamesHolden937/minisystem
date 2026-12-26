@@ -7,7 +7,7 @@ import math, os, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); INST = os.environ.get("INSTANCE", "kscale1")
 if __name__ == "__main__" and sys.argv[1] == "build":
     M, P = os.path.expanduser("~/kspfarm/stockref/KSP_x64_Data/Managed"), os.path.expanduser("~/KSP-Retooled/GameData/ParallaxContinued/Plugins/ParallaxContinued.dll"); D = os.path.expanduser(f"~/kspfarm/minisystem/{INST}/GameData/FarmAgent/Plugins")
-    sys.exit(subprocess.run(["csc", "-nologo", "-target:library", "-optimize+", "-langversion:8", "-nowarn:1701,1702", f"-out:{D}/KerbinProbe.dll", *[f"-r:{M}/{x}.dll" for x in ("Assembly-CSharp", "UnityEngine", "UnityEngine.CoreModule")], f"-r:{P}", f"{HERE}/KerbinProbe.cs"]).returncode)
+    sys.exit(subprocess.run(["csc", "-nologo", "-target:library", "-optimize+", "-unsafe", "-langversion:8", "-nowarn:1701,1702", f"-out:{D}/KerbinProbe.dll", *[f"-r:{M}/{x}.dll" for x in ("Assembly-CSharp", "UnityEngine", "UnityEngine.CoreModule")], f"-r:{P}", f"-r:{HERE}/../../GameData/MiniSystem/Plugins/MiniSystemKerbinGround.dll", f"{HERE}/KerbinProbe.cs"]).returncode)
 import munTour as mt
 R = float(os.environ.get("RADIUS", 1.5e6)); HOME = (-.0972, -74.5577); HEIGHT = float(os.environ.get("HEIGHT", 250)); SHOTS = [(t, *map(float, r)) for t, *r in (s.split(":") for s in os.environ.get("VIEWS", "down:50:60:270").split(","))]
 

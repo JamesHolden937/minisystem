@@ -6,6 +6,9 @@
 //   KerbinProbe.grab file=/abs/x frames=8  the motion and depth that DLSS or TAA is given, frame by frame: x.0.motion .. (float RG, y as in the texture) and x.0.depth (float); prints their size
 //   KerbinProbe.world                      metres a frame that planet, nearest terrain quad, camera and craft move in Unity's world, over 40 frames
 //   KerbinProbe.trees                      mip bias, filter and size of the pictures on trees and canopy, how many trees are drawn
+//   KerbinProbe.cover secs=20 range=2200   frame by frame: terrain quads with wood in view and nearer than that (the canopy has given way there), and how many of them carry no trees: holes in the woods
+//   KerbinProbe.regrow range=2200          the holes that cover counts: what each quad still carries; then Parallax places oak and pine there again, and it says how many holes that closes
+//   KerbinProbe.stand range=2200 cutoff= steep=     places oak and pine again with these filters of Parallax's (noise cutoff, steepPower; empty = leave) and counts the trees against what our map wants
 //   KerbinProbe.hop lat=-.1 lon=-75 height=250 speed=0 heading=270     puts the craft there and holds it that high above the ground, moving at that speed; height=0 lets go
 // Built into the instance's GameData/FarmAgent/Plugins (kerbinWest.py build).
 using System;
@@ -26,7 +29,7 @@ public class KerbinProbe : MonoBehaviour
         DontDestroyOnLoad(gameObject);
         var all = AppDomain.CurrentDomain.GetData("FarmAgent.commands") as Dictionary<string, Func<Dictionary<string, string>, string>>;
         if (all == null) AppDomain.CurrentDomain.SetData("FarmAgent.commands", all = new Dictionary<string, Func<Dictionary<string, string>, string>>());
-        all["KerbinProbe.aa"] = AA; all["KerbinProbe.motion"] = a => { canopy = Text(a, "canopy"); return "canopy=" + canopy; }; all["KerbinProbe.colour"] = Colour; all["KerbinProbe.trees"] = Trees; all["KerbinProbe.hop"] = Hop; all["KerbinProbe.world"] = World; all["KerbinProbe.grab"] = Grab;
+        all["KerbinProbe.aa"] = AA; all["KerbinProbe.motion"] = a => { canopy = Text(a, "canopy"); return "canopy=" + canopy; }; all["KerbinProbe.colour"] = Colour; all["KerbinProbe.trees"] = Trees; all["KerbinProbe.hop"] = Hop; all["KerbinProbe.world"] = World; all["KerbinProbe.grab"] = Grab; all["KerbinProbe.cover"] = Cover; all["KerbinProbe.regrow"] = Regrow; all["KerbinProbe.stand"] = Stand;
         all["KerbinProbe.planet"] = a => { var t = AppDomain.CurrentDomain.GetAssemblies().Select(x => x.GetType("MiniSystem.PlanetMotion")).First(x => x != null); t.GetField("On").SetValue(null, Num(a, "on", 1) > 0); t.GetField("Debug_").SetValue(null, Num(a, "debug", 0) > 0); return "on=" + t.GetField("On").GetValue(null); };
     }
     double height, speed, heading; bool moving; Vector3d spot;       // spot: direction from the planet's middle, in the planet's own frame
@@ -73,6 +76,67 @@ public class KerbinProbe : MonoBehaviour
         if (seen == 0) { var all = new List<PQ>(); foreach (PQ q in v.mainBody.pqsController.quads) Collect(q, all); near = all.OrderBy(q => (q.transform.position - v.transform.position).sqrMagnitude).First(); track = "planet quad camera craft; krakensbane " + Krakensbane.GetFrameVelocity().magnitude.ToString("F0", C) + "\n"; }
         else track += string.Format(C, "{0:F3} {1:F3} {2:F3} {3:F3}\n", (planet - planet0).magnitude, (near.transform.position - quad0).magnitude, (eye - eye0).magnitude, (v.transform.position - craft0).magnitude);
         planet0 = planet; quad0 = near.transform.position; eye0 = eye; craft0 = v.transform.position; if (seen++ < 20) return null; seen = 0; return track;
+    }
+    float coverEnd; int frames, holed, quads, bare, worst; double slowest; readonly SortedDictionary<string, int> kindsOfHole = new SortedDictionary<string, int>(); readonly Dictionary<int, int> levels = new Dictionary<int, int>(); readonly Dictionary<PQ, int> open = new Dictionary<PQ, int>(); int longest;
+    unsafe string Cover(Dictionary<string, string> a)
+    {
+        var v = FlightGlobals.ActiveVessel; var pqs = v.mainBody.pqsController; float range = Num(a, "range", 2200);
+        if (coverEnd == 0) { coverEnd = Time.time + Num(a, "secs", 20); frames = holed = quads = bare = worst = longest = 0; slowest = 0; kindsOfHole.Clear(); levels.Clear(); open.Clear(); }
+        var all = new List<PQ>(); foreach (PQ q in pqs.quads) Collect(q, all); Vector3 eye = FlightCamera.fetch.mainCamera.transform.position; int now = 0; var seen = new HashSet<PQ>();
+        foreach (var q in all)
+        {
+            float far = (q.transform.position - eye).magnitude, wide = (float)(Math.PI / 2 * pqs.radius / Math.Pow(2, q.subdivision)); if (!q.isVisible || !q.meshRenderer.isVisible || far > range) continue;
+            float* p = MiniSystem.KerbinPlants.Of(q); int wood = 0; if (p != null) for (int i = 0; i < MiniSystem.KerbinPlants.Count; i++) if (Math.Max(p[i * MiniSystem.KerbinPlants.Values + MiniSystem.KerbinPlants.Oak], p[i * MiniSystem.KerbinPlants.Values + MiniSystem.KerbinPlants.Pine]) > .5f) wood++;
+            if (p != null && wood < 30) continue; int n; levels.TryGetValue(q.subdivision, out n); levels[q.subdivision] = n + 1; quads++;
+            Parallax.ScatterSystemQuadData d; bool trees = Parallax.ScatterComponent.scatterQuadData.TryGetValue(q, out d) && d.quadScatters.Any(x => !x.cleaned && (x.scatter.scatterName == "Kerbin-OakTree" || x.scatter.scatterName == "Kerbin-PineTree"));
+            if (trees) continue; now++; bare++; seen.Add(q); open.TryGetValue(q, out n); open[q] = n + 1; longest = Math.Max(longest, n + 1);
+            string k = "L" + q.subdivision + (p == null ? ",noplants" : "") + (d == null ? ",noquad" : ",scatters" + d.quadScatters.Count) + "," + (int)(far / 500) * 500 + "m"; kindsOfHole.TryGetValue(k, out n); kindsOfHole[k] = n + 1;
+        }
+        foreach (var q in open.Keys.ToList()) if (!seen.Contains(q)) open.Remove(q);
+        frames++; if (now > 0) holed++; worst = Math.Max(worst, now); slowest = Math.Max(slowest, Time.unscaledDeltaTime);
+        if (Time.time < coverEnd) return null; coverEnd = 0;
+        return string.Format(C, "frames={0} withHoles={1} woodQuads={2} bare={3} worstFrame={4} longestHole={5}frames slowest={6:F0}ms speed={7:F0} maxLevel={8}\nlevels {9}\nholes {10}", frames, holed, quads, bare, worst, longest, slowest * 1000, v.srfSpeed, pqs.maxLevel, string.Join(" ", levels.OrderBy(x => x.Key).Select(x => "L" + x.Key + "=" + x.Value).ToArray()), string.Join(" ", kindsOfHole.Select(x => x.Key + "=" + x.Value).ToArray()));
+    }
+    List<Parallax.ScatterSystemQuadData> patient; int since; string before;
+    static bool Tree(Parallax.ScatterData x) { return x.scatter.scatterName == "Kerbin-OakTree" || x.scatter.scatterName == "Kerbin-PineTree"; }
+    static int Real(Parallax.ScatterData x) { return (int)typeof(Parallax.ScatterData).GetField("realCount", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(x); }
+    unsafe string Regrow(Dictionary<string, string> a)
+    {
+        var pqs = FlightGlobals.ActiveVessel.mainBody.pqsController;
+        if (patient == null)
+        {
+            var all = new List<PQ>(); foreach (PQ q in pqs.quads) Collect(q, all); Vector3 eye = FlightCamera.fetch.mainCamera.transform.position; patient = new List<Parallax.ScatterSystemQuadData>(); since = 0; before = "";
+            foreach (var q in all)
+            {
+                if (!q.isVisible || !q.meshRenderer.isVisible || (q.transform.position - eye).magnitude > Num(a, "range", 2200)) continue; float* p = MiniSystem.KerbinPlants.Of(q); if (p == null) continue; int oak = 0, pine = 0;
+                for (int i = 0; i < 225; i++) { if (p[i * 12] > .5f) oak++; if (p[i * 12 + 1] > .5f) pine++; } if (oak + pine < 30) continue;
+                Parallax.ScatterSystemQuadData d; if (!Parallax.ScatterComponent.scatterQuadData.TryGetValue(q, out d) || d.quadScatters.Any(x => !x.cleaned && Tree(x))) continue; patient.Add(d);
+                var uv = Parallax.PQSMod_Parallax.quadPlanetUVs[q]; if (patient.Count <= 6) before += string.Format(C, "\n{0:F0}m oak{1} pine{2} allowed{3} vert{4:F0}..{5:F0} colour{6} normal{7:F2}: ", (q.transform.position - eye).magnitude, oak, pine, uv.Count(x => x.z > .5f), q.meshVertMin, q.meshVertMax, q.mesh.colors.Length, d.normals.Average(n => n.magnitude)) + string.Join(" ", d.quadScatters.Select(x => x.scatter.scatterName.Replace("Kerbin-", "") + (x.paused ? "(paused)" : x.cleaned ? "(cleaned)" : ":" + Real(x))).ToArray());
+            }
+            var trees = Parallax.ConfigLoader.parallaxScatterBodies[pqs.name].fastScatters.Where(x => x.scatterName == "Kerbin-OakTree" || x.scatterName == "Kerbin-PineTree").ToArray(); foreach (var d in patient) d.ReinitializeScatters(trees); return null;
+        }
+        if (since++ < 20) return null; var done = patient; patient = null;
+        return "holes=" + done.Count + " closed=" + done.Count(d => d.quadScatters.Any(x => Tree(x) && !x.cleaned && Real(x) > 0)) + " trees=" + done.Sum(d => d.quadScatters.Where(Tree).Sum(x => Real(x))) + before;
+    }
+    unsafe string Stand(Dictionary<string, string> a)
+    {
+        var pqs = FlightGlobals.ActiveVessel.mainBody.pqsController; var trees = Parallax.ConfigLoader.parallaxScatterBodies[pqs.name].fastScatters.Where(x => x.scatterName == "Kerbin-OakTree" || x.scatterName == "Kerbin-PineTree").ToArray();
+        if (patient == null)
+        {
+            var all = new List<PQ>(); foreach (PQ q in pqs.quads) Collect(q, all); Vector3 eye = FlightCamera.fetch.mainCamera.transform.position; patient = new List<Parallax.ScatterSystemQuadData>(); since = 0;
+            foreach (var t in trees) { if (Text(a, "cutoff") != "") t.distributionParams.noiseCutoff = Num(a, "cutoff", 0); if (Text(a, "steep") != "") t.distributionParams.steepPower = Num(a, "steep", 0); }
+            foreach (var q in all) { Parallax.ScatterSystemQuadData d; if (q.isVisible && (q.transform.position - eye).magnitude < Num(a, "range", 2200) && MiniSystem.KerbinPlants.Of(q) != null && Parallax.ScatterComponent.scatterQuadData.TryGetValue(q, out d)) { d.ReinitializeScatters(trees); patient.Add(d); } }
+            return null;
+        }
+        if (since++ < 20) return null; var done = patient; patient = null; double want = 0; int real = 0, wooded = 0, empty = 0; string rows = ""; var sizes = new[] { new List<float>(), new List<float>() };
+        foreach (var d in done)
+        {
+            float* p = MiniSystem.KerbinPlants.Of(d.quad); if (p == null) continue; int w = 0; for (int i = 0; i < 225; i++) { if (p[i * 12] > .5f) w++; if (p[i * 12 + 1] > .5f) w++; }
+            double area = 0; for (int i = 0; i < d.triangles.Length; i += 3) area += Vector3.Cross(d.vertices[d.triangles[i + 1]] - d.vertices[d.triangles[i]], d.vertices[d.triangles[i + 2]] - d.vertices[d.triangles[i]]).magnitude / 2e6; double wish = w / 225.0 * area * Num(a, "density", 1300);
+            foreach (var x in d.quadScatters.Where(Tree)) if (!x.cleaned && Real(x) > 0) { var at = new Parallax.PositionData[Real(x)]; x.outputScatterDataBuffer.GetData(at); sizes[x.scatter.scatterName == "Kerbin-OakTree" ? 0 : 1].AddRange(at.Select(y => y.localScale.y)); } int n = d.quadScatters.Where(Tree).Sum(x => Real(x)); want += wish; real += n; if (w >= 30) { wooded++; if (n == 0) empty++; if (rows.Length < 400) rows += string.Format(C, " {0:F0}/{1}", wish, n); }
+        }
+        foreach (var z in sizes) { z.Sort(); if (z.Count > 0) rows += string.Format(C, " | height scale n={0} 5%={1:F2} median={2:F2} 95%={3:F2}", z.Count, z[z.Count / 20], z[z.Count / 2], z[z.Count * 19 / 20]); }
+        var o = trees[0].distributionParams; return string.Format(C, "cutoff={0} steep={1} noiseInverted={2} | quads={3} wooded={4} empty={5} wanted={6:F0} standing={7} | wanted/standing per quad:{8}", o.noiseCutoff, o.steepPower, trees[0].noiseParams.inverted, done.Count, wooded, empty, want, real, rows);
     }
     static string AA(Dictionary<string, string> a)
     {
