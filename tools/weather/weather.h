@@ -26,7 +26,7 @@ struct Knobs {
     float clear = .16f;                                     // humidity under which the sky is clear
     float line = 3e-5f;                                     // 1/s, how fast the low air runs together along a front
     float arms = 1.3f, cyclone = 1.7f;                       // tropical swirls: how much their rising air is gathered in spiral arms; how much stronger the strongest are
-    float crisp = .9f, broadly = .36f;                      // cloud: how much more by contrast with the air some 200 km round it; width of the ramp from clear to overcast
+    float crisp = .9f, broadly = .36f, even = .6f;                      // cloud: how much more by contrast with the air some 200 km round it; width of the ramp from clear to overcast; how much of the difference between latitudes the rank leaves out
     float pour = .9f, rate = 3.2f;                         // rain of air that rises or is nearly full: how fast, how suddenly
 };
 
@@ -41,6 +41,7 @@ struct Weather {
     float *q1, *q2, *tau, *psi, *w, *ice, *fell, *spent, *skin, *fog, *dust, *snow, *mild;                                           // state: potential vorticity (upper, lower), thermal and mean stream function, water, high cloud, recent rain, air that has just rained and rests; ground warmer than its daily mean (K), mist 0..1, dust 0..1, lying snow (mm of water); warmth the low air carries with it (C)
     float *u1, *v1, *u2, *v2, *ou1, *ov1, *ou2, *ov2, *div, *warm, *up;                      // winds now and a step ago, spreading of the low air, warmer than usual (K), rising air (m/s)
     float *low, *tall, *cirrus, *rain, *base, *bolts;                                              // result: low cloud 0..1, towers 0..1, high cloud 0..1, mm an hour, height of the clouds' base above the sea, m; flashes per 1000 km2 and hour
+    float *tone;                                                                               // how cloudy, as a rank: 0 the clearest place of the planet, 1 the cloudiest
     float *front, *around;                                                                     // 0..1; humidity some 200 km round
     float *lu, *lv, *freely, *before;                                                          // low wind with the trade winds, how freely air rises, warmth as wind and sun alone would have it
     float *pad, *pad2, *dx, *dy, *t1, *t2, *t3, *zr, *zi, *work, *inv, *al, *ah, *tw; bool fresh = true, calmed = false;
@@ -50,7 +51,7 @@ struct Weather {
     void layout() {
         bytes = 0;
         for (float** p : {&lat, &cosl, &sinl, &f, &kd2, &shear, &tropic, &mean, &tauEq, &warmth, &swing}) *p = take(H);
-        for (float** p : {&sea, &broad, &near, &full, &damp, &gx, &gy, &topo, &q1, &q2, &tau, &psi, &w, &ice, &fell, &spent, &u1, &v1, &u2, &v2, &ou1, &ov1, &ou2, &ov2, &div, &warm, &up, &low, &tall, &cirrus, &rain, &base, &dx, &dy, &t1, &t2, &t3, &lu, &lv, &freely, &before, &sst, &bx, &by, &bdiv, &sand, &sx, &sy, &skin, &fog, &dust, &snow, &bolts, &mild, &front, &around}) *p = take(N);
+        for (float** p : {&sea, &broad, &near, &full, &damp, &gx, &gy, &topo, &q1, &q2, &tau, &psi, &w, &ice, &fell, &spent, &u1, &v1, &u2, &v2, &ou1, &ov1, &ou2, &ov2, &div, &warm, &up, &low, &tall, &cirrus, &rain, &base, &dx, &dy, &t1, &t2, &t3, &lu, &lv, &freely, &before, &sst, &bx, &by, &bdiv, &sand, &sx, &sy, &skin, &fog, &dust, &snow, &bolts, &mild, &front, &around, &tone}) *p = take(N);
         for (auto& b : belt) for (float*& p : b) p = take(N);
         pad = take((size_t)(W + 2 * G) * (H + 2 * G)); pad2 = take((size_t)(W + 2 * G) * (H + 2 * G)); zr = take(N); zi = take(N); work = take(32 * W); inv = take(2 * (size_t)H * (W / 2 + 1)); al = take(H); ah = take(H); tw = take(2 * W);
     }
@@ -347,10 +348,20 @@ struct Weather {
                 const float hour = cosf(2 * PI * ((i + .5f) / W - .5f) - 2 * PI * (float)(noon - (long long)noon) - .6f), noonish = std::max(hour, 0.f), slope = (u[c] * gx[c] + v[c] * gy[c]) * 12;      // up +, down -
                 const float rising = clamp(up[c] * 40 - div[c] * 3e4f, -1, 1.5f), heat = land * noonish;
                 low[c] = clamp(ramp(rh + (level > 1 ? K.crisp * (rh - around[c]) : 0) + .14f * rising + .1f * heat + .12f * front[c] + .3f * clamp(slope, -1, 1), K.clear, K.clear + K.broadly * 2) * (1 - .25f * land * std::max(-hour, 0.f)), 0, 1);
+                tone[c] = rh + (level > 1 ? K.crisp * (rh - around[c]) : 0) + .14f * rising + .1f * heat + .2f * front[c] + .25f * clamp(slope, -1, 1) + .2f * ramp(rain[c], .1f, 1.5f);
                 tall[c] = clamp(ramp(rain[c], .15f, 1.4f) * (.35f + .65f * ramp(warmth[j] - near[c] * .0081f, 2, 18)) + .6f * heat * ramp(rh, .62f, .95f) * ramp(warmth[j], 8, 22) + .85f * ramp(front[c], .3f, .8f) * ramp(rh, .3f, .55f) * ramp(mild[c], -4, 8), 0, 1);      // rain, the afternoon over damp land, and lines of storms along fronts
                 const float src = std::max(ramp(rain[c], .1f, 1.2f), .8f * ramp(rising, .35f, 1.2f) * ramp(rh, .4f, .8f));
                 ice[c] = level == 1 ? .3f * ramp(rh, .6f, 1) : std::max(ice[c] * (1 - dt / (9 * 3600.f)), src); cirrus[c] = ice[c];
             } }
+    }
+
+    // Cloudiness as a rank, so that what is drawn always has the tones of a painted map: much clear sky, much thin cloud, little that is dense, and that in the middle of storms and fronts. A plain ramp made half the planet one even grey
+    void rank() {
+        double m = 0, a = 0; for (int j = 0; j < H; j++) { double s = 0; const float* r = tone + (size_t)j * W; for (int i = 0; i < W; i++) s += r[i]; work[j] = (float)(s / W); m += s / W * cosl[j]; a += cosl[j]; } m /= a;
+        const int B = 1024; float* h = work + H; memset(h, 0, (B + 1) * 4);
+        for (int j = 0; j < H; j++) { float s = 0; int n = 0; for (int k = std::max(j - 8, 0); k <= std::min(j + 8, H - 1); k++) s += work[k], n++; const float off = K.even * (s / n - (float)m); float* r = tone + (size_t)j * W;
+            for (int i = 0; i < W; i++) { r[i] = clamp((r[i] - off + 1) * (B / 4.f), 0, B - 1.001f); h[(int)r[i] + 1] += cosl[j]; } }
+        for (int k = 0; k < B; k++) h[k + 1] += h[k]; const float g = 1 / h[B]; for (size_t c = 0; c < N; c++) { const int k = (int)tone[c]; tone[c] = (h[k] + (h[k + 1] - h[k]) * (tone[c] - k)) * g; }
     }
 
     // ---- one step ------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -382,7 +393,7 @@ struct Weather {
         for (int j = 0; j < H; j++) { const size_t o = (size_t)j * W; const float g = -f[j] * 2 / (1.21e-4f * 8000) / dt * (1 - tropic[j]), T = f[j] * 2 / 315; float m = 0; for (int i = 0; i < W; i++) m += tau[o + i]; m /= W;
 #pragma clang loop vectorize(assume_safety)
             for (int i = 0; i < W; i++) { const size_t c = o + i; const float r = clamp((tau[c] - before[c]) * g, -.12f, .12f); up[c] += (r - up[c]) * .5f; div[c] -= up[c] / K.deep; warm[c] = (tau[c] - m) * T; } }
-        fronts(dt); water(lu, lv, freely, dt); surround(); clouds(lu, lv, dt); ground(lu, lv, dt); fresh = false; time += dt;
+        fronts(dt); water(lu, lv, freely, dt); surround(); clouds(lu, lv, dt); rank(); ground(lu, lv, dt); fresh = false; time += dt;
         // broken? start the winds anew, keep the hour. Written so that NaN counts as broken in spite of -ffast-math
         uint32_t bad = 0; for (size_t c = 0; c < N; c += 7) { uint32_t b; float s = u1[c] * u1[c] + v1[c] * v1[c]; memcpy(&b, &s, 4); bad |= (b & 0x7fffffff) > 0x47c35000u; }      // over 316 m/s
         if (bad) { double t = time; reset(1); time = t; calmed = true; }

@@ -170,7 +170,7 @@ namespace MiniSystem
     {
         const double SOLAR = 32324.138; const string TAG = "[MiniSystem weather] ";
         public static Weather Me; WeatherThread sim; Material mat; CelestialBody body; readonly Dictionary<string, int> role = new Dictionary<string, int>();    // layer -> 0 low clouds, 1 towers, 2 rain, 3 mist, 4 falling snow, 5 high cloud
-        int width = 8192; float cover = .95f, soft = 1.2f, mountains = 1, tallness = 1; Vector4 shape = new Vector4(.6f, .95f, .75f, .75f), sky = new Vector4(.34f, .97f, .6f, .85f); float mood = .8f, shield = .8f;
+        int width = 8192; float cover = 1, soft = 1, mountains = 1, tallness = 1; Vector4 shape = new Vector4(.6f, .95f, .95f, .75f), sky = new Vector4(.85f, 1.6f, .88f, .7f); float mood = .6f, shield = .8f;
         Texture2DArray tiles; Texture2D ground; readonly Texture2D[] air = new Texture2D[2], wind = new Texture2D[2]; readonly WeatherThread.Step[] at = new WeatherThread.Step[2]; readonly List<WeatherThread.Step> steps = new List<WeatherThread.Step>();
         class Moment { public RenderTexture Low, Towers, Air, Wind; public double T; public readonly Vector4[] Turn = new Vector4[3]; } Moment older, newer, coming;      // patterns and weather of one moment
         readonly RenderTexture[] map = new RenderTexture[5], far = new RenderTexture[4]; Tracks tracks; Task work; WeatherThread.Step wa, wb; readonly ComputeBuffer[] buf = new ComputeBuffer[6]; RenderTexture small, smallRain; bool shown; CommandBuffer cb; static readonly int[] LAYER = { 0, 1 };
@@ -309,7 +309,7 @@ namespace MiniSystem
             RenderTexture.active = old;
         }
         // the maps for orbit and map view: a band each frame, all at once when the clouds move by more than a fraction of a texel meanwhile
-        static readonly int[] SEEN = { 0, 1, 3 }; int band; bool wasFar; float white = .5f; Vector4 light = new Vector4(.6f, 2.5f, 2, .6f);
+        static readonly int[] SEEN = { 0, 1, 3 }; int band; bool wasFar; float white = .5f; Vector4 light = new Vector4(.6f, 2.5f, 2, .15f);
         void Afar()
         {
             float bias = Bias == null ? 0 : Mathf.Min(0, Bias() + 1); foreach (int i in SEEN) if (far[i].mipMapBias != bias) far[i].mipMapBias = bias;       // as sharp as the picture DLSS makes, not sharper: that glitters

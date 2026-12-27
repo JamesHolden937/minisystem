@@ -5,6 +5,12 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 
 **Next step: the user's look at Kerbin in the live game (live weather, its frame rate at full resolution; no shimmer where trees end, the space center's new place, title screen, dark night side, sea ice, woods and ice from orbit; before that: tall cliffs, woods in rain).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun; a flight with and without our Parallax additions to measure their cost; smoother canopy for woods beyond 2 to 3 km.
 
+## 2026-12-27 last: clear structure without overcast -- works in kscale1, NOT in the live game
+- User: "Look at Blackracks map. Or your own. It has clear structure, but it's not all overcast.", then "You could look at earth as well". Done from the painted maps: cloudiness is now a rank, drawn with their tones. `notes/weather.md`, "Clear structure, not all overcast". Pictures: `logs/weather/game/open_{globes,views,high}.png`, `globe_open.mp4`.
+- **Earth not looked at:** opening wvs.earthdata.nasa.gov in the app's browser needs the user's OK at the computer.
+- **Next: the user's OK** to install everything since `0660a7a` (list three sections down) with GpuSaver x16 -> x12 (or x9). The release build is in the repo folder, booted once: no error of ours.
+- **Not checked:** 4K; rain, snow and mist against the new cover.
+
 ## 2026-12-27 later: storms no longer spotty, cirrus simulated -- works in kscale1, NOT in the live game
 - User: "in game it still feels spotty. Also are you simulating cirrus clouds, and other layers separately?" EVE's cirrus layer had the painted map over our storms; storms were cut into specks. Both fixed: `notes/weather.md`, "Still spotty; cirrus". Pictures: `logs/weather/game/{storms_from_space,tyz}.png`, `ts_warp_new.mp4`.
 - **Next: the user's OK** to install (list two sections down) with GpuSaver x16 -> x12 (or x9). Possible later: a middle cloud layer.

@@ -109,6 +109,18 @@ The simulation's humidity always had commas, spirals and dry slots; three things
 - **What is simulated:** low cloud, towers, high cloud, mist, rain and snow each have their own field; low and high ride on two different winds. No middle layer (altocumulus, altostratus).
 - In flight 5.56 ms a frame against 5.13 painted (3 x 6 s each, 1152 x 648, x12). About 60 MB more graphics memory (by size).
 
+### Clear structure, not all overcast (user: "Look at Blackracks map. Or your own. It has clear structure, but it's not all overcast.")
+**This section replaces the cover numbers and `solid()` of the two sections above.**
+- **What the painted maps do** (Blackrack's and ours have the same tones): half the texels under .23 cover, a tenth over .8. Structure is tone: dense only in the middle of storms and fronts, broken cloud round them, open sky between. Ours had .31 of the planet overcast.
+- **Cloudiness as a rank** (`rank()` in `weather.h`, field `tone`, handed over in place of low cloud): 0 the clearest place, 1 the cloudiest, so there is always as much clear sky however damp the planet gets. `even` .6 takes out part of the difference between latitudes, or the poles are one sheet.
+- **Drawing** (`low()`): rank and pattern as normal numbers (`bell()`), added, read off the painted maps' distribution. Storms: weight of the simulation .88 (`_Sky.z`). Fair weather: contrast 1.6 for the pattern (`_Sky.y`), or it is an even haze.
+- **Clusters:** the 600 km tile, blurred to 13 km and as much stronger, gathers fair-weather heaps in groups 20 to 70 km wide.
+- **From afar** thin cloud hardly shows (.3 of cover a tenth, .55 a half), as in our painted picture of the planet.
+- **Result**, squares 150 km wide: mean .57 (painted .57), overcast .19 (.17), nearly clear .03 (.01). Different from the painted maps: more cloud at the equator (.34, .18), less at 60 to 75 deg (.35, .63): that is where the simulation has its storms.
+- In flight 5.50 ms a frame against 5.12 painted (3 x 6 s each, 1152 x 648, x12). At 1000x the largest change between frames is 1.2 x the median. Step 11.4 ms.
+- Map pictures and globes: longitude of a texel is `u = .75 - lon / 360`; with .25 everything is half a planet off.
+- Not done: comparison with satellite pictures of Earth (user's idea; NASA's site needs the user's OK in the app's browser).
+
 ### Measured (kscale1 alone on the farm, 1600 x 900, RTX 5070 Ti, no frame cap; mean ms a frame, live against painted maps)
 | Ground | 12 km up | 150 km up | Map view |
 |---|---|---|---|
