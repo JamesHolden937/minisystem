@@ -5,10 +5,10 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 
 **Next step: the user's look at Kerbin in the live game (live weather, its frame rate at full resolution; no shimmer where trees end, the space center's new place, title screen, dark night side, sea ice, woods and ice from orbit; before that: tall cliffs, woods in rain).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun; a flight with and without our Parallax additions to measure their cost; smoother canopy for woods beyond 2 to 3 km.
 
-## 2026-12-26 late: clouds seen from the tracking station -- works in kscale1, NOT in the live game
+## 2026-12-26 late: clouds seen from the tracking station -- installed in the live game; not looked at by the user yet
 - User: "dlss really smears and jitters the clouds. I tested in tracking station, not in flight. also, the cloud layers look relatively back, it kind of feels like we're back in volumetric clouds v4. what could we do about that?"
 - Three faults, all fixed: Retooled gives DLSS a false drift in map view; our far maps had no mipmaps; they had no light and shadow. How, numbers: `notes/weather.md`, "Map view, tracking station, orbit". Pictures, clips: `logs/weather/game/{dlss_before_after,final}.png`, `ts_*.mp4`.
-- **Next: the user's OK to install it** (`Plugins/MiniSystemWeather.dll`, `PluginData/Weather/weather.bundle`; release build, in the repo folder now; the game closed).
+- **Installed** with the user's OK (the live game itself was not started). Undo: copy `backups/before-weather-far/{Plugins,PluginData}` over the live folder; saves from before: `backups/before-weather-far/saves`.
 - **Not checked:** 4K (the farm has no room for it); FSR and XeSS, which get the same motion; the smear on other planets.
 
 ## 2026-12-26 night: live weather on Kerbin -- installed in the live game; not looked at by the user yet
