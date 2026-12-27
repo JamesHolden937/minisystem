@@ -13,6 +13,10 @@
 //   KerbinProbe.hop lat=-.1 lon=-75 height=250 speed=0 heading=270     puts the craft there and holds it that high above the ground, moving at that speed; height=0 lets go
 //   KerbinProbe.differ range=3000          triangle by triangle: trees standing against trees the canopy shows, by slope, height and kind; the tiles that differ most, with their place
 //   KerbinProbe.wet level=1                soaks (or dries) all ground, trees and craft, as after long rain (EVE's wet surfaces); it dries slowly from there. set=scenerySmoothness value=.2 instead turns a number of its shader (terrain-, scenery-, craftSmoothness and -Diffuse)
+//   KerbinProbe.shader file=/..bundle      takes canopy and ice shaders from another build of canopy.bundle, without a restart
+//   KerbinProbe.sheets                     canopy and ice sheets drawn
+//   KerbinProbe.scaled set=_X value=1 on= off=      the numbers of the orbit map's material; sets one, or switches a keyword
+//   KerbinProbe.layers hide= show=         what is drawn now, by shader, with the state of terrain and ocean; hides or shows all whose name or shader contains that
 //   KerbinProbe.tilt ny=.9                 leans the normals of Kerbin's simple and flat trees that point straighter up than that
 // Built into the instance's GameData/FarmAgent/Plugins (kerbinWest.py build).
 using System;
@@ -33,7 +37,7 @@ public class KerbinProbe : MonoBehaviour
         DontDestroyOnLoad(gameObject);
         var all = AppDomain.CurrentDomain.GetData("FarmAgent.commands") as Dictionary<string, Func<Dictionary<string, string>, string>>;
         if (all == null) AppDomain.CurrentDomain.SetData("FarmAgent.commands", all = new Dictionary<string, Func<Dictionary<string, string>, string>>());
-        all["KerbinProbe.aa"] = AA; all["KerbinProbe.motion"] = a => { canopy = Text(a, "canopy"); return "canopy=" + canopy; }; all["KerbinProbe.colour"] = Colour; all["KerbinProbe.trees"] = Trees; all["KerbinProbe.hop"] = Hop; all["KerbinProbe.world"] = World; all["KerbinProbe.grab"] = Grab; all["KerbinProbe.cover"] = Cover; all["KerbinProbe.regrow"] = Regrow; all["KerbinProbe.stand"] = Stand; all["KerbinProbe.far"] = Far; all["KerbinProbe.differ"] = Differ; all["KerbinProbe.wet"] = Wet; all["KerbinProbe.tilt"] = Tilt;
+        all["KerbinProbe.aa"] = AA; all["KerbinProbe.motion"] = a => { canopy = Text(a, "canopy"); return "canopy=" + canopy; }; all["KerbinProbe.colour"] = Colour; all["KerbinProbe.trees"] = Trees; all["KerbinProbe.hop"] = Hop; all["KerbinProbe.world"] = World; all["KerbinProbe.grab"] = Grab; all["KerbinProbe.cover"] = Cover; all["KerbinProbe.regrow"] = Regrow; all["KerbinProbe.stand"] = Stand; all["KerbinProbe.far"] = Far; all["KerbinProbe.differ"] = Differ; all["KerbinProbe.wet"] = Wet; all["KerbinProbe.tilt"] = Tilt; all["KerbinProbe.shader"] = Shade; all["KerbinProbe.layers"] = Layers; all["KerbinProbe.scaled"] = Scaled; all["KerbinProbe.sheets"] = a => "canopy=" + MiniSystem.Canopy.Drawn + " ice=" + MiniSystem.IceSheets.Drawn;
         all["KerbinProbe.planet"] = a => { var t = AppDomain.CurrentDomain.GetAssemblies().Select(x => x.GetType("MiniSystem.PlanetMotion")).First(x => x != null); t.GetField("On").SetValue(null, Num(a, "on", 1) > 0); t.GetField("Debug_").SetValue(null, Num(a, "debug", 0) > 0); return "on=" + t.GetField("On").GetValue(null); };
     }
     double height, speed, heading; bool moving; Vector3d spot;       // spot: direction from the planet's middle, in the planet's own frame
@@ -47,7 +51,7 @@ public class KerbinProbe : MonoBehaviour
         if (height <= 0 || !HighLogic.LoadedSceneIsFlight) return; var v = FlightGlobals.ActiveVessel; if (v == null || v.packed) return; var b = v.mainBody;
         if (speed > 0)
         {   // real motion: a velocity, not a new place, so that frames between physics steps are drawn as in a flight
-            Vector3d up = v.upAxis, north = Vector3d.Exclude(up, b.transform.up).normalized, east = Vector3d.Cross(up, north), pos = v.GetWorldPos3D(), ahead = north * Math.Cos(heading) + east * Math.Sin(heading); double low = 0;
+            Vector3d up = v.upAxis, north = Vector3d.Exclude(up, b.transform.up).normalized, east = Vector3d.Cross(up, north), pos = v.GetWorldPos3D(), ahead = north * Math.Cos(heading) + east * Math.Sin(heading); double low = b.Radius;
             for (int i = 0; i < 4; i++) low = Math.Max(low, b.pqsController.GetSurfaceHeight(b.bodyTransform.InverseTransformDirection(pos + ahead * (speed * i) - b.position)));
             if (!moving) { moving = true; v.SetPosition(b.GetWorldSurfacePosition(Math.Asin(spot.y) * 180 / Math.PI, Math.Atan2(spot.z, spot.x) * 180 / Math.PI, Math.Max(low - b.Radius, 0) + height), true); return; }
             v.SetWorldVelocity((b.inverseRotation ? Vector3d.zero : b.getRFrmVel(pos)) + ahead * speed + up * Math.Max(-120, Math.Min(120, low + height - (pos - b.position).magnitude)) - Krakensbane.GetFrameVelocity()); return;
@@ -184,6 +188,26 @@ public class KerbinProbe : MonoBehaviour
             m.normals = upright[m].Select(n => { n = n.normalized; if (n.y <= c) return n; k++; var side = new Vector2(n.x, n.z); side = (side.magnitude > .15f ? side.normalized : new Vector2(0, 1)) * Mathf.Sqrt(1 - c * c); return new Vector3(side.x, c, side.y); }).ToArray(); said += s.scatterName + f.Substring(4) + ":" + k + "/" + m.vertexCount + " ";
         }
         return said;
+    }
+    static string Scaled(Dictionary<string, string> a)
+    {
+        var m = FlightGlobals.currentMainBody.scaledBody.GetComponent<Renderer>().material; if (a.ContainsKey("set")) m.SetFloat(a["set"], Num(a, "value", 0)); if (a.ContainsKey("off")) m.DisableKeyword(a["off"]); if (a.ContainsKey("on")) m.EnableKeyword(a["on"]);
+        string said = m.shader.name + " [" + string.Join(" ", m.shaderKeywords) + "]"; for (int i = 0; i < m.shader.GetPropertyCount(); i++) { string n = m.shader.GetPropertyName(i); var t = m.shader.GetPropertyType(i); said += " ; " + n + "=" + (t == UnityEngine.Rendering.ShaderPropertyType.Texture ? (m.GetTexture(n) ? m.GetTexture(n).name : "none") : t == UnityEngine.Rendering.ShaderPropertyType.Color || t == UnityEngine.Rendering.ShaderPropertyType.Vector ? m.GetVector(n).ToString() : m.GetFloat(n).ToString(C)); }
+        return said;
+    }
+    static string Layers(Dictionary<string, string> a)
+    {
+        var body = FlightGlobals.currentMainBody; PQS q = body.pqsController; string hide = a.ContainsKey("hide") ? a["hide"] : "", show = a.ContainsKey("show") ? a["show"] : ""; int n = 0; var said = new List<string>();
+        foreach (var r in Resources.FindObjectsOfTypeAll<Renderer>()) { string of = r.name + "|" + (r.sharedMaterial ? r.sharedMaterial.shader.name : ""); if (hide != "" && of.Contains(hide)) { r.forceRenderingOff = true; n++; } if (show != "" && of.Contains(show)) { r.forceRenderingOff = false; n++; } }
+        foreach (var x in body.GetComponentsInChildren<PQS>(true)) said.Add(x.name + " active " + x.isActive + " alt " + x.visibleAltitude.ToString("0", C) + " opacity " + (x.surfaceMaterial && x.surfaceMaterial.HasProperty("_PlanetOpacity") ? x.surfaceMaterial.GetFloat("_PlanetOpacity").ToString(C) : "-") + " shader " + (x.surfaceMaterial ? x.surfaceMaterial.shader.name : "-"));
+        foreach (var g in Resources.FindObjectsOfTypeAll<Renderer>().Where(r => r.enabled && r.isVisible && !r.forceRenderingOff).GroupBy(r => (r.sharedMaterial ? r.sharedMaterial.shader.name : "none") + " layer " + r.gameObject.layer).OrderByDescending(g => g.Count()).Take(40)) said.Add(g.Count() + " x " + g.Key + " e.g. " + g.First().name);
+        return n + " switched; " + string.Join(" ; ", said);
+    }
+    static string Shade(Dictionary<string, string> a)
+    {
+        var b = AssetBundle.LoadFromMemory(System.IO.File.ReadAllBytes("Z:" + Text(a, "file"))); if (b == null) return "no bundle (one of that name is still loaded?)"; string said = "";
+        foreach (var x in b.LoadAllAssets<Shader>()) { said += x.name + " " + x.isSupported + " "; if (x.name.EndsWith("Ice")) MiniSystem.IceSheets.Material.shader = x; else foreach (string f in new[] { "material", "whole" }) ((Material)typeof(MiniSystem.Canopy).GetField(f, BindingFlags.Static | BindingFlags.NonPublic).GetValue(null)).shader = x; }
+        b.Unload(false); return said;
     }
     static string Wet(Dictionary<string, string> a)
     {

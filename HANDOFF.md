@@ -3,14 +3,22 @@
 Design, commands and traps: `CLAUDE.md`. Visual layers: `notes/visuals.md`. Our own planets: `notes/procPlanets.md`. The long history up to 2026-12-20 (every
 earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
-**Next step: the user's next look at Kerbin in the live game (tall cliffs, sea ice from afar, woods in rain).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun; smoother canopy for woods beyond 2 to 3 km.
+**Next step: the user's look at Kerbin in the live game (sea ice, woods and ice from orbit; before that: tall cliffs, woods in rain).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun; smoother canopy for woods beyond 2 to 3 km.
+
+## 2026-12-26: sea ice of our own, woods and ice from orbit -- installed in the live game; not looked at by the user yet
+- User: "can you use the canopy system for ice? also is our current ice placement even realistic? implement both, if possible. also is the canopy system currently visible from space? you could use a parallax texture for trees from space, and blend with canopy once it makes sense"
+- **Placement was not realistic** (ice from 60 deg, where our climate has 10 C). Now by temperature and currents: from 65 to 70 deg on, further towards the equator on the western side of oceans. **Ice is drawn like the canopy**, floes, leads and ridges; Parallax keeps only the icebergs.
+- **From space:** the canopy ended at 50 km. Terrain, woods and ice now last to 160 km, then a repainted orbit map in the same colours. No Parallax texture for woods from space: that was the fault there (its grass, kilometres wide).
+- How, numbers, places to look, traps: `notes/kerbin.md`, "Sea ice of our own", "From space", "Traps". Undo: copy `backups/kerbin-before-space/` over the live folder.
+- **Checked** on kscale1: near, far and from orbit; frame times; no holes at 700 m/s; ground after a trip to orbit; a landed craft through 4 reloads; no exception; `testDll.py`.
+- **Not checked:** 4K; the climb through 160 to 172 km as one motion; map view and tracking station; a craft or Kerbal in the ice (it has no colliders); the orbit map's ice under a high Sun.
 
 ## 2026-12-25 last: cliffs, trees against canopy, white trees, sea ice -- installed in the live game; not looked at by the user yet
 - User: "the cliffs look unnaturally sharp ... if this is actually realistic, feel free to keep it like this"; "places where trees from the canopy and parallax still disagree"; "up north, around 60 degrees Lat, sometimes the canopy draws trees white"; "is the sea ice a parallax scatter? could we make it visible from further?"
 - **Cliffs:** to 160 m high unchanged (realistic); taller ones lean back and are more gullied (84 deg became 67).
 - **Trees and canopy:** the canopy of tiles 3 to 12 km off now uses the very mask of the trees that will stand there.
 - **White trees** were Parallax's far trees wearing rain puddles, not the canopy, at any latitude. Cured in both.
-- **Sea ice** is a Parallax scatter: 60 km instead of 20, and as dense far off as near.
+- **Sea ice**: replaced on 2026-12-26, above.
 - Causes, numbers, proof: `notes/kerbin.md`, "Tall cliffs lean back" and the three sections from "Canopy and trees, coarser tiles". Pictures: `logs/kerbinGame/differ/{cliff,wetfix,ice2}/sheet.png`. Tools: `kerbinDiffer.py`, `kerbinWet.py`.
 - Undo: copy `backups/kerbin-before-ice/` over the live folder.
 - **Not checked:** 4K; ice from above the clouds; the southern ice; real rain (the soaked state was forced); the orbit map keeps the old cliffs (not visible from there).

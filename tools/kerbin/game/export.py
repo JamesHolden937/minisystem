@@ -10,7 +10,7 @@ import cupy as cp
 import numpy as np
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.realpath(f"{HERE}/../../.."); sys.path[:0] = [f"{ROOT}/tools/bake", f"{ROOT}/tools/kerbin"]
-import air, chance, convert, region as K, whole as G
+import air, chance, convert, region as K, seaIce, whole as G
 OUT = f"{ROOT}/GameData/MiniSystem/PluginData/Kerbin"; REL = "MiniSystem/PluginData/Kerbin"; TMP = f"{ROOT}/logs/kerbinGame"; EXE = f"{TMP}/kerbinTool"; RAW = f"{OUT}/ground.bin"
 os.makedirs(OUT, exist_ok=True); os.makedirs(TMP, exist_ok=True)
 LW, LH = 4096, 2048
@@ -52,6 +52,7 @@ def write_map():
     dry = 1.12 * sum(a * blur(raw[K.D] + raw[K.B], s) / blur(inland, s) for a, s in ((.4, 7.), (.6, 20.))) - .06
     dry = cp.clip(dry + (.20 * chance.noise(p, 16, 210, 3) - .50 * (wet - .4) - .10 * step(300, 900, hill)) * step(0, .2, dry) * (1 - step(.75, 1, dry)), 0, 1)
     c = np.load(f"{K.BASE}/climate.npz"); lay = lambda n: G.lay(c[n].astype(np.float32), LW, LH); lat = 90 - (np.arange(LH) + .5) / LH * 180; warm = cp.asarray(air.warmth(lat), cp.float32)[:, None] * cp.ones(LW, cp.float32)
+    warm += seaIce.current(cp.asnumpy(co <= 0), warm, blur)            # over cold seas: what the currents add
     layers = [*w, dry, lay("line") / 4080, lay("trees") / 4080, lay("moist"), cp.asarray(small(np.load(f"{W}/chalk.npy", mmap_mode="r"))), cp.asarray(small(np.load(f"{W}/bank.npy", mmap_mode="r"), "max")), cp.clip(1.7 * wet, 0, 1), (warm + 45) / 85]
     L = np.stack([cp.asnumpy(cp.rint(cp.clip(q, 0, 1) * 255).astype(cp.uint8)) for q in layers], -1)
     x, y, z = vec(*KSC) * 1.5e6; head = np.zeros(1, np.dtype([("magic", "S8"), ("size", "<i4", 4), ("scale", "<f4", 2), ("at", "<f8", 3), ("level", "<f4", 4)]))
@@ -79,7 +80,7 @@ def biomes():
 
 def orbit():
     tool(); t = tempfile.mkdtemp(dir=TMP); subprocess.run([EXE, RAW, "orbit", f"{t}/Kerbin", "8192", "2"], check=True)
-    json.dump(dict(w=8192, h=4096, radius=1500000, mapOcean=1, oceanHeight=0, oceanColor=[.02, .13, .27]), open(f"{t}/Kerbin.json", "w"))
+    json.dump(dict(w=8192, h=4096, radius=1500000, mapOcean=1, oceanHeight=0, oceanColor=[.02, .13, .27], iceColor=[.59, .62, .66]), open(f"{t}/Kerbin.json", "w"))        # ice as in canopy/Ice.shader
     convert.OUT = t; lo, hi, _ = convert.convert(t, "Kerbin")
     for k in ("Color", "Height", "Bump"): shutil.move(f"{t}/Kerbin_{k}.dds", f"{OUT}/{k}.dds")
     shutil.rmtree(t); json.dump([lo, hi], open(f"{TMP}/range.json", "w")); print(f"orbit heights {lo:.0f} .. {hi:.0f} m")

@@ -130,8 +130,12 @@ def convert(raw, body):
     # Kittopia colour rule (transparentMaps): land alpha 0, ocean = ocean colour, alpha 1; no ocean -> alpha 1
     if ocean:
         sea = hm <= oh
+        ice = np.where(sea[..., None], col[..., 3:] / 255., 0) if "iceColor" in meta else 0        # sea ice: the raw alpha is its share of the pixel
         col[..., 3] = np.where(sea, 255, 0)
         col[sea, :3] = np.array(meta["oceanColor"]) * 255
+        if "iceColor" in meta:
+            col[..., :3] += (np.array(meta["iceColor"], np.float32) * 255 - col[..., :3]) * ice
+            col[..., 3] *= 1 - ice[..., 0]
     else:
         col[..., 3] = 255
     lo, hi = float(hm.min()), float(hm.max())

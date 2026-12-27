@@ -8,7 +8,7 @@ using namespace ero;
 static const double RADIUS = 1.5e6, PI = 3.14159265358979323846;
 enum { QUAD = 256, PLANTS = 12 };
 enum Layer { GRASS, HIGH, MOUNT, DESERT, BAD, TUNDRA, ICE, SHORE, DRY, SNOWLINE, TREELINE, MOIST, CHALK, BANK, WET, WARM, LAYERS };
-enum Plant { OAK, PINE, PALM, BAOBAB, GREEN, COVER, LEAFR, LEAFG, LEAFB, CONIFER, DENSE, SPARE1 };      // the first five: a scatter may stand where the value is above 0.5
+enum Plant { OAK, PINE, PALM, BAOBAB, GREEN, COVER, LEAFR, LEAFG, LEAFB, CONIFER, DENSE, BERG };      // the first five: a scatter may stand where the value is above 0.5
 struct Px { uint16_t h; int8_t coast; uint8_t wall; };
 struct Head { char magic[8]; int w, h, lw, lh; float low, step; double x, y, z; float level, flat, end, pad; };        // x, y, z: the space center, in metres; level ground within `flat` m of it, our own again from `end` m
 
@@ -97,6 +97,12 @@ struct Map {
         for (int v = 0; v < c; v++) { b.w[SNOWLINE][v] *= 4080; b.w[TREELINE][v] *= 4080; b.w[WARM][v] = b.w[WARM][v] * 85 - 45; }
     }
 
+    // Sea ice. T: C, the yearly mean over the water with its currents (WARM layer, ../seaIce.py), with eddies: no seasons, so the edge of the ice stands still. share of the sea under ice, 0 at +1 C, whole from -6;
+    // size 0..1: broken small at the edge, great plates inside; fast: whole ice grown to the coast
+    static float seaTemperature(const Block& b, int v) { At p{b.x[v], b.y[v], b.z[v], b.o}; return b.w[WARM][v] + 5.f * (vn(p, 90000, 801) - .5f) + 4.f * (vn(p, 24000, 802) - .5f) + 2.f * (vn(p, 7000, 803) - .5f); }
+    static void ice(const Block& b, int v, float* o) {
+        if (b.coast[v] > .3f || b.w[WARM][v] > 7) { o[0] = o[1] = o[2] = 0; return; }
+        float t = seaTemperature(b, v), n = vn(At{b.x[v], b.y[v], b.z[v], b.o}, 5000, 804), fast = smooth(-1, -4, t) * smooth(-2.3f, -.9f, b.coast[v] + 2.4f * (n - .5f)); o[0] = std::max(smooth(1, -6, t), fast); o[1] = smooth(0, -9, t); o[2] = fast; }
     // Walls up to 160 m may be sheer, as Ireland's or Normandy's are (56 m from foot to edge). Higher ones lean back: this many metres more, 60 degrees or so at 300 m; or no rock would hold
     static float lean(float wall) { return wall > 160 ? wall - 160 : 0; }
     // the finished height in metres over the sea, and its slope
@@ -138,7 +144,7 @@ struct Map {
     }
     // where Parallax paints rock instead of grass (Terrain.cfg: _SteepPower 8, _SteepContrast 4.5, _SteepMidpoint .731): 1 up to 14 degrees, 0 from 21. No woods on it (the viewer: .62 to .85, 32 to 40 degrees)
     static float soil(float slope) { float c = 1 / (1 + slope * slope); c *= c; c *= c; return clamp01((c - .731f) * 4.5f + .731f); }
-    // colour of the ground (sRGB 0..1) and what grows there. far = 1: seen from so far that the woods are paint on the ground; 0: trees and canopy stand on it
+    // colour of the ground (sRGB 0..1) and what grows there. far = 1: seen from so far that the woods are paint on the ground (2: the map from orbit, woods as dark as the canopy looks from the last terrain below it); 0: trees and canopy stand on it
     // Each noise is worked out only where it can change the result: its Pick says where. Below -60 m the sea floor is one colour
     void look(const D3* n, Block& b, int c, float far, float* rgba, float* plant) const {
         typedef float A[QUAD]; const float *H = b.h, *S = b.slope; auto W = [&](int k, int v) { return b.w[k][v]; };
@@ -201,23 +207,28 @@ struct Map {
             float beach = (1 - smooth(3.2f + 3 * (n2 - .5f), 7.5f + 5 * (n2 - .5f), z)) * (1 - smooth(.3f, .5f, slope)) * smooth(2.4f, 1.4f, co) * (1 - clamp01(2 * W(ICE))) * (1 - .93f * clamp01(W(BANK))); V3 sand = lerp(rgb(.80f, .67f, .42f), rgb(.90f, .80f, .57f), n2) * (.62f + .38f * smooth(.1f, 1.0f, z)); sand = sand * .72f; k = lerp(k, sand, beach);
             // Scatterer's water is clear for a hundred metres, so the bed itself has to turn from wet sand to blue-green
             V3 bed = lerp(rgb(.20f, .20f, .145f), rgb(.04f, .13f, .125f), smooth(-.3f, -6, z)); bed = lerp(bed, rgb(.035f, .06f, .035f), .6f * smooth(.5f, .62f, weed[v]) * smooth(-1, -5, z)); k = z < 0 ? lerp(bed, rgb(.015f, .035f, .05f), smooth(-8, -60, z)) : k;
-            k = lerp(k, far > 0 ? wood * .86f : wood * .55f, far > 0 ? cv : .45f * cv);      // near: the floor of the wood, dark under the trees
+            k = lerp(k, far > 1 ? wood * .22f : far > 0 ? wood * .86f : wood * .55f, far > 0 ? cv : .45f * cv);      // near: the floor of the wood, dark under the trees
             rgba[4 * v] = tone(k.x); rgba[4 * v + 1] = tone(k.y); rgba[4 * v + 2] = tone(k.z); rgba[4 * v + 3] = 1; LR[v] = wood.x; LG[v] = wood.y; LB[v] = wood.z; bare_[v] = bare; snow_[v] = snow; beach_[v] = beach; }
         if (plant) ERO_IVDEP for (int v = 0; v < c; v++) { const float z = H[v], co = b.coast[v], warm = b.w[WARM][v], dn = dn_[v], con = con_[v], savanna = sav_[v], room = room_[v], bare = bare_[v], rock = rock_[v], snow = snow_[v], beach = beach_[v]; const V3 wood{LR[v], LG[v], LB[v]}; float* o = plant + PLANTS * v; auto even = [](float x) { return clamp01(.5f + (x - .5f) * 1.9f); }; float h1 = even(h1_[v]), h2 = even(h2_[v]), dry = room * (z < 0 ? 0.f : 1.f);
                 float stand = dn > 0 ? dn * 1.12f - h1 : -.5f; o[OAK] = .5f + std::min(stand, h2 - con); o[PINE] = .5f + std::min(stand, con - h2);
                 o[BAOBAB] = .5f + std::min(savanna - .5f, std::min((warm - 14) * .1f, .55f - h1)); o[PALM] = .5f + std::min(std::min((warm - 19) * .1f, .42f - h1), std::min(std::min(z - 2.2f, 16 - z) * .1f, std::min((1.3f - co) * .5f, dry - .5f)));
-                o[GREEN] = .5f + std::min(std::min(.55f - bare, .45f - rock), std::min(.4f - snow, .45f - beach)); o[COVER] = smooth(.12f, .45f, dn); o[LEAFR] = tone(wood.x); o[LEAFG] = tone(wood.y); o[LEAFB] = tone(wood.z); o[CONIFER] = con; o[DENSE] = dn; o[SPARE1] = 0; }
+                o[GREEN] = .5f + std::min(std::min(.55f - bare, .45f - rock), std::min(.4f - snow, .45f - beach)); o[COVER] = smooth(.12f, .45f, dn); o[LEAFR] = tone(wood.x); o[LEAFG] = tone(wood.y); o[LEAFB] = tone(wood.z); o[CONIFER] = con; o[DENSE] = dn; }
+        // icebergs drift with the cold currents, far beyond the sea ice, in swarms; not where they would run aground
+        if (plant) for (int v = 0; v < c; v++) { float g = 0; if (H[v] < -120 && b.w[WARM][v] < 8) g = .5f + std::min((5 - seaTemperature(b, v)) * .2f, 1.6f * (vn(At{b.x[v], b.y[v], b.z[v], b.o}, 30000, 805) - .55f)); plant[PLANTS * v + BERG] = g; }
     }
 };
 // Which trees stand between the points of a coarser quad: dir = its 15 x 15 directions; woods = side x side x {oak, pine} less .5 (over 0: they stand), side = 14 * step + 1, at the very points where the finest quads have theirs.
-// So a distant canopy shows the same woods as the trees near by
-static void woods(const Map& map, const double* dir, int step, float* woods) {
+// So a distant canopy shows the same woods as the trees near by. share: density and share of needle trees instead, for quads whose points lie further apart than that mask's patches
+static void woods(const Map& map, const double* dir, int step, float* woods, bool share = false) {
     const D3* d = (const D3*)dir; const int side = 14 * step + 1; Block b; D3 n[QUAD]; float rgba[4 * QUAD], plant[PLANTS * QUAD]; int at[QUAD], c = 0;
-    auto run = [&] { if (!c) return; map.height(n, b, c); map.look(n, b, c, 0, rgba, plant); for (int i = 0; i < c; i++) { woods[2 * at[i]] = plant[PLANTS * i + OAK] - .5f; woods[2 * at[i] + 1] = plant[PLANTS * i + PINE] - .5f; } c = 0; };
+    auto run = [&] { if (!c) return; map.height(n, b, c); map.look(n, b, c, 0, rgba, plant); for (int i = 0; i < c; i++) { woods[2 * at[i]] = share ? plant[PLANTS * i + DENSE] * 1.12f : plant[PLANTS * i + OAK] - .5f; woods[2 * at[i] + 1] = share ? plant[PLANTS * i + CONIFER] : plant[PLANTS * i + PINE] - .5f; } c = 0; };
     for (int J = 0; J < side; J += 16) for (int I = 0; I < side; I += 16) { for (int y = J; y < std::min(J + 16, side); y++) for (int x = I; x < std::min(I + 16, side); x++) {
         int i = std::min(x / step, 13), j = std::min(y / step, 13); double f = (double)(x - i * step) / step, g = (double)(y - j * step) / step, a[4] = {(1 - f) * (1 - g), f * (1 - g), (1 - f) * g, f * g}; const D3 *q = d + 15 * j + i, *p[4] = {q, q + 1, q + 15, q + 16}; D3 s = {0, 0, 0};
         for (int k = 0; k < 4; k++) { s.x += a[k] * p[k]->x; s.y += a[k] * p[k]->y; s.z += a[k] * p[k]->z; } double l = 1 / sqrt(s.x * s.x + s.y * s.y + s.z * s.z); n[c] = {s.x * l, s.y * l, s.z * l}; at[c++] = y * side + x; } run(); }
 }
+// share, size, fast (Map::ice) at each point; false: no ice at all
+static bool seaIce(const Map& map, const double* dir, int count, float* out) {
+    bool any = false; Block b; for (int o = 0; o < count; o += QUAD) { int c = std::min((int)QUAD, count - o); map.read((const D3*)(dir + 3 * (size_t)o), b, c); for (int v = 0; v < c; v++) { map.ice(b, v, out + 3 * (size_t)(o + v)); any |= out[3 * (size_t)(o + v)] > 0; } } return any; }
 // dir = count unit vectors (3 doubles each, y = north); height += metres over the sea; rgba (4 floats each) and plant (PLANTS floats each) may be null
 static void ground(const Map& map, const double* dir, int count, float far, double* height, float* rgba, float* plant) {
     Block b; for (int o = 0; o < count; o += QUAD) { int c = std::min((int)QUAD, count - o); map.height((const D3*)(dir + 3 * (size_t)o), b, c); for (int v = 0; v < c; v++) height[o + v] += b.h[v]; if (rgba) map.look((const D3*)(dir + 3 * (size_t)o), b, c, far, rgba + 4 * (size_t)o, plant ? plant + PLANTS * (size_t)o : nullptr); }

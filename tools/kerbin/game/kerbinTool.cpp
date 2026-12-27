@@ -1,6 +1,7 @@
 // Kerbin's ground without the game, from the same code (kerbinMap.h). Built by export.py.
 //   kerbinTool MAP points IN OUT [FAR]     IN: unit vectors, 3 doubles each -> OUT: n heights (f64), n x rgba (f32), n x PLANTS (f32)
 //   kerbinTool MAP orbit OUT W S           averaged over S x S points a pixel -> OUT.h32, OUT.rgba in MiniBake's layout
+//   kerbinTool MAP ice IN OUT              n x {share of the sea under ice, size of floes, fast to the coast} (f32)
 //   kerbinTool MAP noise                   spread of the noise, to match the viewer's
 //   kerbinTool MAP woods                   the masks of coarser quads against the finest quads' own vertices
 //   kerbinTool MAP bench                   cost per vertex
@@ -30,9 +31,15 @@ int main(int argc, char** v) {
         #pragma omp parallel for schedule(dynamic, 4)
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x += per) { int n = std::min(per, W - x) * s * s; double d[3 * QUAD], z[QUAD] = {}; float q[4 * QUAD];
             for (int i = 0; i < n; i++) { int k = i % (s * s); double lon = (90 - 360. / W * (x + i / (s * s) + (k % s + .5) / s - .5)) * PI / 180, lat = std::max(-90., std::min(90., 180. / H * (y + (k / s + .5) / s - .5) - 90)) * PI / 180; d[3 * i] = cos(lat) * cos(lon); d[3 * i + 1] = sin(lat); d[3 * i + 2] = cos(lat) * sin(lon); }
-            ground(map, d, n, 1, z, q, nullptr);
-            for (int i = 0; i < n / (s * s); i++) { double a = 0, b[3] = {0, 0, 0}; for (int k = i * s * s; k < (i + 1) * s * s; k++) { a += z[k]; for (int e = 0; e < 3; e++) b[e] += q[4 * k + e]; } size_t at = (size_t)y * W + x + i; h[at] = a / (s * s); for (int e = 0; e < 3; e++) c[4 * at + e] = (uint8_t)(255 * b[e] / (s * s) + .5); c[4 * at + 3] = 255; } }
+            ground(map, d, n, 2, z, q, nullptr); float ic[3 * QUAD]; seaIce(map, d, n, ic);
+            for (int i = 0; i < n / (s * s); i++) { double a = 0, b[3] = {0, 0, 0}; for (int k = i * s * s; k < (i + 1) * s * s; k++) { a += z[k]; for (int e = 0; e < 3; e++) b[e] += q[4 * k + e]; } size_t at = (size_t)y * W + x + i; h[at] = a / (s * s); for (int e = 0; e < 3; e++) c[4 * at + e] = (uint8_t)(255 * .67 * b[e] / (s * s) + .5);      // .67: the orbit map's shader shows a colour that much paler than the terrain's
+                 { double f = 0; int wet = 0; for (int k = i * s * s; k < (i + 1) * s * s; k++) if (z[k] <= 0) { f += ic[3 * k]; wet++; } c[4 * at + 3] = wet ? (uint8_t)(255 * f / wet + .5) : 0; } } }
         std::string o = v[3]; FILE* f = fopen((o + ".h32").c_str(), "wb"); fwrite(h.data(), 4, h.size(), f); fclose(f); f = fopen((o + ".rgba").c_str(), "wb"); fwrite(c.data(), 1, c.size(), f); fclose(f);
+    } else if (cmd == "ice") {
+        FILE* f = fopen(v[3], "rb"); fseek(f, 0, SEEK_END); size_t n = ftell(f) / 24; rewind(f); std::vector<double> d(3 * n); std::vector<float> o(3 * n); if (fread(d.data(), 24, n, f) != n) return 1; fclose(f);
+        #pragma omp parallel for
+        for (size_t i = 0; i < n; i++) seaIce(map, &d[3 * i], 1, &o[3 * i]);
+        f = fopen(v[4], "wb"); fwrite(o.data(), 12, n, f); fclose(f);
     } else if (cmd == "noise") {
         std::mt19937 r(1); std::normal_distribution<double> G; double a = 0, b = 0, g = 0; int n = 2000000; for (int i = 0; i < n; i++) { double x = G(r), y = G(r), z = G(r), k = RADIUS / sqrt(x * x + y * y + z * z); H4 q = noise(D3{x * k, y * k, z * k}, 1000, 7); a += q.h; b += q.h * q.h; g += dot(q.g, q.g); }
         printf("mean %.4f, spread %.4f, slope spread x L %.3f\n", a / n, sqrt(b / n), sqrt(g / n) * 1000);

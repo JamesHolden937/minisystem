@@ -331,11 +331,22 @@ tools/farm/kerbinDlss.py OUT KM NORTH_KM [CASE..]          # the same view with 
 - `Dry()` in `KerbinTrees.cs` leans such normals to .97 (14 deg; .98 is enough, `KerbinProbe.tilt`), in Parallax's own copies of the meshes. Each tree is turned another way, so a wood stays as bright. The canopy's flat tops, far off, do the same pixel by pixel.
 - `tools/farm/kerbinWet.py` takes dry and soaked pictures of one place. `logs/kerbinGame/differ/{tilt,wetfix}/sheet.png`.
 
-### Sea ice from further (2026-12-25)
-- The floes are Parallax scatters (`Icebergs` 1.3 to 2 km wide, `SmallIcebergs` .4 to .8, `TinyIcebergs` .14 to .45, `GiantBerg` 1.2), drawn to 20, 20, 17 and 10 km. Now 60, 40, 25 and 60 (`ICE` in `config.py`).
-- **Range alone shows almost nothing:** Parallax gives a tile half the pieces for every level it is coarser, so a dense field had 1 in 16 of its floes at 25 km and filled up as one came near. `Place()` in `KerbinTrees.cs` multiplies the candidates back for ice. It keeps the same places: a tile that splits moves nothing.
-- Same view from 25 km (1500 m up): 23 large floes before, 377 now; near floes stand exactly where they stood (`logs/kerbinGame/differ/ice2/sheet.png`). Frame 6.9 ms there, 7.5 inside the field, 1600x900, no cap.
-- Ice lies in fields near cold coasts, not everywhere: good places to look are 63.25 N 37.49 E (inside a field) and 63 N 35.46 E, heading 75 (the same field, 25 km off).
+### Sea ice of our own (2026-12-26) [user's idea: "can you use the canopy system for ice?"]
+- **Before:** Parallax's flat floes, by noise, in every sea its biome map calls cold: from 60 deg on, where our climate has 10 C. Now `!Scatter` for those three (`FLOES` in `config.py`).
+- **Where** (`../seaIce.py`, `Map::ice` in `kerbinMap.h`): yearly mean over the water + currents. Kerbin has no tilt, so no seasons: the edge stands still, all ice is old. Cold currents (to -8 K) on the western side of oceans, warm (+5 K) on the eastern,
+  enclosed seas -4 K, reach 350 km; they are baked into `ground.bin`'s WARM layer over sea (no other layer changed), eddies of 90, 24 and 7 km are added at run time. Share under ice 0 at +1 C, whole from -6 C; floes grow with cold; whole ice along cold coasts.
+  Result: 65 to 70 deg 11 % of the sea in the north, 5 % in the south; 70 to 75 deg 50 and 45 %; none below 65. Map: `logs/kerbinGame/ice/map.png`.
+- **How** (`KerbinIce.cs`, `canopy/Ice.shader`): a sheet at sea level over each quad of level 4 and finer with ice; 8, 3 or 1 layers up to 2.2 m, cut to floes. No pictures: a floe (3 km, 800 m, 200 m) is worked out from its place in whole cells, so it is the same from any distance.
+  Leads, young ice, pressure ridges. What is smaller than a pixel turns into its share, dithered.
+- **Icebergs** stay Parallax's `GiantBerg`, 100 to 600 m instead of all 1.2 km, in swarms with the cold currents over water deeper than 120 m (`BERG`), drawn to 60 km.
+- **The ice has no colliders**: a craft lands in the water under it.
+- Good places: 71.43 -52.12 (loose edge), 72.12 -28.90 (broken plates), 70.75 -77.97 (frozen bay), 75.16 -9.60 (closed pack), -64.80 -3.27 (bergs). Pictures: `logs/kerbinGame/{ice4,time,final}/`.
+
+### From space (2026-12-26)
+- **Before:** at 50 to 56 km the game went over to the orbit map (1.15 km a pixel). There Parallax's `FromTerrain` laid its grass over the globe, kilometres wide, and our canopy stayed switched on as dark rags: a quad of a switched-off terrain still says it is visible (`Canopy.Seen`).
+- **Now** terrain, canopy and ice last to 160 km (`FADE` in `config.py`), above that the plain map, with woods and sea ice painted in. Canopy on quads of level 5 to 9 gets the density as a picture (`KerbinPlants.Share`); when a pixel holds whole patches (25 to 90 m) the shader goes over to average cover.
+- **Colour match** at the switch, 158 against 176 km (`tools/farm/sameSpot.py`): land within 11 of 255, less than the extra haze over the sea there. It needed all land x .67, woods .22 instead of .86, and `_SpecularIntensity` 0: that veil hid all woods. Parallax's configs cannot set it, `Canopy.Matt()` does.
+- **Frames** (ms, median / 99 %, 1600x900, no cap): 700 m/s over woods 5.1 / 12.6, no holes; over ice 4.3 / 9.4; 2300 m/s at 100 km 3.6 / 5.3.
 
 ### Traps
 - **One photo in motion proves nothing**: the smear differs from frame to frame, and twice a broken fix looked good. Read the numbers (`KerbinProbe.grab`), or take four photos of each, alternating.
@@ -350,6 +361,9 @@ tools/farm/kerbinDlss.py OUT KM NORTH_KM [CASE..]          # the same view with 
 - **Snow needs more than white.** Parallax multiplies the mesh colour by its texture's brightness + .5: sand 1.23, grass 1.09, the rubble above 3.5 km .83, and few clouds stand above a peak to light it. Snow at .59 showed as .25, plain rock. Mesh colours are floats and may pass 1: 1.6 up there, .85 low down.
 - A helper DLL sees the game's drive, not Linux's: `/tmp/x` is another folder there. Use `X:/minisystem/...` (X: is the home folder).
 - `kerbinTour.py` over deep water: the probe sinks to the sea floor and the pictures are black.
+- **Parallax's `mode = Baked` loses the ground's pictures**: it unloads them with the orbit map and never loads them again. Ground black or poison green, trees fine, no error in the log. `mode = Custom` with `customShaderName = Custom/ParallaxScaledBaked` is the same shader and loads them.
+- Seen from high up that fault does not show. After any change to the orbit map look at the ground at 250 m, freshly loaded and after a trip above 172 km.
+- Dark blue land from above is cloud shadow: `KerbinProbe.layers hide=Clouds` hides the clouds, not their shadows. `KerbinProbe.scaled` turns the orbit map's numbers live, `tools/farm/reshade.sh` swaps our shaders without a restart.
 - White sand under a bright cloud on **TPR's** Kerbin is another thing: Deferred's `ambientBrightness` 0.9 (its default); at 0.6 nothing clips. It is the user's install and dims shade in the whole game: not changed.
 - Parallax's binormal is cross(tangent, normal), Unity's the other way round; one corner of its `pine2` has no tangent. Both only matter to whoever draws its meshes outside Parallax.
 - The other launch sites are not levelled ("forget about other sites, we'll deal with em later"); Mahi Mahi stands at 540 m under the sea.

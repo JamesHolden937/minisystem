@@ -6,7 +6,7 @@ Shader "MiniSystem/Canopy"
     Properties
     {
         _Broad("Broadleaf", 2D) = "gray" {} _Needle("Needle", 2D) = "gray" {} _BroadN("Broadleaf slope", 2D) = "gray" {} _NeedleN("Needle slope", 2D) = "gray" {}
-        _Woods("Oak, pine: over 0 they stand", 2D) = "black" {}
+        _Woods("Oak, pine: over 0 they stand; or density, share of needle trees", 2D) = "black" {}
         _Range("From, to (m)", Vector) = (2200, 2750, 0, 0) _Map("Colour of the map: from, to (m), share", Vector) = (5000, 25000, .6, 0)
     }
     SubShader
@@ -28,10 +28,11 @@ Shader "MiniSystem/Canopy"
             float2 px = floor(i.screenPos.xy / i.screenPos.w * _ScreenParams.xy); float grain = frac(52.9829189 * frac(dot(px, float2(.06711056, .00583715))));
             float away = distance(_WorldSpaceCameraPos, i.worldPos); clip(smoothstep(_Range.x, _Range.y, away) - grain - .001);
             float2 uv = i.crown.xy; float4 n = tex2D(_BroadN, uv), m = tex2D(_NeedleN, uv);
-            // near and middle: the very mask by which the trees are placed, from the mesh (z = 0) or as a picture (z = 2); far (z = 1): density and share of needle trees, broken into patches like that mask's
+            // near and middle: the very mask by which the trees are placed, from the mesh (z = 0) or as a picture (z = 2); far: density and share of needle trees, from the mesh (z = 1) or a picture (z = 3), broken into patches like that mask's. From so high up that a pixel holds whole patches, the density is spread over the pixels
             float needle; float2 wood = i.place.xy;
-            if (i.place.z > .5 && i.place.z < 1.5) { clip(wood.x - even(uv, float4(58, 21, 0, 0) / 64, float4(50, 45, 0, 0) / 64)); needle = wood.y - even(uv.yx, float4(33, 12, 0, 0) / 64, float4(28, 25, 0, 0) / 64) > 0; }
-            else { if (i.place.z > 1.5) wood = tex2Dlod(_Woods, float4(wood, 0, 0)).rg; clip(max(wood.x, wood.y)); needle = wood.y > wood.x; }
+            if (i.place.z > 1.5) wood = tex2Dlod(_Woods, float4(wood, 0, 0)).rg; float wide = smoothstep(25, 90, max(length(ddx(uv)), length(ddy(uv))) * 512);
+            if (i.place.z > 2.5 || i.place.z > .5 && i.place.z < 1.5) { clip(wood.x - lerp(even(uv, float4(58, 21, 0, 0) / 64, float4(50, 45, 0, 0) / 64), grain, wide)); needle = wood.y - lerp(even(uv.yx, float4(33, 12, 0, 0) / 64, float4(28, 25, 0, 0) / 64), frac(grain * 7.3), wide) > 0; }
+            else { clip(max(wood.x, wood.y)); needle = wood.y > wood.x; }
             float4 c = needle ? tex2D(_Needle, uv) : tex2D(_Broad, uv); if (needle) n = m;
             clip(c.a - i.crown.z);
             float3 mean = needle ? tex2Dlod(_Needle, float4(uv, 0, 12)).rgb : tex2Dlod(_Broad, float4(uv, 0, 12)).rgb;          // far off the wood takes on the map's colour, which is also what orbit shows

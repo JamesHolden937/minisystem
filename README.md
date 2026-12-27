@@ -16,7 +16,7 @@ GitHub Pages. Gilly and Minmus orbit the Sun in this design and are not on it.
 | `MiniSystemComms.cfg` | antenna ranges | `tools/genPatch.py` |
 | `MiniSystemAeroFX.cfg` | re-entry effects at the higher speeds | `tools/genPatch.py` |
 | `MiniSystemTerrain.cfg`, `MiniSystemOrbit.cfg` | terrain and orbit-view meshes at the new size | `tools/terrainScale.py` |
-| `MiniSystemKerbin.cfg`, `Plugins/MiniSystemKerbin{Ground,Trees}.dll`, `PluginData/Kerbin/` | our own Kerbin: ground, colours, biomes, where which tree stands, distant woods | `tools/kerbin/game/` (`notes/kerbin.md`, "In the game") |
+| `MiniSystemKerbin.cfg`, `Plugins/MiniSystemKerbin{Ground,Trees}.dll`, `PluginData/Kerbin/` | our own Kerbin: ground, colours, biomes, where which tree stands, distant woods, sea ice | `tools/kerbin/game/` (`notes/kerbin.md`, "In the game") |
 | `Plugins/MiniSystemPlanetMotion.dll`, `PluginData/motion.bundle` | trees stay sharp in flight under DLSS and TAA, on every body | `tools/planetMotion/build.sh` (`notes/kerbin.md`, "Greens, woods, flight blur") |
 | `MiniSystemKerbinLandClass.cfg` | stock's land classes no longer add their colour to our ground (white beaches) | by hand |
 | `MiniSystemAir.cfg` | Kerbin's middle latitudes milder, so that stock's green land lies above freezing | `tools/kerbin/air.py cfg` |

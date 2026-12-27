@@ -9,6 +9,6 @@ clang++ --target=x86_64-pc-windows-msvc -O3 -march=x86-64-v3 -ffast-math -fno-fi
 lld-link /dll /nodefaultlib /entry:_DllMainCRTStartup /out:$T/kerbinGround.dll $T/g.obj; cp --remove-destination $T/kerbinGround.dll $R/PluginData/Kerbin/
 M=~/kspfarm/stockref/KSP_x64_Data/Managed; G=~/KSP-Retooled/GameData; U="-r:$M/Assembly-CSharp.dll -r:$M/UnityEngine.dll -r:$M/UnityEngine.CoreModule.dll"
 C="csc -nologo -target:library -optimize+ -unsafe -langversion:8 -nowarn:1701,1702,0649,0169"
-$C -out:$R/Plugins/MiniSystemKerbinGround.dll $U -r:$M/UnityEngine.AssetBundleModule.dll -r:$M/UnityEngine.ImageConversionModule.dll -r:$G/BurstPQS/Plugins/BurstPQS.dll -r:$G/Kopernicus/Plugins/Kopernicus.dll -r:$G/Kopernicus/Plugins/Kopernicus.Parser.dll KerbinGround.cs canopy/CanopyMesh.cs
+$C -out:$R/Plugins/MiniSystemKerbinGround.dll $U -r:$M/UnityEngine.AssetBundleModule.dll -r:$M/UnityEngine.ImageConversionModule.dll -r:$G/BurstPQS/Plugins/BurstPQS.dll -r:$G/Kopernicus/Plugins/Kopernicus.dll -r:$G/Kopernicus/Plugins/Kopernicus.Parser.dll KerbinGround.cs KerbinIce.cs canopy/CanopyMesh.cs
 $C -out:$R/Plugins/MiniSystemKerbinTrees.dll $U -r:$R/Plugins/MiniSystemKerbinGround.dll -r:$G/ParallaxContinued/Plugins/ParallaxContinued.dll -r:$G/000_Harmony/0Harmony.dll -r:/usr/lib/mono/4.8-api/Facades/netstandard.dll KerbinTrees.cs KerbinSpeed.cs
 echo "built kerbinGround.dll, MiniSystemKerbinGround.dll, MiniSystemKerbinTrees.dll"
