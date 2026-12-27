@@ -5,6 +5,12 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 
 **Next step: the user's look at Kerbin in the live game (no shimmer where trees end, the space center's new place, title screen, dark night side, sea ice, woods and ice from orbit; before that: tall cliffs, woods in rain).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun; a flight with and without our Parallax additions to measure their cost; smoother canopy for woods beyond 2 to 3 km.
 
+## 2026-12-26: weather, offline proof of concept -- nothing in the game
+- User asked whether clouds can interact with mountains, then for coastal mist, wind, cloud heights, "a full weather system", then: "build an offline proof of concept ... build up to level 3, see how performance looks".
+- Built, all three levels: live moisture, winds, storms and fronts for the whole planet, 6.6 ms a step on one thread, a step every 15 to 30 game minutes. How, numbers, traps, plan for the game: **`notes/weather.md`**. Code: `tools/weather/`. Video, pictures: `logs/weather/weather.mp4`, `closeup.png`.
+- **Offered, no answer yet:** the plugin that puts it on the visible clouds, on kscale1 first. Coastal mist as a fixed layer is separate and simpler.
+- **Not checked:** see the end of the note; rain amounts of level 3 are off near the equator and the poles.
+
 ## 2026-12-26 evening: shimmer between trees and canopy, space center by the sea -- installed in the live game; not looked at by the user yet
 - User: "I'm seeing some flickering where trees are switching canopy to parallax billboard. also we should probably move the space center closer to the coast."
 - **Shimmer:** a dither fixed to the screen; now fixed to the ground. **Space center:** 4 km east; 3.5 km from the nearest water (was 5.9). How, numbers, proof: `notes/kerbin.md`, the two sections before "Traps". Pictures: `logs/kerbinGame/{flicker/high/compare,site/sheet,site/stand}.png`.
