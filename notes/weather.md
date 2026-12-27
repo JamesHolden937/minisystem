@@ -1,7 +1,43 @@
 # Weather for Kerbin (2026-12-26)
 
-The simulation (first half) and the plugin that shows it on EVE's clouds ("In the game"). Tested in kscale1, installed in the live game. User: "how far could we get from a full weather system without making it really expensive?", then "build an offline proof of concept ... build up to level 3, see how performance looks", then "do completely generated cloud map if it isn't overly expensive and bad looking".
+The simulation and the plugin that shows it on EVE's clouds. Installed in the live game (2026-12-27). **"How it works now" is the current state;** the sections under "In the game" tell why, in the order it was built, and later ones overrule earlier ones. User: "how far could we get from a full weather system without making it really expensive?", then "build an offline proof of concept ... build up to level 3, see how performance looks", then "do completely generated cloud map if it isn't overly expensive and bad looking".
 
+## How it works now
+| File (`tools/weather/`) | Does |
+|---|---|
+| `prep.py` | input of the simulation from our climate, heights and currents: `logs/weather/in_512.bin` |
+| `weather.h` | the simulation, no dependencies; `struct Knobs` at its top holds every setting with its meaning |
+| `weather.cpp`, `build.sh`, `draw.py`, `mist.py`, `closeup.py` | offline runs, checks, pictures |
+| `fitLat.py` | fits `want`, cloudiness by latitude |
+| `game/weatherDll.cpp` | the simulation as `weather.dll`, without a C runtime (see Traps) |
+| `game/Weather.cs` | the plugin: thread, saves, patches and towers carried by the wind (`Tracks`), EVE's layers, map view |
+| `game/Weather.shader` | the drawing: 14 passes, each named |
+| `game/maps.py` | `PluginData/Weather/{tiles,ground,sim}.bin` |
+| `game/build.sh`, `game/testDll.py` | build; the library tried under Wine (part of every build) |
+
+1. **Simulation**, 512 x 256, a step of 900 s in some 11 ms on its own thread. State: winds of two layers, water, high cloud, mist, warmth the low air carries, recent rain (12 fields, saved with the game).
+2. **Weather that makes shapes:** lows and highs form by themselves; fronts (`fronts()`); 40 tropical storms with spiral arms (`waves()`); dry slots by contrast with the air 200 km round (`surround()`).
+3. **Cloudiness as a rank** (`rank()`): 0 the clearest place of the planet, 1 the cloudiest, so the share of clear sky is always the same. `want` moves cloud between latitudes and leaves storms out.
+4. **Hand-over** (`wxOut`), two pictures: rank, towers, rain (below 0 = snow), mist | wind east, north, humidity (exaggerated, below 0 in dry slots), high cloud.
+5. **Drawing.** Low cloud (`low()`): rank and cloud photographs added as normal numbers and read off the painted maps' tones. In storms the simulation draws the shape (.92), in fair weather the photographs do. Towers, rain, snow, mist, cirrus (fibres along the wind) have passes of their own.
+6. **From 260 km up and in map view** flat pictures lit by the shader (`far`); fair-weather cloud fainter there.
+
+| Layer of EVE | Shows | cfg key |
+|---|---|---|
+| `TPRKerbin-base-layer` | low cloud | `low` |
+| `TPRKerbin-cumulonimbus-layer` | storm towers | `towers` |
+| `TPRKerbin-Weather-1` | rain, thunder, snowfall's haze | `rain` |
+| `TPRKerbin-Snow-Particles-1` | falling snow | `snow` |
+| `TPRKerbin-weather-2` | mist | `mist` |
+| `Kerbin-Cirrus` | high cloud | `high` |
+
+- **Settings for the player** (`MiniSystemWeather.cfg`, each explained there): `enabled`, `mapWidth`, `cover`, `fairWeather`, `groups`, `highCloud`, `softness`, `mountains`, `height`.
+- **Sizes** follow the land's rule: small things real, large ones Earth / 4.25 (section "Sizes").
+- **Clouds' resolution** is EVE's `temporalUpscaling`; the live game's own mod GpuSaver sets it, x12 since 2026-12-27.
+- **Not simulated:** a middle cloud layer, desert dust and lying snow in the game, cloud base by dryness. StockVolumetricClouds' hurricanes and supercells run on their own scripts beside ours.
+- **Change something:** edit, `tools/weather/build.sh` (offline) and `game/build.sh` (game; `TUNE=1` for the farm only), boot kscale1, look at the globe beside the last version and at a flight view, then a release build (no `TUNE`) before anything goes to the live game.
+
+## Commands
 ```
 .venv/bin/python tools/weather/prep.py                  # logs/weather/in_{512,1024}.bin: land, heights, mean winds (climate.py), temperature (air.py). Needs logs/procKerbin/climate.npz
 tools/weather/build.sh                                  # logs/weather/weather
@@ -10,6 +46,7 @@ logs/weather/weather check logs/weather/in_512.bin      # repeatable? save and l
 logs/weather/weather run IN LEVEL DAYS STEP EVERY OUT [SKIP] [knob=value ..]     # knobs: struct Knobs in weather.h
 .venv/bin/python tools/weather/draw.py sheet|film|mean ..                        # pictures, video, rain against climate.py
 .venv/bin/python tools/weather/closeup.py RUN.bin W FRAME OUT.png                # the painted cloud map ruled by the weather and by mountains, 576 m a pixel
+.venv/bin/python tools/weather/fitLat.py 5              # cloudiness by latitude: prints values for Knobs::want, 15 s a round. Beyond -.5 at the equator nothing changes: what is left there is storms
 logs/weather/weather mist logs/weather/in_512.bin 3 30  # share of land, shore, sea, space center under thick mist by local hour; cloud base, dust, snow, flashes
 .venv/bin/python tools/weather/mist.py RUN.bin W START_DAY OUT.png [LAT LON]     # mist in the valleys over one morning, 576 m a pixel (RUN: hourly frames)
 ```
@@ -17,7 +54,7 @@ Days here are 86400 s.
 
 ## Levels (`weather.h`, one thread, plain arrays, no allocation after `open()`)
 1. **Rules:** mean humidity, hour of the day, slope against the mean wind. No memory.
-2. **Live moisture:** climate.py's water cycle in steps, winds are its means plus 14 lows and 18 tropical swirls on paths that follow from the clock.
+2. **Live moisture:** climate.py's water cycle in steps, winds are its means plus 14 lows and 40 tropical swirls on paths that follow from the clock.
 3. **Live winds:** two layers of air, quasi-geostrophic: potential vorticity rides on the wind (semi-Lagrangian, cubic), winds follow from it (Fourier along the rows, one tridiagonal solve per wave). Lows, highs and fronts form by themselves
    where temperature falls towards the poles; terrain bends the wind; rain's heat feeds storms. Near the equator this theory fails, so trade winds and tropical swirls stay prescribed (blend at 30 to 44 deg).
 
@@ -34,7 +71,7 @@ Air that has just rained rests for some hours (`spent`): without it the rain bel
 ## Measured (Ryzen 7800X3D, one thread, clang -O3, x86-64-v3; median ms a step)
 | Grid | Level 1 | Level 2 | Level 3 | Level 3 with 6 other cores busy | Memory |
 |---|---|---|---|---|---|
-| 512 x 256 (18 km) | .6 | 8.1 | 7.5 | 8.4 before the extras | 37 MB |
+| 512 x 256 (18 km) | .6 | 8.1 | 7.5 (now 11, with fronts, contrast and rank) | 8.4 before the extras | 39 MB |
 | 1024 x 512 (9 km) | 2.4 | 34 | 33 | 29 before the extras | 147 MB |
 
 The extras (mist and the rest) cost about 1 ms at 512, 5 ms at 1024.
@@ -43,7 +80,7 @@ The extras (mist and the rest) cost about 1 ms at 512, 5 ms at 1024.
 - **Step limit:** 2400 s ran clean over 110 days, 3000 s broke once, 3600 s all the time. Use at most 1800. 600 days at 1800 s were stable (512, before the extras); with them 200 days at 1800 s, no restart. A broken wind restarts the winds instead of reading outside the arrays.
 - Two runs are bit-identical; so is a run after save and load (12.1 MB raw floats; not tried smaller). From nothing, rain and humidity settle in 5 to 10 days = 4 to 8 s of work.
 - The CPU has an unusually large cache (96 MB): others will be slower, above all at 1024.
-- Rain on land against climate.py, order of places: level 2 .72, level 3 about .33 (1 = same). Level 3 on land: 1006 mm a year (climate.py 1069), equator 3290 (3873) since `gather`; still far too wet beyond 70 deg (670, 70). The whole planet with its seas gets only half of climate.py's rain (802, 1611).
+- Rain on land against climate.py, order of places: level 2 .72, level 3 about .33 (1 = same). Level 3 on land, before fronts (after: "Large-scale shape of storms"): 1006 mm a year (climate.py 1069), equator 3290 (3873) since `gather`; still far too wet beyond 70 deg (670, 70). The whole planet with its seas gets only half of climate.py's rain (802, 1611).
 
 ## Traps
 - Mist at sea needs a real chill (`over` above -.5 K): with the land's threshold, damp air alone put mist over all warm seas.
@@ -56,19 +93,19 @@ The extras (mist and the rest) cost about 1 ms at 512, 5 ms at 1024.
 ## In the game (`tools/weather/game/`, `GameData/MiniSystem/MiniSystemWeather.cfg`)
 ```
 .venv/bin/python tools/weather/game/maps.py             # PluginData/Weather/{tiles,ground,sim}.bin (after prep.py; the tiles are StockVolumetricClouds' pictures: never in the repo)
-tools/weather/game/build.sh                             # weather.dll, MiniSystemWeather.dll, weather.bundle. TUNE=1: farm commands Weather.state .set .dump .trace .film .time; never in the live game
+tools/weather/game/build.sh                             # weather.dll, MiniSystemWeather.dll, weather.bundle, then testDll.py. OUT=dir elsewhere. TUNE=1: farm commands Weather.state .set .dump .trace .film .time; never in the live game
 .venv/bin/python tools/weather/game/testDll.py          # the DLL under Wine: ms a step, sane weather
 tools/farm/farmBoot.sh; ~/krpcLab/.venv/bin/python tools/farm/weatherTour.py start|dump|shot|clip|globe ..     # its first lines say how
 .venv/bin/python tools/farm/clipCheck.py CLIP.mp4       # jumps between frames, motion
 ```
-- **Thread** (`WeatherThread`): own low-priority thread, level 3 at 512 x 256, steps of 900 s ahead of the game (1800 s when far behind), 9 ms each. Clock: universal time shifted so that the Sun fits. State saved with the game in `saves/GAME/MiniSystemWeather/`
+- **Thread** (`WeatherThread`): own low-priority thread, level 3 at 512 x 256, steps of 900 s ahead of the game (1800 s when far behind), 11 ms each. Clock: universal time shifted so that the Sun fits. State saved with the game in `saves/GAME/MiniSystemWeather/`
   (newest 12, 2.9 MB each before gzip); a load takes the nearest within 5 days, else makes 8 days of weather from nothing.
-- **Pattern, drawn in slices, a set about every second** (`Tracks`, shader passes 1 and 2): cloud photographs in patches 160 km wide, ranked, so a cover of 30 % shows their top 30 %. Each patch and tower has a place of its own that the wind carries on step by step.
-- **This moment, every frame, only the sky in view** (passes 3 to 8): the last two sets slid along the wind and mixed; then cover, hills (cloud upwind, gaps downwind), mist, rain, snow. So it shows the weather one set late (1 s at 1x).
+- **Pattern, drawn in slices, a set about every second** (`Tracks`, shader passes 1 and 2): cloud photographs in patches 160 km wide, ranked, so that weather and photographs can be added as ranks (`low()`). Each patch and tower has a place of its own that the wind carries on step by step.
+- **This moment, every frame, only the sky in view** (passes "Low" to "Mist", "High"): the last two sets slid along the wind and mixed; then cover, hills (cloud upwind, gaps downwind), mist, rain, snow. So it shows the weather one set late (1 s at 1x).
 - **EVE:** its materials get our textures after every `CloudsPQS.Update`; its cloud frame turns with the wind at the camera (`GetMainRotationAtUT`, `mainPeriod`), which carries its fine noise along; `SampleCoverage` (rain drops, lightning, wet craft, sound) reads our maps back;
-  the wet ground's mask is drawn anew. Layers: base = low clouds, cumulonimbus = towers, Weather-1 = rain (0 fog, 1/4 rain, 1/2 thunder, 1 snow), Snow-Particles-1 = falling snow, weather-2 = mist: two kinds that differ in height, so the map sets the height of the mist's top and terrain sticks out.
+  the wet ground's mask is drawn anew. Layers: base = low clouds, cumulonimbus = towers, Weather-1 = rain (0 fog, 1/4 rain, 1/2 thunder, 1 snow), Snow-Particles-1 = falling snow, Kerbin-Cirrus = high cloud, weather-2 = mist: two kinds that differ in height, so the map sets the height of the mist's top and terrain sticks out.
 - Painted maps stay loaded and show until the first set is ready, and in the main menu. `enabled = false` in the cfg, or removing cfg and plugin, brings them back.
-- **Skipped, EVE has nothing for them:** desert dust, lying snow, cloud base by dryness. StockVolumetricClouds' own hurricanes, supercells, cirrus still run on their scripts beside ours.
+- **Skipped, EVE has nothing for them:** desert dust, lying snow, cloud base by dryness. StockVolumetricClouds' own hurricanes and supercells still run on their scripts beside ours.
 
 ### Map view, tracking station, orbit (user: "dlss really smears and jitters the clouds ... in tracking station ... it kind of feels like we're back in volumetric clouds v4")
 From 260 km up and in every map EVE draws no volumetric clouds, only flat spheres with a picture each (`_MainTex`); ours are `far[0]` (low, 8192) and `far[1]` (towers, 4096), about 170 MB more than before.
@@ -84,9 +121,9 @@ From 260 km up and in every map EVE draws no volumetric clouds, only flat sphere
 ### Shape of towers, sharpness, cover (user: "storm towers look like this now" with mushrooms on stalks; "clouds seem to be rendering at a lower resolution"; "a lot of super clear, cloudless regions, then there are these super overcast regions")
 - **Cover below 1:** the painted maps hardly ever reach 1. Where ours did, EVE's noise had nothing to carve and clouds were smooth blobs (`_Shape`: .6 anvil, .95 inside columns, .75 low clouds).
 - **Towers:** EVE's kind 1 is a column, 1/2 only an anvil, 0 trails. Ours reached 1 only in the middle: a stalk. Now a wide column with an edge some km wide to carve from (`high`), and a profile of our own in `MiniSystemWeather.cfg` (foot, waist, top). Density .003: at .009 columns are blue-black.
-- **Rays:** the live game's own mod GpuSaver sets EVE's `temporalUpscaling = x16`, kscale1 has the default x9. Fine contrast against all rays (x1): x8 95 %, x9 93, x12 91, x16 86; x9 has teeth on edges, with painted clouds too (EVE spreads its rays in a good order only at x12, x16, x32);
+- **Rays:** the live game's own mod GpuSaver set EVE's `temporalUpscaling = x16` (x12 since 2026-12-27), kscale1 has the default x9. Fine contrast against all rays (x1): x8 95 %, x9 93, x12 91, x16 86; x9 has teeth on edges, with painted clouds too (EVE spreads its rays in a good order only at x12, x16, x32);
   x12 flickers like x9, x16 a fifth more. 5.84, 5.67, 5.57 ms a frame for x9, x12, x16 (1152 x 648). So x12.
-- **Cover:** 29 % of squares 37 km wide had no cloud, painted 1 %. Now 4 %, mean .65 (painted .57), overcast .31 (.17; whole storms are): `fairWeather` where the simulation has none, and `groups`: swirling noise some hundred km wide, taken where and when a patch was born (`Mood`), so the wind carries it. Only in fair weather (next section).
+- **Cover** (these numbers are history: "Against Blackrack's own map", "Storms whole again"): 29 % of squares 37 km wide had no cloud, painted 1 %. Now 4 %, mean .65 (painted .57), overcast .31 (.17; whole storms are): `fairWeather` where the simulation has none, and `groups`: swirling noise some hundred km wide, taken where and when a patch was born (`Mood`), so the wind carries it. Only in fair weather (next section).
   Thin cloud counts in these numbers: look at the globe too (tracking station from 950 units; closer than 3.5 radii EVE may hide clouds).
 - Farm: `Weather.kind` (a tower kind's density, noise, profile) and `Weather.shader` (another bundle) work while the game runs; `KerbinProbe.rays up=x12`. kscale1 needs about 12.5 GB of graphics memory and is refused above that: `kspfarm set kscale1 --res 1152x648 --setting TEXTURE_QUALITY=1`, and back.
 

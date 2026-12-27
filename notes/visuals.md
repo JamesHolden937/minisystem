@@ -1,6 +1,6 @@
 # Visuals at x2.5: terrain, orbit maps, clouds, atmosphere, effects
 
-How each visual layer is made, and what was learned making it. Read the section you are about to touch. Current state: `HANDOFF.md`.
+How each visual layer is made, and what was learned making it. Read the section you are about to touch. Current state: `HANDOFF.md`. History: `journal.md`.
 
 TPR's `Scale = Quarter` multiplies radii, but terrain heights on some bodies, cloud maps, scattering and effects keep stock values.
 Everything here corrects that. Rule for all of it (user): **judge against the stock maps and against in-game screenshots at the same
@@ -50,6 +50,8 @@ Fix: `sphericalModel = True` in `ScaledVersion`, with a new `cacheFile`. Dres's,
 - The Mun's loose rocks have their own gloss (`_SpecularPower 80`, `_SpecularIntensity 0.08`), left alone.
 
 ## Clouds: `tools/procClouds.py` -> `MiniSystemClouds.cfg`, `PluginData/Clouds`
+**Kerbin's clouds now come from the live weather (`notes/weather.md`)**; its painted maps show only until that is ready, in the main menu, or with `enabled = false`. The other bodies use the painted maps.
+
 EVE stretches lon/lat maps over the sphere, so stock maps give structures 2.5x too wide. New maps keep stock kilometre sizes.
 
 ```

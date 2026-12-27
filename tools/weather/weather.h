@@ -1,4 +1,4 @@
-// Weather for a whole planet on one thread, offline proof of concept. No allocation after open(), plain float arrays: so that the same code runs in the game (game/weatherDll.cpp).
+// Weather for a whole planet on one thread; the game uses level 3. No allocation after open(), plain float arrays: so that the same code runs in the game (game/weatherDll.cpp).
 //   level 1  rules only: clouds from the mean climate, the hour, the terrain. No memory.
 //   level 2  + live moisture: water evaporates, drifts, rains out; winds are the climate's means plus lows that travel on set paths
 //   level 3  + live winds: two layers of air (quasi-geostrophic, about 750 and 250 hPa); lows and fronts grow out of the fall of temperature towards the poles, terrain bends them
