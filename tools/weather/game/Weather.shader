@@ -12,7 +12,7 @@ Shader "MiniSystem/Weather"
     #define R 1500e3
     UNITY_DECLARE_TEX2DARRAY(_Tiles);
     sampler2D _Air0, _Wind0, _Air1, _Wind1;                // two steps of the simulation
-    sampler2D _Air, _Wind;                                 // the weather at the moment a set is for: low cloud, towers, rain, mist | wind east, north, humidity, warmth
+    sampler2D _Air, _Wind;                                 // the weather at the moment a set is for: low cloud, towers, rain (below 0: snow), mist | wind east, north, humidity, high cloud
     sampler2D _LowA, _TowersA, _AirA, _WindA, _LowB, _TowersB, _AirB, _WindB; float4 _TurnA[3], _TurnB[3];      // the last two sets: patterns, weather, and the cloud frame they were drawn in
     sampler2D _Ground, _Src, _Src2;
     float4 _Size;                                          // the map: 1 / width, 1 / height, m a texel at the equator
@@ -24,6 +24,7 @@ Shader "MiniSystem/Weather"
     float4 _Look;                                          // cover, softness, mountains, height
     float4 _Sky;                                           // the simulation alone gives empty sky or overcast. Fair-weather cloud where the air is not dry; most sky covered; thickness of scattered cloud; how much clouds gather in groups 50 to 150 km wide
     float _Mood;                                           // how much whole patches differ in cover, some hundred km wide: groups in fair weather, lanes in cloudy belts
+    float _Shield;                                         // most cover of the thin high cloud that spreads from storms and fronts: it shows the shape of a whole storm
     float4 _Shape;                                         // most cover of anvils, columns and low clouds: below 1, or EVE's noise has nothing to carve and they are smooth blobs; half width of a column in units of its tower's size
 
     float4 vert(uint i : SV_VertexID) : SV_Position { return float4(i == 1 ? 3 : -1, i == 2 ? 3 : -1, .5, 1); }
@@ -66,8 +67,9 @@ Shader "MiniSystem/Weather"
             const Patch c = _Patches[_PatchList[list.x + i]]; const float3 off = g - c.at; const float w0 = saturate(1 - dot(off, off) * (R * R / CELL / CELL / 1.4)); if (w0 <= 0) continue;
             float3 e, no; compass(c.at, e, no); const float2 q = float2(dot(off, e), dot(off, no)) * R; const float4 h = c.h, h2 = c.h2, a = air(c.at); const float deck = ramp(a.x - a.y * .8, .45, .85);
             float2 v = 0; if (deck > .01) v += deck * (tile((int)(h2.y * 3.999), q, h) - float2(.5, 0)); if (deck < .99) v += (1 - deck) * (tile(4 + (int)(h2.z * 4.999), q, h2.zwxy) - float2(.5, 0)); v.x *= 6 / sqrt(deck * deck + (1 - deck) * (1 - deck));
-            v.x = sqrt(1 - _Sky.w * _Sky.w) * v.x + _Sky.w * 6 * (tile(2, q * .83, h2.wxyz).x - .5);        // a wide pattern over it, so that the small tiles do not show their repeats
-            const float w = w0 * w0 * w0 * c.life; sum += w * v; ground += w; sq += w * w; mood += w * (c.mood - .5 * ramp(a.x, .45, 1)) * (1 - ramp(a.z, .1, .8));        // more gaps where there is much cloud; none where it rains
+            const float loose = lerp(.3, 1, 1 - ramp(a.x, .15, .6)), wide = _Sky.w * lerp(.65, 1, loose);        // groups of our own only in fair weather: in storms and fronts they would hide the shape that the simulation gives
+            v.x = sqrt(1 - wide * wide) * v.x + wide * 6 * (tile(2, q * .83, h2.wxyz).x - .5);        // a wide pattern over it, so that the small tiles do not show their repeats
+            const float w = w0 * w0 * w0 * c.life; sum += w * v; ground += w; sq += w * w; mood += w * c.mood * loose * (1 - ramp(abs(a.z), .1, .8));
         }
         const float z = (sum.x / sqrt(max(sq, 1e-8)) + _Mood * mood / max(ground.x, 1e-5)) / sqrt(1 + _Mood * _Mood); return float2(1 / (1 + exp(-1.7 * z)), sum.y / max(ground.x, 1e-5));        // sum of normal numbers, divided so that it is one again, and its rank
     }
@@ -103,13 +105,13 @@ Shader "MiniSystem/Weather"
     }
     float2 low(float3 g, Here h)
     {
-        const float fair = _Sky.x * lerp(.6, 1, ramp(h.wind.z, .05, .45)), much = saturate(h.air.x * _Look.x + hills(g, h.wind)), c = max(much, fair + much * (1 - 1.3 * fair)) * _Sky.y, cov = _Shape.z * lerp(_Sky.z, 1, ramp(c, .15, .7)) * saturate(.5 + (h.pattern.x - (1 - c)) * _Look.y) * ramp(c, .01, .12); return float2(cov, saturate(h.pattern.y * _Look.w + .4 * h.air.y * ramp(c, .45, .8) * (.4 + .6 * h.pattern.x)));
+        const float fair = _Sky.x * lerp(.12, 1, ramp(h.wind.z, -.12, .2)), much = saturate(h.air.x * _Look.x + hills(g, h.wind)), c = max(much, fair + much * (1 - 1.3 * fair)) * _Sky.y, cov = _Shape.z * lerp(_Sky.z, 1, ramp(c, .15, .7)) * lerp(1, .5 + .6 * h.pattern.x, ramp(c, .5, .95)) * saturate(.5 + (h.pattern.x - (1 - c)) * _Look.y) * ramp(c, .01, .12); return float2(cov, saturate(h.pattern.y * _Look.w + .4 * h.air.y * ramp(c, .45, .8) * (.4 + .6 * h.pattern.x)));
     }
     // EVE's kinds: 1 a column from the low clouds to the top, 1/2 an anvil only, 0 thin trails. So a column has to be wide itself, or an anvil stands on a stalk; solid inside, with an edge some km wide for EVE's noise to carve billows from. The anvil frays into trails
     float2 high(Here h)
     {
-        const float2 t = h.tower; if (t.x < .02) return 0; const float n = h.pattern.x - .5, column = ramp(t.y + n * .55 * (1 - .5 * t.y), .08, .92), anvil = ramp(t.x + n * .6 * (1 - column), .1, .8);
-        return float2(lerp(anvil * _Shape.x * (.75 + .5 * h.pattern.x), _Shape.y, column), lerp(.5 * ramp(anvil, .15, .8), 1, column));
+        const float2 t = h.tower; const float sheet = ramp(h.wind.w * (.25 + 1.35 * h.pattern.x), .12, .95) * _Shield; if (t.x < .02) return float2(sheet, 0); const float n = h.pattern.x - .5, column = ramp(t.y + n * .55 * (1 - .5 * t.y), .08, .92), anvil = ramp(t.x + n * .6 * (1 - column), .1, .8);
+        return float2(max(sheet, lerp(anvil * _Shape.x * (.5 + .8 * h.pattern.x), _Shape.y, column)), lerp(.5 * ramp(anvil, .15, .8), 1, column));
     }
     // ---- light, for the view from afar -------------------------------------------------------------------------------------------------------------------------------------------------------
     sampler2D _Tops; float4 _Sun; float4 _Light;           // how high the clouds reach, in units of 14 km; the Sun, geographic; shadow, relief, heights drawn so many times too high, veil
@@ -152,7 +154,7 @@ Shader "MiniSystem/Weather"
             #pragma fragment frag
             float4 frag(float4 pos : SV_Position) : SV_Target 
             {
-                const float3 g = place(pos); const Here h = here(g); const float shaft = ramp(h.tower.y, .12, .7) * ramp(h.air.z, .04, .35), wide = ramp(h.air.z, .2, 1.4) * ramp(h.air.x, .3, .7) * .75, c = max(shaft, wide), cold = 1 - ramp(h.wind.w, -1, 2);
+                const float3 g = place(pos); const Here h = here(g); const float shaft = ramp(h.tower.y, .12, .7) * ramp(abs(h.air.z), .04, .35), wide = ramp(abs(h.air.z), .2, 1.4) * ramp(h.air.x, .3, .7) * .75, c = max(shaft, wide), cold = ramp(-h.air.z, -.02, .02);
                 return float4(c, lerp(.25 + .25 * shaft, 1, cold), c * cold, c * (1 - cold));
             }
             ENDCG }
@@ -178,7 +180,7 @@ Shader "MiniSystem/Weather"
             #pragma fragment frag
             float4 frag(float4 pos : SV_Position) : SV_Target
             {
-                const float3 g = place(pos); const Here h = here(g); const float2 c = high(h); const float a = ramp(c.x / _Shape.x, .22, .85) * .93; if (a <= 0) return 0; return float4((a * sunlit(g, towerTop(c), .85 + .15 * h.pattern.x)).xxx, a);
+                const float3 g = place(pos); const Here h = here(g); const float2 c = high(h); const float a = ramp(c.x / _Shape.x, .1, .85) * lerp(.45, .93, ramp(c.y, .05, .3)); if (a <= 0) return 0; return float4((a * sunlit(g, towerTop(c), .85 + .15 * h.pattern.x)).xxx, a);
             }
             ENDCG }
         Pass { Name "Wet" CGPROGRAM

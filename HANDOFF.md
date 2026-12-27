@@ -5,11 +5,16 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 
 **Next step: the user's look at Kerbin in the live game (live weather, its frame rate at full resolution; no shimmer where trees end, the space center's new place, title screen, dark night side, sea ice, woods and ice from orbit; before that: tall cliffs, woods in rain).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun; a flight with and without our Parallax additions to measure their cost; smoother canopy for woods beyond 2 to 3 km.
 
+## 2026-12-27: large-scale shape of storms -- works in kscale1, NOT in the live game
+- User: "the storms that are generated don't seem to have a lot of coherent large scale structure, fix that". Done: fronts, spiral arms, dry slots, high-cloud shields, contrast in the drawing. Why, numbers, knobs: `notes/weather.md`, "Large-scale shape of storms". Pictures: `logs/weather/game/{storms_from_space,tyz}.png`, `ts_warp_new.mp4`.
+- Installs together with the section below (same files). First start after it makes new weather (4 s).
+- Known: rain on land about a third above climate.py, mostly beyond 60 deg; on the farm at 1152 x 648 in flight 5.71 ms a frame against 5.44 painted.
+
 ## 2026-12-26 night: storm towers, sharpness, cloud cover -- works in kscale1, NOT in the live game
 - User, on the live game: storm towers were mushrooms on stalks, "clouds seem to be rendering at a lower resolution than usual, fix that too", and "There's a lot of super clear, cloudless regions, then there are these super overcast regions".
 - Done: towers with a real shape, cover that leaves EVE's noise something to carve, fair-weather cloud and cloud groups. Why and numbers: `notes/weather.md`, "Shape of towers, sharpness, cover". Pictures: `logs/weather/game/{tyz,globe_final}.png`, `storm_fly.mp4`, `ts_warp_new.mp4`.
 - **Next: the user's OK** to copy `MiniSystemWeather.cfg`, `Plugins/MiniSystemWeather.dll`, `PluginData/Weather/weather.{bundle,dll}` (release build, in the repo folder) with the game closed, and to set x12 instead of x16 in `GameData/GpuSaver/GpuSaver.cfg` of the live game: that is another mod of the user's.
-- **Not checked:** 4K; rain, snow and mist against the new cover (their code is unchanged). Storms close together still merge into long walls; cloud belts have no spiral fronts like the painted map, as the simulation has none that sharp.
+- **Not checked:** 4K; rain, snow and mist against the new cover (their code is unchanged). (Merging storms and missing fronts: solved in the section above.)
 
 ## 2026-12-26 late: clouds seen from the tracking station -- installed in the live game; not looked at by the user yet
 - User: "dlss really smears and jitters the clouds. I tested in tracking station, not in flight. also, the cloud layers look relatively back, it kind of feels like we're back in volumetric clouds v4. what could we do about that?"

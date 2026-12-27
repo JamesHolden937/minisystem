@@ -14,11 +14,11 @@ API void wxPack(void* to) { W.pack(to); }
 API int wxUnpack(const void* from, long long length) { return W.unpack(from, length); }
 static inline unsigned short half(float f) {                // no NaN here; tiny numbers become 0
     const int i = wxInt(f), s = (i >> 16) & 0x8000; int e = ((i >> 23) & 255) - 112; const int m = (i >> 13) & 0x3ff; return e <= 0 ? s : e >= 31 ? s | 0x7bff : s | (e << 10) | m; }
-// two pictures of 4 half floats: low cloud, towers, rain (mm/h), mist | wind to the east, to the north (m/s), humidity, warmth at the ground (C). Row 0 is the north, column 0 longitude -180
+// two pictures of 4 half floats: low cloud, towers, rain (mm/h; below 0 it is snow), mist | wind to the east, to the north (m/s), humidity (exaggerated against its surroundings: less than none in the dry slots of storms), high cloud. Row 0 is the north, column 0 longitude -180
 API void wxOut(unsigned short* a, unsigned short* b) {
     for (int j = 0; j < W.H; j++) for (int i = 0; i < W.W; i++) { const size_t c = (size_t)j * W.W + i;
-        a[4 * c] = half(W.low[c]); a[4 * c + 1] = half(W.tall[c]); a[4 * c + 2] = half(W.rain[c]); a[4 * c + 3] = half(W.fog[c]);
-        b[4 * c] = half(W.lu[c]); b[4 * c + 1] = half(W.lv[c]); b[4 * c + 2] = half(W.w[c] / W.full[c]); b[4 * c + 3] = half(W.warmth[j] - W.near[c] * .0081f + W.skin[c]); } }
+        a[4 * c] = half(W.low[c]); a[4 * c + 1] = half(W.tall[c]); a[4 * c + 2] = half(W.warmth[j] - W.near[c] * .0081f + W.skin[c] < .5f ? -W.rain[c] : W.rain[c]); a[4 * c + 3] = half(W.fog[c]);
+        b[4 * c] = half(W.lu[c]); b[4 * c + 1] = half(W.lv[c]); b[4 * c + 2] = half(W.w[c] / W.full[c] + 1.2f * (W.w[c] / W.full[c] - W.around[c])); b[4 * c + 3] = half(W.cirrus[c]); } }
 extern "C" { int _fltused = 0;
 __attribute__((no_builtin)) void* memset(void* d, int c, size_t n) { void* r = d; __asm__ volatile("rep stosb" : "+D"(d), "+c"(n) : "a"(c) : "memory"); return r; }
 __attribute__((no_builtin)) void* memcpy(void* d, const void* s, size_t n) { void* r = d; __asm__ volatile("rep movsb" : "+D"(d), "+S"(s), "+c"(n) : : "memory"); return r; }

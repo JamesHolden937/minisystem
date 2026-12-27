@@ -61,12 +61,12 @@ namespace MiniSystem
         void Begin2(double t, string f, bool ready)
         {
             double grid = Math.Floor(t / 900) * 900; if (ready && f == current && Math.Abs(time() - t) < 3 * 3600) { clock(grid); Said = "went on with the weather at hand"; Publish(); return; }
-            current = f; string best = null; double off = 5 * 86400;
-            if (Directory.Exists(f)) foreach (string file in Directory.GetFiles(f, "*.wx")) if (double.TryParse(Path.GetFileNameWithoutExtension(file), out double at) && Math.Abs(at - t) < off) { off = Math.Abs(at - t); best = file; }
-            if (best != null) try
+            current = f; var near = new List<KeyValuePair<double, string>>();
+            if (Directory.Exists(f)) foreach (string file in Directory.GetFiles(f, "*.wx")) if (double.TryParse(Path.GetFileNameWithoutExtension(file), out double at) && Math.Abs(at - t) < 5 * 86400) near.Add(new KeyValuePair<double, string>(Math.Abs(at - t), file));
+            foreach (var best in near.OrderBy(x => x.Key)) try
             {
-                var raw = new byte[packed()]; using (var z = new GZipStream(File.OpenRead(best), CompressionMode.Decompress)) for (int n = 0, k; n < raw.Length && (k = z.Read(raw, n, raw.Length - n)) > 0;) n += k;
-                fixed (byte* p = raw) if (unpack(p, raw.Length) == 1) { clock(grid - 900); step(900); Said = "loaded " + Path.GetFileName(best) + ", " + (off / 3600).ToString("F1") + " h off"; Publish(); return; }
+                var raw = new byte[packed()]; using (var z = new GZipStream(File.OpenRead(best.Value), CompressionMode.Decompress)) { int n = 0, k; while (n < raw.Length && (k = z.Read(raw, n, raw.Length - n)) > 0) n += k; if (n < raw.Length || z.ReadByte() >= 0) continue; }      // of another version: its weather lacks something
+                fixed (byte* p = raw) if (unpack(p, raw.Length) == 1) { clock(grid - 900); step(900); Said = "loaded " + Path.GetFileName(best.Value) + ", " + (best.Key / 3600).ToString("F1") + " h off"; Publish(); return; }
             } catch (Exception e) { Error = "saved weather: " + e.Message; }
             reset((uint)(Math.Abs(t) / 86400) + 1, Math.Floor(t / 1800) * 1800 - 8 * 86400); var w = System.Diagnostics.Stopwatch.StartNew(); while (time() < grid - 1 && !Quit) step(time() + 1800 <= grid ? 1800 : 900); Said = "made 8 days of weather in " + w.ElapsedMilliseconds + " ms"; Publish();
         }
@@ -134,7 +134,7 @@ namespace MiniSystem
             Flat(PatchCells, ref PatchList, out PatchN); pairs = 0; TowerCount = 0;
             for (int i = 0; i < 2 * high.N; i++)
             {
-                var g = high.At[i]; var w = Look(g); if (w.z < .03f) continue; high.Phase(i / high.N, t, out long born, out double age); var h = high.Dice(i, born, 1); float x = Mathf.Clamp01((w.z * 1.15f - h.z * .95f - .04f) / .18f), there = x * x * (3 - 2 * x), life = Mathf.Clamp01(Mathf.Sin((float)(age * Math.PI)) * 1.6f); if (there * life < .02f) continue;
+                var g = high.At[i]; var w = Look(g); if (w.z < .03f) continue; high.Phase(i / high.N, t, out long born, out double age); var h = high.Dice(i, born, 1); float x = Mathf.Clamp01((w.z * .8f - h.z * .95f - .02f) / .18f), there = x * x * (3 - 2 * x), life = Mathf.Clamp01(Mathf.Sin((float)(age * Math.PI)) * 1.6f); if (there * life < .02f) continue;
                 if (TowerCount == Towers.Length) Array.Resize(ref Towers, Math.Max(256, 2 * TowerCount)); float size = Mathf.Lerp(7e3f, 21e3f, h.w * h.w) * (.55f + .45f * there); var d = new Vector2(w.x, w.y); Towers[TowerCount] = new Tower { at = g, life = life, there = there, size = size, dir = d / (d.magnitude + .01f), h = h }; Put(512, g, 3 * size / (float)R, (uint)TowerCount++);
             }
             Flat(TowerCells, ref TowerList, out TowerN); Ms = watch.Elapsed.TotalMilliseconds;
@@ -170,7 +170,7 @@ namespace MiniSystem
     {
         const double SOLAR = 32324.138; const string TAG = "[MiniSystem weather] ";
         public static Weather Me; WeatherThread sim; Material mat; CelestialBody body; readonly Dictionary<string, int> role = new Dictionary<string, int>();    // layer -> 0 low clouds, 1 towers, 2 rain, 3 mist, 4 falling snow
-        int width = 8192; float cover = .8f, soft = 1.7f, mountains = 1, tallness = 1; Vector4 shape = new Vector4(.6f, .95f, .75f, .75f), sky = new Vector4(.5f, .88f, .85f, .85f); float mood = .8f;
+        int width = 8192; float cover = .95f, soft = 1.2f, mountains = 1, tallness = 1; Vector4 shape = new Vector4(.6f, .95f, .75f, .75f), sky = new Vector4(.38f, .97f, .6f, .85f); float mood = .8f, shield = .5f;
         Texture2DArray tiles; Texture2D ground; readonly Texture2D[] air = new Texture2D[2], wind = new Texture2D[2]; readonly WeatherThread.Step[] at = new WeatherThread.Step[2]; readonly List<WeatherThread.Step> steps = new List<WeatherThread.Step>();
         class Moment { public RenderTexture Low, Towers, Air, Wind; public double T; public readonly Vector4[] Turn = new Vector4[3]; } Moment older, newer, coming;      // patterns and weather of one moment
         readonly RenderTexture[] map = new RenderTexture[4], far = new RenderTexture[3]; Tracks tracks; Task work; WeatherThread.Step wa, wb; readonly ComputeBuffer[] buf = new ComputeBuffer[6]; RenderTexture small, smallRain; bool shown; CommandBuffer cb; static readonly int[] LAYER = { 0, 1 };
@@ -188,7 +188,7 @@ namespace MiniSystem
             try
             {
                 var c = GameDatabase.Instance.GetConfigNodes("MINISYSTEM_WEATHER").FirstOrDefault(); if (c == null || c.GetValue("enabled") == "false") { Destroy(this); return; }
-                void Num(string k, ref float v) { if (c.HasValue(k)) v = float.Parse(c.GetValue(k), System.Globalization.CultureInfo.InvariantCulture); } float w = width; Num("mapWidth", ref w); width = Mathf.Clamp((int)w, 2048, 16384); Num("cover", ref cover); Num("softness", ref soft); Num("fairWeather", ref sky.x); Num("groups", ref mood); Num("mountains", ref mountains); Num("height", ref tallness);
+                void Num(string k, ref float v) { if (c.HasValue(k)) v = float.Parse(c.GetValue(k), System.Globalization.CultureInfo.InvariantCulture); } float w = width; Num("mapWidth", ref w); width = Mathf.Clamp((int)w, 2048, 16384); Num("cover", ref cover); Num("softness", ref soft); Num("fairWeather", ref sky.x); Num("groups", ref mood); Num("highCloud", ref shield); Num("mountains", ref mountains); Num("height", ref tallness);
                 string[] names = { "low", "towers", "rain", "mist", "snow" }; for (int i = 0; i < 5; i++) foreach (string v in c.GetValues(names[i])) role["EVE Clouds: " + v] = i;
                 body = FlightGlobals.Bodies.First(b => b.name == (c.GetValue("body") ?? "Kerbin")); string dir = Path.Combine(KSPUtil.ApplicationRootPath, "GameData/MiniSystem/PluginData/Weather");
                 var bundle = AssetBundle.LoadFromFile(Path.Combine(dir, "weather.bundle")); var shader = bundle.LoadAllAssets<Shader>().First(); bundle.Unload(false); if (!shader.isSupported) throw new Exception("the shader does not run here"); mat = new Material(shader);
@@ -274,7 +274,7 @@ namespace MiniSystem
             {
                 if (work.IsFaulted) { Debug.LogError(TAG + work.Exception); work = null; return; } work = null; Load(0, wa); Load(1, wb); stage = 0;
                 Buffer(0, "_Patches", tracks.Patches, tracks.Patches.Length, 52); Buffer(1, "_Towers", tracks.Towers, tracks.TowerCount, 48); Buffer(2, "_PatchCells", tracks.PatchCells, tracks.PatchCells.Length / 2, 8); Buffer(3, "_TowerCells", tracks.TowerCells, tracks.TowerCells.Length / 2, 8); Buffer(4, "_PatchList", tracks.PatchList, tracks.PatchN, 4); Buffer(5, "_TowerList", tracks.TowerList, tracks.TowerN, 4);
-                Axis(Spin(omega, goal - T) * turn, coming.Turn); coming.T = goal; mat.SetVector("_Step", new Vector4((float)(goal - wa.T), (float)(wb.T - goal), (float)((goal - wa.T) / (wb.T - wa.T)))); mat.SetVector("_Shape", shape); mat.SetVector("_Sky", sky); mat.SetFloat("_Mood", mood); mat.SetVector("_Look", new Vector4(cover, soft, mountains, tallness));
+                Axis(Spin(omega, goal - T) * turn, coming.Turn); coming.T = goal; mat.SetVector("_Step", new Vector4((float)(goal - wa.T), (float)(wb.T - goal), (float)((goal - wa.T) / (wb.T - wa.T)))); mat.SetVector("_Shape", shape); mat.SetVector("_Sky", sky); mat.SetFloat("_Mood", mood); mat.SetFloat("_Shield", shield); mat.SetVector("_Look", new Vector4(cover, soft, mountains, tallness));
             }
             if (stage >= 0)
             {
@@ -374,7 +374,7 @@ namespace MiniSystem
 #if TUNE
         readonly Dictionary<Material, Material> painted = new Dictionary<Material, Material>();        // the painted maps, for comparison: Weather.set on=0
         string State() { var s = steps.Count > 0 ? steps[steps.Count - 1] : null; return $"ready={Ready} sets={Sets} cycle={cycle:F2}s steps={sim.Count} stepMs={sim.StepMs:F1} broken={sim.Broken} ut={ut:F0} T={ut + shift:F0} drawn={drawn:F0} newest={s?.T:F0} rate={rate:F1} omega={omega.magnitude * body.Radius:F1}m/s layers={layers.Count(x => x.Value >= 0)} bias={far[0].mipMapBias:F2} said={sim.Said} saved={sim.Saved}"; }
-        string Set(Dictionary<string, string> a) { float N(string k, float v) => a.TryGetValue(k, out string s) ? float.Parse(s, System.Globalization.CultureInfo.InvariantCulture) : v; cover = N("cover", cover); soft = N("softness", soft); mountains = N("mountains", mountains); tallness = N("height", tallness); on = N("on", on ? 1 : 0) > 0; steady = N("steady", steady ? 1 : 0) > 0; light = new Vector4(N("shadow", light.x), N("relief", light.y), N("tall", light.z), N("veil", light.w)); white = N("white", white); shape = new Vector4(N("anvil", shape.x), N("column", shape.y), N("most", shape.z), N("wide", shape.w)); sky = new Vector4(N("fair", sky.x), N("full", sky.y), N("thin", sky.z), N("clumps", sky.w)); mood = N("groups", mood); drawn = double.NaN; return $"cover={cover} softness={soft} mountains={mountains} height={tallness} on={on}"; }
+        string Set(Dictionary<string, string> a) { float N(string k, float v) => a.TryGetValue(k, out string s) ? float.Parse(s, System.Globalization.CultureInfo.InvariantCulture) : v; cover = N("cover", cover); soft = N("softness", soft); mountains = N("mountains", mountains); tallness = N("height", tallness); on = N("on", on ? 1 : 0) > 0; steady = N("steady", steady ? 1 : 0) > 0; light = new Vector4(N("shadow", light.x), N("relief", light.y), N("tall", light.z), N("veil", light.w)); white = N("white", white); shape = new Vector4(N("anvil", shape.x), N("column", shape.y), N("most", shape.z), N("wide", shape.w)); sky = new Vector4(N("fair", sky.x), N("full", sky.y), N("thin", sky.z), N("clumps", sky.w)); mood = N("groups", mood); shield = N("high", shield); drawn = double.NaN; return $"cover={cover} softness={soft} mountains={mountains} height={tallness} on={on}"; }
         // changes one of the towers' kinds of cloud while the game runs: Weather.kind of=core density=.003 baseNoiseTiling=4000 noiseEdgeHardness=.9 curve=height:value:in:out;...   what is found goes into MiniSystemWeather.cfg
         string Kind(Dictionary<string, string> a)
         {

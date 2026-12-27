@@ -1,5 +1,5 @@
 // weather bench IN                     ms a step on one thread, every level
-// weather run IN LEVEL DAYS STEP EVERY OUT [SKIP] [knob=value ..]   days of 86400 s; writes a picture (12 x uint8 planes, see put()) every EVERY s after SKIP days, means to OUT.mean
+// weather run IN LEVEL DAYS STEP EVERY OUT [SKIP] [knob=value ..]   days of 86400 s; writes a picture (14 x uint8 planes, see put()) every EVERY s after SKIP days, means to OUT.mean
 #include "weather.h"
 #include <chrono>
 #include <cstdio>
@@ -38,7 +38,7 @@ int main(int n, char** a) {
     if (m == "run" && n >= 8) {
         Weather w; int skip = n > 8 ? atoi(a[8]) : 0;
         for (int i = 9; i < n; i++) { char k[32]; float v; if (sscanf(a[i], "%31[^=]=%f", k, &v) != 2) return 3; std::string s = k; Knobs& K = w.K;
-            if (s == "ld") K.ld = v; else if (s == "warm") K.warm = v; else if (s == "drag") K.drag = v; else if (s == "high") K.high = v; else if (s == "hill") K.hill = v; else if (s == "latent") K.latent = v; else if (s == "pour") K.pour = v; else if (s == "rate") K.rate = v; else if (s == "wet") K.wet = v; else if (s == "clear") K.clear = v; else if (s == "deep") K.deep = v; else if (s == "lift") K.lift = v; else if (s == "misty") K.misty = v; else if (s == "gather") K.gather = v; else return 3; }
+            if (s == "ld") K.ld = v; else if (s == "warm") K.warm = v; else if (s == "drag") K.drag = v; else if (s == "high") K.high = v; else if (s == "hill") K.hill = v; else if (s == "latent") K.latent = v; else if (s == "pour") K.pour = v; else if (s == "rate") K.rate = v; else if (s == "wet") K.wet = v; else if (s == "clear") K.clear = v; else if (s == "deep") K.deep = v; else if (s == "lift") K.lift = v; else if (s == "misty") K.misty = v; else if (s == "gather") K.gather = v; else if (s == "line") K.line = v; else if (s == "arms") K.arms = v; else if (s == "cyclone") K.cyclone = v; else if (s == "crisp") K.crisp = v; else if (s == "broadly") K.broadly = v; else return 3; }
         if (!load(w, a[2], atoi(a[3]))) return 1; double days = atof(a[4]); float dt = atof(a[5]), every = atof(a[6]); FILE* o = fopen(a[7], "wb"); long steps = (long)(days * DAY / dt), k = std::max(1L, (long)(every / dt)); std::vector<uint8_t> b(w.N); std::vector<double> mr(w.N), ml(w.N), mk(w.N), mu(w.N); long cnt = 0, resets = 0;
         for (long i = 0; i < steps; i++) {
             w.step(dt); if (w.calmed) resets++;
@@ -46,7 +46,7 @@ int main(int n, char** a) {
                 printf("day %6.1f  rain %5.0f mm/yr  low cloud %.2f  humidity %.2f  low wind mean %4.1f max %5.1f  high wind max %5.1f  rising max %.3f\n", w.time / DAY, r / ar * 24 * 365, lo / ar, rh / ar, ke / ar, bot, top, ps); fflush(stdout); if (!(r == r)) return 4; }
             if (w.time < skip * DAY) continue; cnt++; for (size_t c = 0; c < w.N; c++) mr[c] += w.rain[c], ml[c] += w.low[c], mk[c] += w.u1[c], mu[c] += w.lu[c];
             if (every > 0 && i % k == 0) { auto put = [&](const float* f, float lo, float hi) { for (size_t c = 0; c < w.N; c++) b[c] = (uint8_t)(clamp((f[c] - lo) / (hi - lo), 0, 1) * 255 + .5f); fwrite(b.data(), 1, w.N, o); };
-                put(w.low, 0, 1); put(w.tall, 0, 1); put(w.cirrus, 0, 1); put(w.rain, 0, 5); put(w.warm, -12, 12); put(w.lu, -40, 40); put(w.lv, -40, 40); put(w.fog, 0, 1); put(w.dust, 0, 1); put(w.bolts, 0, 12); put(w.snow, 0, 50); { static std::vector<float> h; h.resize(w.N); for (size_t c = 0; c < w.N; c++) h[c] = w.w[c] / w.full[c]; put(h.data(), 0, 1); } }
+                put(w.low, 0, 1); put(w.tall, 0, 1); put(w.cirrus, 0, 1); put(w.rain, 0, 5); put(w.warm, -12, 12); put(w.lu, -40, 40); put(w.lv, -40, 40); put(w.fog, 0, 1); put(w.dust, 0, 1); put(w.bolts, 0, 12); put(w.snow, 0, 50); { static std::vector<float> h; h.resize(w.N); for (size_t c = 0; c < w.N; c++) h[c] = w.w[c] / w.full[c]; put(h.data(), 0, 1); } put(w.mild, -30, 35); put(w.front, 0, 1); }
         }
         if (resets) printf("winds broke and were started anew: %ld times\n", resets);
         fclose(o); std::vector<float> f(w.N); FILE* q = fopen((std::string(a[7]) + ".mean").c_str(), "wb"); for (auto* v : {&mr, &ml, &mk, &mu}) { for (size_t c = 0; c < w.N; c++) f[c] = (*v)[c] / cnt; fwrite(f.data(), 4, w.N, q); } fclose(q);

@@ -86,9 +86,21 @@ From 260 km up and in every map EVE draws no volumetric clouds, only flat sphere
 - **Towers:** EVE's kind 1 is a column, 1/2 only an anvil, 0 trails. Ours reached 1 only in the middle: a stalk. Now a wide column with an edge some km wide to carve from (`high`), and a profile of our own in `MiniSystemWeather.cfg` (foot, waist, top). Density .003: at .009 columns are blue-black.
 - **Rays:** the live game's own mod GpuSaver sets EVE's `temporalUpscaling = x16`, kscale1 has the default x9. Fine contrast against all rays (x1): x8 95 %, x9 93, x12 91, x16 86; x9 has teeth on edges, with painted clouds too (EVE spreads its rays in a good order only at x12, x16, x32);
   x12 flickers like x9, x16 a fifth more. 5.84, 5.67, 5.57 ms a frame for x9, x12, x16 (1152 x 648). So x12.
-- **Cover:** 29 % of squares 150 km wide had no cloud, painted 1 %. Now 3 %, mean .62 (painted .57): `fairWeather` where the simulation has none, and `groups`: swirling noise some hundred km wide, taken where and when a patch was born (`Mood`), so the wind carries it. Not where it rains.
+- **Cover:** 29 % of squares 150 km wide had no cloud, painted 1 %. Now 3 %, mean .67 (painted .57), overcast .24 (.17): `fairWeather` where the simulation has none, and `groups`: swirling noise some hundred km wide, taken where and when a patch was born (`Mood`), so the wind carries it. Only in fair weather (next section).
   Thin cloud counts in these numbers: look at the globe too (tracking station from 950 units; closer than 3.5 radii EVE may hide clouds).
 - Farm: `Weather.kind` (a tower kind's density, noise, profile) and `Weather.shader` (another bundle) work while the game runs; `KerbinProbe.rays up=x12`. kscale1 needs about 12.5 GB of graphics memory and is refused above that: `kspfarm set kscale1 --res 1152x648 --setting TEXTURE_QUALITY=1`, and back.
+
+### Large-scale shape of storms (user: "the storms that are generated don't seem to have a lot of coherent large scale structure, fix that")
+The simulation's humidity always had commas, spirals and dry slots; three things hid them. Look first with `Weather.dump`, then compare `air.raw` (what goes in) with `low.raw` (what is drawn), as globes: that showed the cause at once.
+- **Cloud from humidity saturated** (`clouds()`): now also its contrast with the mean 200 km round it (`surround()`, knob `crisp`).
+- **No fronts:** the two layers' warmth is smooth. `mild` is warmth that the low air carries along; winds sharpen its edges to lines (`fronts()`), where low air gathers: cloud, rain, a row of towers. Weak in frigid air, or the poles drown in rain. Knob `line`: at 4e-5 fronts turn stringy.
+- **Tropical swirls** have two spiral arms that turn (`waves()`, knobs `arms`, `cyclone`: how strong the strongest get).
+- **The drawing hid the rest:** cover was capped at 63 % and dry slots filled with 25 to 42 % of scattered cloud, plus random groups. Now nearly full cover in storms (varied in thickness by the pattern, or it is flat white), groups only in fair weather, thinner scattered cloud, none where air is drier than its surroundings
+  (the humidity handed to the shader is exaggerated for that and can be below 0).
+- **High cloud** (`cirrus`, was simulated but never shown) spreads from storms and fronts as a thin sheet: cfg `highCloud`. It took the channel of the ground's warmth; snow is now rain below 0.
+- Towers stand on at most about two thirds of their places, so that lines and arms are rows of storms, not one wall.
+- Costs 2 ms a step (11 instead of 9, on its own thread). Rain on land 1393 mm a year (climate.py 1069; was 1006), whole planet 1213 (1611; was 802), agreement of places on land .38 (was .33). Mist as before. 90 days at 1800 s without a restart.
+- **Saved weather of the older version is not read** (a field more): 8 days are made from nothing, 4 s, once. The loader used to fill short files up with zeros and take them: it now wants the exact length and tries the next nearest file.
 
 ### Measured (kscale1 alone on the farm, 1600 x 900, RTX 5070 Ti, no frame cap; mean ms a frame, live against painted maps)
 | Ground | 12 km up | 150 km up | Map view |
