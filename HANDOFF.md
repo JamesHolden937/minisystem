@@ -8,6 +8,7 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 ## 2026-12-27, after that: weather follows the land's size rule -- works in kscale1, NOT in the live game
 - User: "We should follow the same rule as land. [S]mall things get real scale, large things are scaled with planet". Only the tropical storms broke it (2.5 x too large); fixed. Table: `notes/weather.md`, "Sizes". Picture: `logs/weather/game/sized_globes.png`.
 - Installs with the section below; same files, release build in the repo folder.
+- Cover against Blackrack's map: totals match, latitudes do not (equator .34 against .18, 60 to 75 deg .36 against .65). Offered to the user: more cloud towards the poles, less at the equator. `notes/weather.md`, "Against Blackrack's own map".
 
 ## 2026-12-27 last: clear structure without overcast -- works in kscale1, NOT in the live game
 - User: "Look at Blackracks map. Or your own. It has clear structure, but it's not all overcast.", then "You could look at earth as well". Done from the painted maps: cloudiness is now a rank, drawn with their tones. `notes/weather.md`, "Clear structure, not all overcast". Pictures: `logs/weather/game/open_{globes,views,high}.png`, `globe_open.mp4`.

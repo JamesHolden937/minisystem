@@ -86,7 +86,7 @@ From 260 km up and in every map EVE draws no volumetric clouds, only flat sphere
 - **Towers:** EVE's kind 1 is a column, 1/2 only an anvil, 0 trails. Ours reached 1 only in the middle: a stalk. Now a wide column with an edge some km wide to carve from (`high`), and a profile of our own in `MiniSystemWeather.cfg` (foot, waist, top). Density .003: at .009 columns are blue-black.
 - **Rays:** the live game's own mod GpuSaver sets EVE's `temporalUpscaling = x16`, kscale1 has the default x9. Fine contrast against all rays (x1): x8 95 %, x9 93, x12 91, x16 86; x9 has teeth on edges, with painted clouds too (EVE spreads its rays in a good order only at x12, x16, x32);
   x12 flickers like x9, x16 a fifth more. 5.84, 5.67, 5.57 ms a frame for x9, x12, x16 (1152 x 648). So x12.
-- **Cover:** 29 % of squares 150 km wide had no cloud, painted 1 %. Now 4 %, mean .65 (painted .57), overcast .31 (.17; whole storms are): `fairWeather` where the simulation has none, and `groups`: swirling noise some hundred km wide, taken where and when a patch was born (`Mood`), so the wind carries it. Only in fair weather (next section).
+- **Cover:** 29 % of squares 37 km wide had no cloud, painted 1 %. Now 4 %, mean .65 (painted .57), overcast .31 (.17; whole storms are): `fairWeather` where the simulation has none, and `groups`: swirling noise some hundred km wide, taken where and when a patch was born (`Mood`), so the wind carries it. Only in fair weather (next section).
   Thin cloud counts in these numbers: look at the globe too (tracking station from 950 units; closer than 3.5 radii EVE may hide clouds).
 - Farm: `Weather.kind` (a tower kind's density, noise, profile) and `Weather.shader` (another bundle) work while the game runs; `KerbinProbe.rays up=x12`. kscale1 needs about 12.5 GB of graphics memory and is refused above that: `kspfarm set kscale1 --res 1152x648 --setting TEXTURE_QUALITY=1`, and back.
 
@@ -116,10 +116,21 @@ The simulation's humidity always had commas, spirals and dry slots; three things
 - **Drawing** (`low()`): rank and pattern as normal numbers (`bell()`), added, read off the painted maps' distribution. Storms: weight of the simulation .88 (`_Sky.z`). Fair weather: contrast 1.6 for the pattern (`_Sky.y`), or it is an even haze.
 - **Clusters:** the 600 km tile, blurred to 13 km and as much stronger, gathers fair-weather heaps in groups 20 to 70 km wide.
 - **From afar** thin cloud hardly shows (.3 of cover a tenth, .55 a half), as in our painted picture of the planet.
-- **Result**, squares 150 km wide: mean .57 (painted .57), overcast .19 (.17), nearly clear .03 (.01). Different from the painted maps: more cloud at the equator (.34, .18), less at 60 to 75 deg (.35, .63): that is where the simulation has its storms.
+- **Result**, squares 37 km wide (said 150 before, wrongly): mean .57 (painted .57), overcast .19 (.17), nearly clear .03 (.01). Different from the painted maps: more cloud at the equator (.34, .18), less at 60 to 75 deg (.35, .63): that is where the simulation has its storms.
 - In flight 5.50 ms a frame against 5.12 painted (3 x 6 s each, 1152 x 648, x12). At 1000x the largest change between frames is 1.2 x the median. Step 11.4 ms.
 - Map pictures and globes: longitude of a texel is `u = .75 - lon / 360`; with .25 everything is half a planet off.
 - Not done: comparison with satellite pictures of Earth (user's idea; NASA's site needs the user's OK in the app's browser).
+
+### Against Blackrack's own map (three moments over 1.2 days, after the tropical storms were made smaller)
+| | Blackrack | Our painted | Live |
+|---|---|---|---|
+| Mean density | .32 | .32 | .30 to .32 |
+| Sky with cloud (density over .15) | .57 | .57 | .54 to .56 |
+| Squares 37 km wide: clear (< 10 %), overcast (> 98 %) | .19, .24 | .09, .17 | .11 to .14, .18 |
+| Squares 150 km wide: the same | .07, .13 | .00, .08 | .03 to .06, .06 |
+| Mean density at 0-15, 15-30, 30-45, 45-60, 60-75 deg | .18 .19 .32 .49 .65 | .17 .19 .31 .50 .64 | .34 .22 .30 .35 .36 |
+
+Totals match; latitudes do not: too cloudy at the equator, too clear beyond 45 deg. Knob `even` (.6) takes the difference between latitudes out on purpose; lower it, or add a wanted share per latitude, to come nearer.
 
 ### Sizes (user: "We should follow the same rule as land. [S]mall things get real scale, large things are scaled with planet")
 Same rule as `procPlanets.md`, "Size of features". Kerbin's radius is 1500 km, Earth's 6371: large = Earth / 4.25.
