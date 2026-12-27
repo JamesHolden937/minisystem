@@ -70,6 +70,17 @@ tools/farm/farmBoot.sh; ~/krpcLab/.venv/bin/python tools/farm/weatherTour.py sta
 - Painted maps stay loaded and show until the first set is ready, and in the main menu. `enabled = false` in the cfg, or removing cfg and plugin, brings them back.
 - **Skipped, EVE has nothing for them:** desert dust, lying snow, cloud base by dryness. StockVolumetricClouds' own hurricanes, supercells, cirrus still run on their scripts beside ours.
 
+### Map view, tracking station, orbit (user: "dlss really smears and jitters the clouds ... in tracking station ... it kind of feels like we're back in volumetric clouds v4")
+From 260 km up and in every map EVE draws no volumetric clouds, only flat spheres with a picture each (`_MainTex`); ours are `far[0]` (low, 8192) and `far[1]` (towers, 4096), about 170 MB more than before.
+- **Smear:** Retooled tells DLSS that whatever stands still in the map's space drifts with the planet's way round the Sun (`TemporalInputs.WorldOrigin`), .07 px a frame at 1x. But the map moves along. DLSS drew the clouds out into slanted streaks
+  (contrast along one diagonal 1.33 x the other; now 1.04, as in a clean picture). `Origin` in `Weather.cs` sets that drift to nothing in map view and tracking station, for every planet.
+- **Glitter:** the maps had no mipmaps; at DLSS's half resolution specks came and went. Now mipmaps, and a bias of log2(render / screen), which is what Retooled gives all textures, plus one.
+- **Flat white:** now lit in the shader (`sunlit`): shadows of higher clouds towards the Sun (six steps over a map of cloud tops), slopes to and from it, and brightness .5, because EVE doubles it and everything thick was plain white. A thin veil ties broad cloud together.
+- Drawn in up to 16 bands, one a frame; all at once in fast time warp.
+- Costs .3 ms a frame in map view against the painted maps (2.1, 1.8; 2048 x 1152, DLSS 50 %).
+- Test: `KerbinProbe.film`/`.grab` with `spin=` turn the map's camera the same way each time, so DLSS can be laid over a film without it (`KerbinProbe.aa mode=0 scale=150`).
+- Closer than 2.5 radii in map view EVE hides its clouds on purpose (`mapViewCloudFade` in its quality settings; back from 3.5 radii).
+
 ### Measured (kscale1 alone on the farm, 1600 x 900, RTX 5070 Ti, no frame cap; mean ms a frame, live against painted maps)
 | Ground | 12 km up | 150 km up | Map view |
 |---|---|---|---|
@@ -82,7 +93,6 @@ About .5 GB of graphics memory by the sizes of the textures. Clips (`logs/weathe
 - A patch's place must not be "wind now x age": the wind changes a little and every cloud jumps by kilometres. Hence `Tracks`.
 - Hills hold their clouds while the air moves on. In a map that only turns with the wind between two drawings they slide off and snap back; so hills are done every frame.
 - `ComputeBuffer.SetData` counts elements of the array, not of the buffer: cells as pairs of uint need twice the count (the south had no pattern).
-- EVE shows no clouds in map view closer than some 5000 to 5500 km from Kerbin's middle, with or without us.
 - `KerbinProbe.hop` keeps holding the probe after a reload, and then there is no time warp: `height=0` first (`weatherTour.py start` does it).
 - Checked too: quicksave and quickload in flight (loads the saved state), 100,000x (stays ahead, 14 days without a wind restart), space center and tracking station; no exception of ours.
 - Not tested: 3200 x 1800 and more, a long session, other graphics cards.

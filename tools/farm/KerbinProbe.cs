@@ -4,6 +4,7 @@
 //   KerbinProbe.colour radius=1500         median colour of the terrain mesh round the craft
 //   KerbinProbe.planet on=1 debug=0        our planet motion (tools/planetMotion) on or off; debug=1 paints the pixels it covers
 //   KerbinProbe.grab file=/abs/x frames=8  the motion and depth that DLSS or TAA is given, frame by frame: x.0.motion .. (float RG, y as in the texture) and x.0.depth (float); prints their size
+//                                         spin=.2 tilt= zoom=: degrees (share of the distance) a frame that map view's camera moves meanwhile; the same for film
 //   KerbinProbe.world                      metres a frame that planet, nearest terrain quad, camera and craft move in Unity's world, over 40 frames
 //   KerbinProbe.trees                      mip bias, filter and size of the pictures on trees and canopy, how many trees are drawn
 //   KerbinProbe.cover secs=20 range=2200   frame by frame: terrain quads with wood in view and nearer than that (the canopy has given way there), and how many of them carry no trees: holes in the woods
@@ -61,10 +62,14 @@ public class KerbinProbe : MonoBehaviour
         Vector3d at = b.GetWorldSurfacePosition(lat, lon, ground + height); v.SetPosition(at, true); v.SetWorldVelocity((b.inverseRotation ? Vector3d.zero : b.getRFrmVel(at)) - Krakensbane.GetFrameVelocity());
     }
     string grabbed; bool grabbing;
-    string Grab(Dictionary<string, string> a) { if (grabbing) { if (grabbed == null) return null; grabbing = false; return grabbed; } grabbing = true; grabbed = null; StartCoroutine(Grabbing(Text(a, "file"), (int)Num(a, "frames", 8))); return null; }
+    string Grab(Dictionary<string, string> a) { if (grabbing) { if (grabbed == null) return null; grabbing = false; return grabbed; } grabbing = true; grabbed = null; Move(a); StartCoroutine(Grabbing(Text(a, "file"), (int)Num(a, "frames", 8))); return null; }
+    // map view's camera, moved the same way in every frame of a film or a grab: spin= tilt= degrees, zoom= share of the distance
+    float spin, tilt, zoom; void Move(Dictionary<string, string> a) { spin = Num(a, "spin", 0) * Mathf.Deg2Rad; tilt = Num(a, "tilt", 0) * Mathf.Deg2Rad; zoom = Num(a, "zoom", 0); }
+    void Update() { if ((grabbing || filming) && PlanetariumCamera.fetch != null && (spin != 0 || tilt != 0 || zoom != 0)) { var c = PlanetariumCamera.fetch; c.camHdg += spin; c.camPitch += tilt; if (zoom != 0) c.SetDistance(c.Distance * (1 + zoom)); } }
     System.Collections.IEnumerator Grabbing(string file, int frames)
     {
         string said = "";
+        for (int i = 0; i < 20; i++) yield return null;
         for (int i = 0; i < frames; i++)
         {
             yield return new WaitForEndOfFrame(); var all = Resources.FindObjectsOfTypeAll<RenderTexture>();
@@ -195,7 +200,7 @@ public class KerbinProbe : MonoBehaviour
         var c = PlanetariumCamera.fetch; var b = a.ContainsKey("body") ? FlightGlobals.GetBodyByName(a["body"]) : FlightGlobals.GetHomeBody(); c.SetTarget(b); var sun = (Planetarium.fetch.Sun.position - b.position);
         // heading of the camera from the Sun: 0 = full day side, 180 = full night side
         c.camPitch = (float)(Num(a, "pitch", 0) * Math.PI / 180); c.SetDistance((float)Num(a, "distance", 1200)); Vector3 to = ((Vector3)sun).normalized; float best = 9; double want = Math.Cos(Num(a, "from", 120) * Math.PI / 180);
-        for (int i = 0; i < 360; i++) { Vector3 d = (c.GetPivot().parent ? c.GetPivot().parent.rotation : Quaternion.identity) * (Quaternion.AngleAxis(i, Vector3.up) * Vector3.back); float e = Mathf.Abs(Vector3.Dot(d, to) - (float)want); if (e < best) { best = e; c.camHdg = i * Mathf.Deg2Rad; } }
+        for (int i = 0; i < 360; i++) { Vector3 d = Quaternion.AngleAxis(i + (float)Planetarium.InverseRotAngle, Vector3.up) * Vector3.back; float e = Mathf.Abs(Vector3.Dot(d, to) - (float)want); if (e < best) { best = e; c.camHdg = i * Mathf.Deg2Rad; } }
         if (a.ContainsKey("ambient")) { float g = (float)Num(a, "ambient", 0); RenderSettings.ambientLight = new Color(g, g, g); }
         return "hdg=" + c.camHdg.ToString(C) + " off=" + best.ToString(C) + " ambient=" + RenderSettings.ambientLight + " " + RenderSettings.ambientMode + " " + RenderSettings.ambientIntensity.ToString(C) + " " + RenderSettings.defaultReflectionMode + " " + RenderSettings.reflectionIntensity.ToString(C) + " lights: " + string.Join(", ", UnityEngine.Object.FindObjectsOfType<Light>().Where(l => l.enabled).Select(l => l.name + " " + l.type + " " + l.intensity.ToString(C) + " mask " + l.cullingMask.ToString("X") + " " + l.color));
     }
@@ -231,7 +236,7 @@ public class KerbinProbe : MonoBehaviour
     }
     // so many finished pictures in a row, a 60th of a second apart in game time however long each takes: raw RGB24, bottom row first, one after the other in one file
     string filmed; bool filming;
-    string Film(Dictionary<string, string> a) { if (filming) { if (filmed == null) return null; filming = false; return filmed; } filming = true; filmed = null; StartCoroutine(Filming(Text(a, "file"), (int)Num(a, "frames", 48))); return null; }
+    string Film(Dictionary<string, string> a) { if (filming) { if (filmed == null) return null; filming = false; return filmed; } filming = true; filmed = null; Move(a); StartCoroutine(Filming(Text(a, "file"), (int)Num(a, "frames", 48))); return null; }
     System.Collections.IEnumerator Filming(string file, int frames)
     {
         Time.captureFramerate = 60; for (int i = 0; i < 30; i++) yield return null; var p = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false); string bad = null;

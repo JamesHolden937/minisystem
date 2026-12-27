@@ -19,7 +19,7 @@ Shader "MiniSystem/Weather"
     float4 _Step;                                          // s since the first step, s to the second, share of the second
     struct Patch { float3 at; float life; float4 h, h2; }; struct Tower { float3 at; float life, there, size; float2 dir; float4 h; };      // where the wind has carried them by now (Tracks in Weather.cs)
     StructuredBuffer<Patch> _Patches; StructuredBuffer<Tower> _Towers; StructuredBuffer<uint2> _PatchCells, _TowerCells; StructuredBuffer<uint> _PatchList, _TowerList;      // cells of latitude and longitude: first entry, count
-    float4 _Slide;                                         // s since the older set, s until the newer, share of the newer
+    float4 _Slide;                                         // s since the older set, s until the newer, share of the newer; from afar: how white, less than 1 or EVE draws every thick cloud plain white
     float4 _Turn[3];                                       // cloud frame -> geographic (x: lat 0 lon 0, y: north pole, z: lat 0 lon 90)
     float4 _Look;                                          // cover, softness, mountains, height
 
@@ -103,6 +103,19 @@ Shader "MiniSystem/Weather"
         const float c = saturate(h.air.x * _Look.x + hills(g, h.wind)), cov = saturate(.5 + (h.pattern.x - (1 - c)) * _Look.y) * ramp(c, .01, .12); return float2(cov, saturate(h.pattern.y * _Look.w + .4 * h.air.y * ramp(c, .45, .8) * (.4 + .6 * h.pattern.x)));
     }
     float2 high(Here h) { const float2 t = h.tower; if (t.x < .02) return 0; const float n = h.pattern.x - .5; return float2(ramp(t.x + n * .55 * (1 - t.y), .12, .75), ramp(t.y + n * .2, .3, 1.1)); }
+    // ---- light, for the view from afar -------------------------------------------------------------------------------------------------------------------------------------------------------
+    sampler2D _Tops; float4 _Sun; float4 _Light;           // how high the clouds reach, in units of 14 km; the Sun, geographic; shadow, relief, heights drawn so many times too high, veil
+    float lowTop(float2 c) { return saturate(c.x * 1.6) * (1750 + 1700 + 4000 * c.y); }
+    float towerTop(float2 c) { return c.x * (6500 + 7000 * saturate(c.y)); }
+    float top(float3 g, float lod) { return tex2Dlod(_Tops, float4(back(g, _Turn), 0, lod)).x * 14e3; }
+    // how bright a cloud top at height z looks: in the shadow of higher clouds towards the Sun, and leaning to or from it
+    float sunlit(float3 g, float z, float white)
+    {
+        const float up = dot(g, _Sun.xyz); if (up < -.15) return white * _Slide.w; float3 t = _Sun.xyz - g * up; const float flat = max(length(t), 1e-3); t /= flat; const float rise = max(up, .03) / flat;
+        float dark = 0; [unroll] for (int i = 0; i < 6; i++) { const float d = 2500 * exp2(i * .75), y = z + d * rise / _Light.z + d * d / (2 * R); dark = max(dark, saturate((top(normalize(g + t * d / R), i * .5) - y) / (500 + .06 * d))); }
+        float lean = 0; [unroll] for (int k = 0; k < 3; k++) { const float d = 3000 * exp2(k * 1.4); lean += clamp((top(normalize(g - t * d / R), k * 1.4) - top(normalize(g + t * d / R), k * 1.4)) / (2 * d) * _Light.z, -1, 1); }
+        return white * (1 - _Light.x * dark) * clamp(1 - _Light.y * lean * flat, .35, 1.4) * _Slide.w;
+    }
     ENDCG
 
     SubShader
@@ -143,13 +156,22 @@ Shader "MiniSystem/Weather"
                 return float4(ramp(m, .08, .6), saturate((top - 60) / 2540), 0, 1);
             }
             ENDCG }
-        Pass { Name "Low from afar" CGPROGRAM             // the layers as seen from orbit and in map view: brightness and cover. The pattern shades thick sheets, or they are white blots
+        Pass { Name "Low from afar" CGPROGRAM             // the layers as seen from orbit and in map view: brightness (times cover) and cover, lit by the Sun as it stands
             #pragma fragment frag
-            float4 frag(float4 pos : SV_Position) : SV_Target { const float3 g = place(pos); const Here h = here(g); const float x = ramp(low(g, h).x, .22, .8), n = ramp(h.pattern.x, 0, .9), b = x * (.5 + .5 * n); return float4(b, b, b, x * (.6 + .4 * n)); }
+            float4 frag(float4 pos : SV_Position) : SV_Target
+            {
+                const float3 g = place(pos); const Here h = here(g); const float2 c = low(g, h); const float x = ramp(c.x, .22, .9), n = ramp(h.pattern.x, .1, .95);
+                // a thin veil between the clouds where the weather has much of it: without it wide sheets and fronts are only specks
+                const float veil = _Light.w * ramp(h.air.x * _Look.x, .22, .8) * (.35 + .65 * h.pattern.x), solid = x * (.55 + .37 * n), a = solid + veil * (1 - solid); if (a <= .004) return 0;
+                return float4((a * sunlit(g, max(lowTop(c), 2500), lerp(.8, .72 + .28 * n, solid / a))).xxx, a);
+            }
             ENDCG }
         Pass { Name "Towers from afar" CGPROGRAM
             #pragma fragment frag
-            float4 frag(float4 pos : SV_Position) : SV_Target { const Here h = here(place(pos)); const float x = ramp(high(h).x, .22, .8), b = x * (.7 + .3 * h.pattern.x); return float4(b, b, b, x); }
+            float4 frag(float4 pos : SV_Position) : SV_Target
+            {
+                const float3 g = place(pos); const Here h = here(g); const float2 c = high(h); const float a = ramp(c.x, .22, .85) * .93; if (a <= 0) return 0; return float4((a * sunlit(g, towerTop(c), .85 + .15 * h.pattern.x)).xxx, a);
+            }
             ENDCG }
         Pass { Name "Wet" CGPROGRAM
             #pragma fragment frag
@@ -158,6 +180,10 @@ Shader "MiniSystem/Weather"
         Pass { Name "Small" CGPROGRAM                     // for the main program: cover and height of low clouds and towers
             #pragma fragment frag
             float4 frag(float4 pos : SV_Position) : SV_Target { const float4 uv = float4(pos.xy * _Size.xy, 0, 0); return float4(tex2Dlod(_Src, uv).xy, tex2Dlod(_Src2, uv).xy); }
+            ENDCG }
+        Pass { Name "Tops" CGPROGRAM                      // how high the clouds reach, for their shadows
+            #pragma fragment frag
+            float4 frag(float4 pos : SV_Position) : SV_Target { const float3 g = place(pos); const Here h = here(g); return float4(max(lowTop(low(g, h)), towerTop(high(h))) / 14e3, 0, 0, 1); }
             ENDCG }
     }
 }
