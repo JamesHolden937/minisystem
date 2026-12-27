@@ -1,5 +1,5 @@
 // weather bench IN                     ms a step on one thread, every level
-// weather run IN LEVEL DAYS STEP EVERY OUT [SKIP] [knob=value ..]   days of 86400 s; writes a picture (7 x uint8 planes + low wind) every EVERY s after SKIP days, means to OUT.mean
+// weather run IN LEVEL DAYS STEP EVERY OUT [SKIP] [knob=value ..]   days of 86400 s; writes a picture (12 x uint8 planes, see put()) every EVERY s after SKIP days, means to OUT.mean
 #include "weather.h"
 #include <chrono>
 #include <vector>
@@ -20,10 +20,18 @@ int main(int n, char** a) {
         double s0 = now(); int d = 0; for (; d < 20; d++) { for (int i = 0; i < 96; i++) c1.step(900); if (d == 1 || d == 4 || d == 9 || d == 19) { double r = 0, h = 0, g = 0; for (int j = 0; j < c1.H; j++) for (int i = 0; i < c1.W; i++) { size_t c = (size_t)j * c1.W + i; g += c1.cosl[j]; r += c1.cosl[j] * c1.rain[c]; h += c1.cosl[j] * c1.w[c] / c1.full[c]; } printf("  started from nothing, after %2d days (%.1f s of work): rain %.0f mm/yr, humidity %.2f\n", d + 1, (now() - s0) / 1e3, r / g * 8760, h / g); } }
         printf("  water's pattern then against a run of 15 days: %.2f (1 = the same)\n", gap(c1.w, a1.w));
     }
+    if (m == "mist") {                                      // weather mist IN LEVEL [DAYS]: how much mist by the hour, after 10 days
+        Weather w; if (!w.open(a[2], atoi(a[3]))) return 1; const int days = n > 4 ? atoi(a[4]) : 40; const char* name[] = {"land", "damp land", "desert", "shore", "sea", "cold sea", "space center", "tropical sea"}; double s[8][9] = {}, g[8][9] = {}, thick[8][9] = {}, br[9] = {}, bg = 0, du = 0, sn = 0, fl = 0, ga = 0; const int kj = (90.1 / 180) * w.H, ki = (180 - 74.56) / 360 * w.W;
+        for (int k = 0; k < days * 96; k++) { w.step(900); if (k < 960 || k % 2) continue; const double t = w.time / SOLAR;
+            for (int j = 0; j < w.H; j++) for (int i = 0; i < w.W; i++) { size_t c = (size_t)j * w.W + i; const double q = w.cosl[j]; if (fabs(w.lat[j]) > 1.22) continue; double h = (i + .5) / w.W + t; h -= floor(h); const int b = (int)(h * 9); const bool sea = w.sea[c] > .5; const float f = w.fog[c];     // the sun stands over longitude 0 at time 0: h = 0 is midnight
+                auto add = [&](int z) { s[z][b] += q * f; thick[z][b] += q * (f > .4f); g[z][b] += q; }; if (!sea) { add(0); if (w.damp[c] > .55f) add(1); if (w.sand[c] > .5f) add(2); } else { add(4); if (fabs(w.lat[j]) < .35) add(7); if (w.sst[c] < -2) add(5); } if (w.bx[c] * w.bx[c] + w.by[c] * w.by[c] > .4f && !sea) add(3); if (abs(j - kj) <= 1 && abs(i - ki) <= 1 && !sea) add(6);
+                ga += q; du += q * (w.dust[c] > .3f) * (w.sand[c] > .3f); bg += q * (w.sand[c] > .3f); sn += q * (w.snow[c] > 5) * !sea; fl += q * w.bolts[c]; if (!sea) br[b] += q * w.base[c]; } }
+        printf("mist by local hour, share of the area with thick mist, %%  (day of 9 hours: 0 = midnight, 2.25 = sunrise, 4.5 = noon, 6.75 = sunset)\n%14s", ""); for (int b = 0; b < 9; b++) printf("%4d-%d", b, b + 1); printf("\n"); for (int z = 0; z < 8; z++) { printf("%14s", name[z]); for (int b = 0; b < 9; b++) printf("%6.1f", 100 * thick[z][b] / std::max(g[z][b], 1e-9)); printf("\n"); }
+        printf("%14s", "cloud base, m"); for (int b = 0; b < 9; b++) printf("%6.0f", br[b] / g[0][b]); printf("\ndust in %.1f %% of the deserts, snow lies on %.1f %% of the globe within 70 deg, %.2f flashes per 1000 km2 and hour\n", 100 * du / bg, 100 * sn / ga, fl / ga); }
     if (m == "run" && n >= 8) {
         Weather w; int skip = n > 8 ? atoi(a[8]) : 0;
         for (int i = 9; i < n; i++) { char k[32]; float v; if (sscanf(a[i], "%31[^=]=%f", k, &v) != 2) return 3; std::string s = k; Knobs& K = w.K;
-            if (s == "ld") K.ld = v; else if (s == "warm") K.warm = v; else if (s == "drag") K.drag = v; else if (s == "high") K.high = v; else if (s == "hill") K.hill = v; else if (s == "latent") K.latent = v; else if (s == "pour") K.pour = v; else if (s == "rate") K.rate = v; else if (s == "wet") K.wet = v; else if (s == "clear") K.clear = v; else return 3; }
+            if (s == "ld") K.ld = v; else if (s == "warm") K.warm = v; else if (s == "drag") K.drag = v; else if (s == "high") K.high = v; else if (s == "hill") K.hill = v; else if (s == "latent") K.latent = v; else if (s == "pour") K.pour = v; else if (s == "rate") K.rate = v; else if (s == "wet") K.wet = v; else if (s == "clear") K.clear = v; else if (s == "deep") K.deep = v; else if (s == "lift") K.lift = v; else if (s == "misty") K.misty = v; else if (s == "gather") K.gather = v; else return 3; }
         if (!w.open(a[2], atoi(a[3]))) return 1; double days = atof(a[4]); float dt = atof(a[5]), every = atof(a[6]); FILE* o = fopen(a[7], "wb"); long steps = (long)(days * DAY / dt), k = std::max(1L, (long)(every / dt)); std::vector<uint8_t> b(w.N); std::vector<double> mr(w.N), ml(w.N), mk(w.N), mu(w.N); long cnt = 0, resets = 0;
         for (long i = 0; i < steps; i++) {
             w.step(dt); if (w.calmed) resets++;
@@ -31,7 +39,7 @@ int main(int n, char** a) {
                 printf("day %6.1f  rain %5.0f mm/yr  low cloud %.2f  humidity %.2f  low wind mean %4.1f max %5.1f  high wind max %5.1f  rising max %.3f\n", w.time / DAY, r / ar * 24 * 365, lo / ar, rh / ar, ke / ar, bot, top, ps); fflush(stdout); if (!(r == r)) return 4; }
             if (w.time < skip * DAY) continue; cnt++; for (size_t c = 0; c < w.N; c++) mr[c] += w.rain[c], ml[c] += w.low[c], mk[c] += w.u1[c], mu[c] += w.lu[c];
             if (every > 0 && i % k == 0) { auto put = [&](const float* f, float lo, float hi) { for (size_t c = 0; c < w.N; c++) b[c] = (uint8_t)(clamp((f[c] - lo) / (hi - lo), 0, 1) * 255 + .5f); fwrite(b.data(), 1, w.N, o); };
-                put(w.low, 0, 1); put(w.tall, 0, 1); put(w.cirrus, 0, 1); put(w.rain, 0, 5); put(w.warm, -12, 12); put(w.lu, -40, 40); put(w.lv, -40, 40); }
+                put(w.low, 0, 1); put(w.tall, 0, 1); put(w.cirrus, 0, 1); put(w.rain, 0, 5); put(w.warm, -12, 12); put(w.lu, -40, 40); put(w.lv, -40, 40); put(w.fog, 0, 1); put(w.dust, 0, 1); put(w.bolts, 0, 12); put(w.snow, 0, 50); { static std::vector<float> h; h.resize(w.N); for (size_t c = 0; c < w.N; c++) h[c] = w.w[c] / w.full[c]; put(h.data(), 0, 1); } }
         }
         if (resets) printf("winds broke and were started anew: %ld times\n", resets);
         fclose(o); std::vector<float> f(w.N); FILE* q = fopen((std::string(a[7]) + ".mean").c_str(), "wb"); for (auto* v : {&mr, &ml, &mk, &mu}) { for (size_t c = 0; c < w.N; c++) f[c] = (*v)[c] / cnt; fwrite(f.data(), 4, w.N, q); } fclose(q);

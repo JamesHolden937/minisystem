@@ -10,6 +10,8 @@ logs/weather/weather check logs/weather/in_512.bin      # repeatable? save and l
 logs/weather/weather run IN LEVEL DAYS STEP EVERY OUT [SKIP] [knob=value ..]     # knobs: struct Knobs in weather.h
 .venv/bin/python tools/weather/draw.py sheet|film|mean ..                        # pictures, video, rain against climate.py
 .venv/bin/python tools/weather/closeup.py RUN.bin W FRAME OUT.png                # the painted cloud map ruled by the weather and by mountains, 576 m a pixel
+logs/weather/weather mist logs/weather/in_512.bin 3 30  # share of land, shore, sea, space center under thick mist by local hour; cloud base, dust, snow, flashes
+.venv/bin/python tools/weather/mist.py RUN.bin W START_DAY OUT.png [LAT LON]     # mist in the valleys over one morning, 576 m a pixel (RUN: hourly frames)
 ```
 Days here are 86400 s.
 
@@ -21,19 +23,31 @@ Days here are 86400 s.
 
 Air that has just rained rests for some hours (`spent`): without it the rain belt was one solid ribbon.
 
+## On top of every level (`ground()`, `breeze()`; user: "what about mist in mornings? ... and anything else that you could add without pushing my CPU too hard")
+- **Mist on land:** the ground cools at night by the game's own day-night swing (`air.py`), less under cloud; mist forms once damp air has cooled enough and the wind is weak, burns off after sunrise. Thick mist on 10 % of the land at sunrise, 18 % of damp land,
+  13 % at the space center, 0 by noon. Knob `misty`.
+- **Mist at sea:** only where air drifts over colder water (`seaIce.py`'s currents; nearer the equator the cold one is on the eastern side of an ocean). 4 to 6 % of cold sea, all day; tropics .3 %.
+- **Mist's shape** is not simulated: `mist.py` fills valleys up to a height over their floor (one fixed map: lowest ground within 10 km), the simulated amount sets how high.
+- **Sea breeze** (5 m/s at its peak, from formulas; level 2 and 3), **lightning** rate from tall cloud and rain, **snow** lying where rain falls below 0 C, **desert dust** from strong wind on dry sand, **wet ground** (`fell`), **cloud base** 125 m for every K of dryness: 1180 m
+  at dawn, 1900 m in the afternoon (land's mean).
+
 ## Measured (Ryzen 7800X3D, one thread, clang -O3, x86-64-v3; median ms a step)
 | Grid | Level 1 | Level 2 | Level 3 | Level 3 with 6 other cores busy | Memory |
 |---|---|---|---|---|---|
-| 512 x 256 (18 km) | .6 | 7.1 | 6.6 | 8.4 | 31 MB |
-| 1024 x 512 (9 km) | 2.6 | 30 | 27 | 29 | 122 MB |
+| 512 x 256 (18 km) | .6 | 8.1 | 7.5 | 8.4 before the extras | 37 MB |
+| 1024 x 512 (9 km) | 2.4 | 34 | 33 | 29 before the extras | 147 MB |
 
-- One step covers 900 to 1800 s of game time. At 512 with 1800 s steps: next to nothing at 1x, .4 % of a core at 1000x, 37 % at 100,000x. The 1024 grid cannot keep up at 100,000x.
-- **Step limit:** 2400 s ran clean over 110 days, 3000 s broke once, 3600 s all the time. Use at most 1800. 600 days at 1800 s were stable (512). A broken wind restarts the winds instead of reading outside the arrays.
-- Two runs are bit-identical; so is a run after save and load (9.4 MB raw floats; not tried smaller). From nothing, rain and humidity settle in 5 to 10 days = 3 to 6 s of work.
+The extras (mist and the rest) cost about 1 ms at 512, 5 ms at 1024.
+
+- One step covers 900 to 1800 s of game time. At 512 with 1800 s steps: next to nothing at 1x, .4 % of a core at 1000x, 42 % at 100,000x. The 1024 grid cannot keep up at 100,000x.
+- **Step limit:** 2400 s ran clean over 110 days, 3000 s broke once, 3600 s all the time. Use at most 1800. 600 days at 1800 s were stable (512, before the extras); with them 240 days at 1800 s, no restart. A broken wind restarts the winds instead of reading outside the arrays.
+- Two runs are bit-identical; so is a run after save and load (12.1 MB raw floats; not tried smaller). From nothing, rain and humidity settle in 5 to 10 days = 4 to 8 s of work.
 - The CPU has an unusually large cache (96 MB): others will be slower, above all at 1024.
-- Rain on land against climate.py, order of places: level 2 .72, level 3 about .3 (1 = same). Level 3 rains too much at the equator (4800 mm a year, climate.py 3900) and beyond 70 deg (700, 70). Amounts are not tuned; do that before rain decides anything visible.
+- Rain on land against climate.py, order of places: level 2 .72, level 3 about .33 (1 = same). Level 3 on land: 1006 mm a year (climate.py 1069), equator 3290 (3873) since `gather`; still far too wet beyond 70 deg (670, 70). The whole planet with its seas gets only half of climate.py's rain (802, 1611).
 
 ## Traps
+- Mist at sea needs a real chill (`over` above -.5 K): with the land's threshold, damp air alone put mist over all warm seas.
+- Lifted air makes cloud only where it is damp (`closeup.py`, `wet`), else dry mountains are clouded too. The slope there leaves out what is wider than 45 km: the simulation has it already.
 - Tracing air back along a great circle brings it in from 0.4 km nearer the equator every step: a steady false east wind of 10 m/s. Trace along latitude and longitude.
 - The trade winds must not carry the planet's own turning (f) with them: they already contain it.
 - Do not "correct" the change of `kd2` with latitude in q: the storms then grow without end.
@@ -45,5 +59,6 @@ Air that has just rained rests for some hours (`spent`): without it the rain bel
   (`closeup.py`: rank of the painted value against the cover), slope against wind adds cloud upwind and takes it away downwind.
 - Main drift stays EVE's rotation; the simulated fields must be shifted by the same angle.
 - Heights: `minAltitude`/`maxAltitude` of the cloud types go into a 128 x 128 table (type x height), so raised types cost nothing under the layer's ceiling (7.45 km).
-- **Not tested:** anything in the game; the Windows build (needs own sin, atan2, exp); GPU cost and memory of the swapped maps; terrain and weather threads together.
+- What EVE offers for the extras (from its configs, not tried): a cloud type "Fog" in Kerbin's weather layer, lightning with a spawn chance, wet surfaces and puddles. Snow and dust have no place there yet.
+- **Not tested:** anything in the game; mist against EVE's own fog type, whose map is 576 m a pixel; the Windows build (needs own sin, atan2, exp); GPU cost and memory of the swapped maps; terrain and weather threads together.
 - Other mods (2026-12): Kerbal Weather Project (MIT) plays back a climate model for stock Kerbin, no clouds; Windy makes wind by terrain, clouds only planned; none found that drives EVE.

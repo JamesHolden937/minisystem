@@ -19,6 +19,9 @@ constexpr int G = 3;                                        // ghost rows and co
 struct Knobs {
     float ld = 200e3f;                                      // m, size of storms (deformation radius) at 45 degrees
     float warm = 6 * 86400.f, drag = 100000, high = 40 * 86400.f;     // s: sun restores the temperature fall; ground slows the lower air; and the upper
+    float misty = 4;                                        // K, how early mist begins to form: more is more
+    float gather = .72f;                                    // share of the trade winds' meeting that gathers water
+    float deep = 4000;                                      // m, depth of the damp air
     float hill = 6000;                                      // m, depth of the lower layer: how strongly mountains bend the wind
     float latent = .35f;                                    // share of rain's heat that feeds the storms
     float wet = .036f, back = .81f, sink = .5f, lift = 1.6f;                // climate.py's
@@ -31,12 +34,12 @@ static inline float ramp(float x, float a, float b) { x = clamp((x - a) / (b - a
 
 struct Weather {
     int W = 0, H = 0, level = 3; size_t N = 0; double time = 0; Knobs K; size_t bytes = 0;
-    float *lat, *cosl, *sinl, *f, *kd2, *shear, *tropic, *mean, *tauEq, *warmth;           // per row
+    float *lat, *cosl, *sinl, *f, *kd2, *shear, *tropic, *mean, *tauEq, *warmth, *swing;           // per row
     float *sea, *broad, *near, *full, *damp, *belt[3][4];                                  // fixed fields
-    float *gx, *gy, *topo;
-    float *q1, *q2, *tau, *psi, *w, *ice, *fell, *spent;                                           // state: potential vorticity (upper, lower), thermal and mean stream function, water, high cloud, recent rain, air that has just rained and rests
+    float *gx, *gy, *topo, *sst, *bx, *by, *bdiv, *sand, *sx, *sy;                          // slopes; sea warmer than its latitude (K), and its slopes; sea breeze and how it spreads; deserts
+    float *q1, *q2, *tau, *psi, *w, *ice, *fell, *spent, *skin, *fog, *dust, *snow;                                           // state: potential vorticity (upper, lower), thermal and mean stream function, water, high cloud, recent rain, air that has just rained and rests; ground warmer than its daily mean (K), mist 0..1, dust 0..1, lying snow (mm of water)
     float *u1, *v1, *u2, *v2, *ou1, *ov1, *ou2, *ov2, *div, *warm, *up;                      // winds now and a step ago, spreading of the low air, warmer than usual (K), rising air (m/s)
-    float *low, *tall, *cirrus, *rain, *base;                                              // result: low cloud 0..1, towers 0..1, high cloud 0..1, mm an hour, height the terrain lifts the clouds by, m
+    float *low, *tall, *cirrus, *rain, *base, *bolts;                                              // result: low cloud 0..1, towers 0..1, high cloud 0..1, mm an hour, height of the clouds' base above the sea, m; flashes per 1000 km2 and hour
     float *lu, *lv, *freely, *before;                                                          // low wind with the trade winds, how freely air rises, warmth as wind and sun alone would have it
     float *pad, *pad2, *dx, *dy, *t1, *t2, *t3, *zr, *zi, *work, *inv, *al, *ah, *tw; bool fresh = true, calmed = false;
 
@@ -44,14 +47,14 @@ struct Weather {
 
     bool open(const char* file, int lev) {
         FILE* fp = fopen(file, "rb"); if (!fp) return false; int d[2]; if (fread(d, 4, 2, fp) != 2) return false; W = d[0]; H = d[1]; N = (size_t)W * H; level = lev;
-        for (float** p : {&lat, &cosl, &sinl, &f, &kd2, &shear, &tropic, &mean, &tauEq, &warmth}) *p = take(H);
-        for (float** p : {&sea, &broad, &near, &full, &damp, &gx, &gy, &topo, &q1, &q2, &tau, &psi, &w, &ice, &fell, &spent, &u1, &v1, &u2, &v2, &ou1, &ov1, &ou2, &ov2, &div, &warm, &up, &low, &tall, &cirrus, &rain, &base, &dx, &dy, &t1, &t2, &t3, &lu, &lv, &freely, &before}) *p = take(N);
+        for (float** p : {&lat, &cosl, &sinl, &f, &kd2, &shear, &tropic, &mean, &tauEq, &warmth, &swing}) *p = take(H);
+        for (float** p : {&sea, &broad, &near, &full, &damp, &gx, &gy, &topo, &q1, &q2, &tau, &psi, &w, &ice, &fell, &spent, &u1, &v1, &u2, &v2, &ou1, &ov1, &ou2, &ov2, &div, &warm, &up, &low, &tall, &cirrus, &rain, &base, &dx, &dy, &t1, &t2, &t3, &lu, &lv, &freely, &before, &sst, &bx, &by, &bdiv, &sand, &sx, &sy, &skin, &fog, &dust, &snow, &bolts}) *p = take(N);
         for (auto& b : belt) for (float*& p : b) p = take(N);
         pad = take((size_t)(W + 2 * G) * (H + 2 * G)); pad2 = take((size_t)(W + 2 * G) * (H + 2 * G)); zr = take(N); zi = take(N); work = take(32 * W); inv = take(2 * (size_t)H * (W / 2 + 1)); al = take(H); ah = take(H); tw = take(2 * W);
-        bool ok = fread(shear, 4, H, fp) == (size_t)H && fread(warmth, 4, H, fp) == (size_t)H;
+        bool ok = fread(shear, 4, H, fp) == (size_t)H && fread(warmth, 4, H, fp) == (size_t)H && fread(swing, 4, H, fp) == (size_t)H;
         for (float* p : {sea, broad, near, full}) ok &= fread(p, 4, N, fp) == N;
         for (auto& b : belt) for (float* p : b) ok &= fread(p, 4, N, fp) == N;
-        ok &= fread(damp, 4, N, fp) == N; fclose(fp); if (!ok) return false;
+        for (float* p : {damp, sst, bx, by, bdiv, sand}) ok &= fread(p, 4, N, fp) == N; fclose(fp); if (!ok) return false;
         const double om = 2 * M_PI / SIDEREAL, f45 = 2 * om * sin(M_PI / 4);
         for (int j = 0; j < H; j++) {
             double a = M_PI / 2 - (j + .5) / H * M_PI; lat[j] = a; cosl[j] = cos(a); sinl[j] = sin(a); f[j] = 2 * om * sin(a); kd2[j] = pow(f[j] / f45 / K.ld, 2);
@@ -63,6 +66,7 @@ struct Weather {
         for (int j = 0; j < H; j++) for (int i = 0; i < W; i++) {
             size_t c = (size_t)j * W + i; float mx = 1 / (2 * (float)(RADIUS * dphi) * std::max(cosl[j], .05f)), my = 1 / (2 * (float)(RADIUS * dphi));
             gx[c] = (near[(size_t)j * W + (i + 1) % W] - near[(size_t)j * W + (i + W - 1) % W]) * mx; gy[c] = (near[(size_t)std::max(j - 1, 0) * W + i] - near[(size_t)std::min(j + 1, H - 1) * W + i]) * my;
+            sx[c] = (sst[(size_t)j * W + (i + 1) % W] - sst[(size_t)j * W + (i + W - 1) % W]) * mx; sy[c] = (sst[(size_t)std::max(j - 1, 0) * W + i] - sst[(size_t)std::min(j + 1, H - 1) * W + i]) * my;
             topo[c] = f[j] * std::min(broad[c], 2500.f) / K.hill;
         }
         for (int i = 0; i < W; i++) { tw[2 * i] = cos(2 * M_PI * i / W); tw[2 * i + 1] = -sin(2 * M_PI * i / W); }
@@ -75,10 +79,10 @@ struct Weather {
     }
 
     // everything a save must hold; the rest follows from it
-    template <class F> void state(F each) { for (float* p : {q1, q2, tau, w, ice, fell, spent, u1, v1, u2, v2, ou1, ov1, ou2, ov2, rain, up, warm}) each(p, N * 4); each((float*)&time, 8); each((float*)&fresh, sizeof fresh); }
+    template <class F> void state(F each) { for (float* p : {q1, q2, tau, w, ice, fell, spent, skin, fog, dust, snow, low, u1, v1, u2, v2, ou1, ov1, ou2, ov2, rain, up, warm}) each(p, N * 4); each((float*)&time, 8); each((float*)&fresh, sizeof fresh); }
 
     void reset(uint32_t seed) {
-        fresh = true; time = 0; memset(ice, 0, N * 4); memset(spent, 0, N * 4); memset(psi, 0, N * 4); memset(up, 0, N * 4); memset(warm, 0, N * 4);
+        fresh = true; time = 0; for (float* p : {ice, skin, fog, dust, snow, low}) memset(p, 0, N * 4); memset(spent, 0, N * 4); memset(psi, 0, N * 4); memset(up, 0, N * 4); memset(warm, 0, N * 4);
         for (int j = 0; j < H; j++) for (int i = 0; i < W; i++) {
             size_t c = (size_t)j * W + i; w[c] = .6f * full[c]; fell[c] = 2; tau[c] = tauEq[j] * .6f;
             float n = 0; for (int k = 3; k < 9; k++) n += sinf(k * 2 * PI * i / W + (k * 7919u * seed % 628) * .01f + lat[j] * 5);
@@ -249,6 +253,32 @@ struct Weather {
                 t1[c] -= side * wind * y * e; t2[c] += side * wind * x * e; div[c] -= power * (1.5e-5f * front * e + .3e-5f * e - .9e-5f * std::max(-x, 0.f) * e); }); }
     }
 
+    // sea breeze: by day towards the land, by night, weaker, away from it. Sum of the sine and cosine of the longitude, so that no point needs its own
+    void breeze() {
+        const double t = -time / SOLAR; const float n = 2 * PI * (float)(t - (long long)t) + 1.05f; for (int i = 0; i < W; i++) { const float h = cosf(2 * PI * ((i + .5f) / W - .5f) - n); work[i] = 5 * (h > 0 ? h : .4f * h); }
+        for (int j = 0; j < H; j++) { const size_t o = (size_t)j * W; const float g = clamp(warmth[j] / 12, 0, 1); for (int i = 0; i < W; i++) { const size_t c = o + i; const float k = g * work[i]; t1[c] += k * bx[c]; t2[c] += k * by[c]; div[c] += .5f * k * bdiv[c]; } }
+    }
+
+    // ---- the ground and the air on it: warmth of the hour, mist, dust, snow, lightning -----------------------------------------------------------------------------------------
+    void ground(const float* u, const float* v, float dt) {
+        const double t = -time / SOLAR; const float n = 2 * PI * (float)(t - (long long)t), hr = dt / 3600; for (int i = 0; i < W; i++) work[i] = cosf(2 * PI * ((i + .5f) / W - .5f) - n);      // 1 at noon, -1 at midnight
+        for (int j = 0; j < H; j++) { const size_t o = (size_t)j * W; const float amp = swing[j], mean0 = warmth[j];
+#pragma clang loop vectorize(assume_safety)
+            for (int i = 0; i < W; i++) { const size_t c = o + i; const float land = 1 - sea[c], sun = work[i], rh = w[c] / full[c], wind = .55f * sqrtf(u[c] * u[c] + v[c] * v[c]);          // of 10 m height
+                skin[c] += (land * 2 * amp * (1 - .7f * low[c]) * sun - skin[c]) * std::min(dt / 9000, 1.f);                                                     // lags the sun by a sixth of a day
+                const float soil = ramp(fell[c], .5f, 5), damp1 = clamp(.44f + .55f * rh + land * .1f * soil + .1f * sea[c], .1f, 1), dry = 20 * (1 - damp1);      // K the air must cool by before mist forms
+                // land: the clear, calm night cools damp air. sea: mild damp air drifts over colder water; without that chill no mist, however damp
+                const float cooled = -skin[c] * (1 - .4f * ramp(wind, 1.5f, 7)), chilled = clamp(-(u[c] * sx[c] + v[c] * sy[c]) * 30000, 0, 6) - .45f * sst[c];
+                const float over = land * cooled + sea[c] * chilled - dry, calm = 1 - ramp(wind, land * 4 + sea[c] * 9, land * 9 + sea[c] * 15), want = ramp(over, sea[c] > .5f ? -.5f : -K.misty, sea[c] > .5f ? 3.f : 2.5f) * calm * (1 - .7f * ramp(rain[c], .2f, 1.5f));
+                const float up1 = std::min(hr / 1.2f, 1.f), down = std::min(hr / (land * std::max(sun, 0.f) > .1f ? .7f : 2.f), 1.f), d = want - fog[c]; fog[c] = clamp(fog[c] + d * (d > 0 ? up1 : down), 0, 1);
+                // dust: strong wind over dry sand by day, carried off by the wind, washed out by rain
+                const float raise = sand[c] * ramp(wind + 2.5f * std::max(sun, 0.f), 6, 12) * (1 - soil); dust[c] = clamp(dust[c] * (1 - hr / 9 - std::min(rain[c], 2.f) * hr * .4f) + raise * hr * .35f, 0, 1);
+                const float air = mean0 - near[c] * .0081f + skin[c], cold = 1 - ramp(air, -1, 2); snow[c] = std::max(snow[c] + rain[c] * hr * cold - std::max(air, 0.f) * hr * (4 / 24.f), 0.f); snow[c] = std::min(snow[c], 500.f);
+                bolts[c] = tall[c] * tall[c] * ramp(rain[c], .3f, 2) * (.25f + 1.75f * land) * 6;
+                base[c] = near[c] + clamp(125 * std::max(dry + .6f * skin[c], 0.f), 150, 3500);                                                                       // 125 m for every K, as for real clouds
+            } }
+    }
+
     // ---- water: evaporates, rises, rains ------------------------------------------------------------------------------------------------------------------------------------
     void water(const float* u, const float* v, const float* freely, float dt) {
         const double noon = -time / SOLAR; const uint32_t turn = (uint32_t)(time / dt) * 2654435761u; const float day = 1 / (float)DAY, eg = level == 3 ? 1 : 0;
@@ -275,7 +305,7 @@ struct Weather {
                 const float rising = clamp(up[c] * 40 - div[c] * 3e4f, -1, 1.5f), heat = land * noonish;
                 low[c] = clamp(ramp(rh + .14f * rising + .1f * heat + .3f * clamp(slope, -1, 1), K.clear, K.clear + .6f) * (1 - .25f * land * std::max(-hour, 0.f)), 0, 1);
                 tall[c] = clamp(ramp(rain[c], .15f, 1.4f) * (.35f + .65f * ramp(warmth[j] - near[c] * .0081f, 2, 18)) + .6f * heat * ramp(rh, .62f, .95f) * ramp(warmth[j], 8, 22), 0, 1);
-                base[c] = near[c] * .8f * clamp(slope * 2 + .4f, 0, 1); const float src = std::max(ramp(rain[c], .1f, 1.2f), .8f * ramp(rising, .35f, 1.2f) * ramp(rh, .4f, .8f));
+                const float src = std::max(ramp(rain[c], .1f, 1.2f), .8f * ramp(rising, .35f, 1.2f) * ramp(rh, .4f, .8f));
                 ice[c] = level == 1 ? .3f * ramp(rh, .6f, 1) : std::max(ice[c] * (1 - dt / (9 * 3600.f)), src); cirrus[c] = ice[c];
             } }
     }
@@ -283,19 +313,20 @@ struct Weather {
     // ---- one step ------------------------------------------------------------------------------------------------------------------------------------------------------------
     void ride(float*& a, bool hold) { if (hold) pull<true>(a, t3); else pull<false>(a, t3); std::swap(a, t3); }
     void step(float dt) {
-        trades(level < 3); if (level > 1) waves(); if (level == 2) paths();
+        trades(level < 3); if (level > 1) waves(), breeze(); if (level == 2) paths();
         memcpy(freely, t3, N * 4);
         if (level == 3) for (size_t c = 0; c < N; c++) lu[c] = t1[c] + u2[c], lv[c] = t2[c] + v2[c]; else memcpy(lu, t1, N * 4), memcpy(lv, t2, N * 4);
         if (level == 1) { clouds(lu, lv, dt); time += dt; return; }
         if (level == 2) {
-            fresh = true; trace(lu, lv, lu, lv, dt); ride(w, true); ride(spent, true); shadow(); water(lu, lv, freely, dt);
-            for (size_t c = 0; c < N; c++) u1[c] = lu[c] * 1.8f; trace(u1, lv, u1, lv, dt); ride(ice, true); clouds(lu, lv, dt); time += dt; return;
+            fresh = true; trace(lu, lv, lu, lv, dt); ride(w, true); ride(spent, true); ride(fog, true); ride(dust, true); shadow(); water(lu, lv, freely, dt);
+            for (size_t c = 0; c < N; c++) u1[c] = lu[c] * 1.8f; trace(u1, lv, u1, lv, dt); ride(ice, true); clouds(lu, lv, dt); ground(lu, lv, dt); time += dt; return;
         }
+        for (size_t c = 0; c < N; c++) div[c] *= K.gather;
         // upper layer: its potential vorticity and the high clouds ride on it
         trace(u1, v1, ou1, ov1, dt); ride(q1, false); ride(ice, true);
         // lower layer, with the trade winds: vorticity, water, warmth
         for (size_t c = 0; c < N; c++) ou2[c] += lu[c] - u2[c], ov2[c] += lv[c] - v2[c];
-        trace(lu, lv, ou2, ov2, dt); ride(q2, false); ride(w, true); ride(spent, true); shadow(); pull<false>(tau, before);
+        trace(lu, lv, ou2, ov2, dt); ride(q2, false); ride(w, true); ride(spent, true); ride(fog, true); ride(dust, true); shadow(); pull<false>(tau, before);
         // sun, ground drag, heat of the rain that fell in the last step. beta: the trade winds are given with the planet's turning already in them; carrying f along with them would count it twice.
         // (Do not take the change of kd2 with latitude out of q the same way: it feeds the storms without end.)
         const float a = dt / K.warm, h = dt / K.high;
@@ -307,8 +338,8 @@ struct Weather {
         // rising air: where the warmth changed otherwise than wind and sun explain; it gathers or spreads the low water
         for (int j = 0; j < H; j++) { const size_t o = (size_t)j * W; const float g = -f[j] * 2 / (1.21e-4f * 8000) / dt * (1 - tropic[j]), T = f[j] * 2 / 315; float m = 0; for (int i = 0; i < W; i++) m += tau[o + i]; m /= W;
 #pragma clang loop vectorize(assume_safety)
-            for (int i = 0; i < W; i++) { const size_t c = o + i; const float r = clamp((tau[c] - before[c]) * g, -.12f, .12f); up[c] += (r - up[c]) * .5f; div[c] -= up[c] / 4000; warm[c] = (tau[c] - m) * T; } }
-        water(lu, lv, freely, dt); clouds(lu, lv, dt); fresh = false; time += dt;
+            for (int i = 0; i < W; i++) { const size_t c = o + i; const float r = clamp((tau[c] - before[c]) * g, -.12f, .12f); up[c] += (r - up[c]) * .5f; div[c] -= up[c] / K.deep; warm[c] = (tau[c] - m) * T; } }
+        water(lu, lv, freely, dt); clouds(lu, lv, dt); ground(lu, lv, dt); fresh = false; time += dt;
         // broken? start the winds anew, keep the hour. Written so that NaN counts as broken in spite of -ffast-math
         uint32_t bad = 0; for (size_t c = 0; c < N; c += 7) { uint32_t b; float s = u1[c] * u1[c] + v1[c] * v1[c]; memcpy(&b, &s, 4); bad |= (b & 0x7fffffff) > 0x47c35000u; }      // over 316 m/s
         if (bad) { double t = time; reset(1); time = t; calmed = true; }

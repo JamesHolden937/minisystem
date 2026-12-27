@@ -6,18 +6,11 @@ import sys
 
 import numpy as np
 from PIL import Image, ImageDraw
-import cupy as cp
-import cupyx.scipy.ndimage as gpu
 
 import draw
+from closeup_tools import FULL, SIZE, nd, step
 
-class nd:                                                # scipy's filters are not installed: the GPU's, for plain arrays
-    gaussian_filter = staticmethod(lambda a, s, **k: cp.asnumpy(gpu.gaussian_filter(cp.asarray(a), s, **k)))
-    map_coordinates = staticmethod(lambda a, at, **k: cp.asnumpy(gpu.map_coordinates(cp.asarray(a), cp.stack([cp.asarray(q, cp.float32) for q in at]), **k)))
-    shift = staticmethod(lambda a, d, **k: cp.asnumpy(gpu.shift(cp.asarray(a), d, **k)))
-
-
-SIZE, FULL, REACH = 900, 16384, 14                       # pixels a side; the maps' width; steps of 1.5 km that a mountain's cloud trails downwind
+REACH = 14                                               # steps of 1.5 km that a mountain's cloud trails downwind
 run, w, frame, out = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
 F = draw.frames(run, w)[frame].astype(np.float32); low, tall, wind = F[0] / 255, F[1] / 255, F[5:7] / 255 * 80 - 40
 Z = np.memmap(f"{draw.ROOT}/data/kerbin/height16k.r16", "<u2", "r").reshape(8192, FULL)
@@ -39,11 +32,12 @@ def bc4(path):                                           # the window's blocks o
 
 paint = bc4(f"{draw.ROOT}/GameData/MiniSystem/PluginData/Clouds/KerbinBaseCoverage.dds"); z = np.maximum(Z[j0:j0 + SIZE, i0:i0 + SIZE].astype(np.float32) * .17 - 5000, 0)
 yy, xx = np.mgrid[0:SIZE, 0:SIZE]; at = [(yy + j0 + .5) / k - .5, (xx + i0 + .5) / k - .5]; up = lambda a: nd.map_coordinates(a, at, order=1, mode="nearest")
-C, T, U, V = up(nd.gaussian_filter(low, 1)), up(tall), up(nd.gaussian_filter(wind[0], 3)), up(nd.gaussian_filter(wind[1], 3)); step = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
-soft = nd.gaussian_filter(z, 3); gy, gx = np.gradient(soft, 576.); climb = U * gx - V * gy; sp = np.hypot(U, V) + 1        # rows run south
+C, T, U, V = up(nd.gaussian_filter(low, 1)), up(tall), up(nd.gaussian_filter(wind[0], 3)), up(nd.gaussian_filter(wind[1], 3))
+soft = nd.gaussian_filter(z, 3) - nd.gaussian_filter(z, 45 / 2.355 / .576);           # the wide slopes are in the simulation already
+gy, gx = np.gradient(soft, 576.); climb = U * gx - V * gy; sp = np.hypot(U, V) + 1        # rows run south
 trail = sum(nd.map_coordinates(climb, [yy + n * 2.6 * V / sp, xx - n * 2.6 * U / sp], order=1, mode="nearest") * np.exp(-n / 5) for n in range(REACH)) / 5
 rank = np.searchsorted(np.sort(paint.ravel()[::7]), paint.ravel()).reshape(paint.shape) / (paint.size / 7); fill = lambda c: step(rank, 1.02 - c - .13, 1.02 - c + .17) * step(c, .02, .15)
-now, weather = step(paint, .12, .5), fill(C); hills = fill(np.clip(C + np.clip(trail * 2.2, -.5, .6), 0, 1))
+now, weather = step(paint, .12, .5), fill(C); wet = step(up(nd.gaussian_filter(F[11] / 255, 1)), .3, .75); hills = fill(np.clip(C + np.clip(trail * 2.2 * np.where(trail > 0, wet, 1), -.5, .6), 0, 1))        # dry air makes no cloud when lifted
 sea = z <= 0; h = np.clip(z / 3500, 0, 1)[..., None]; ground = np.array([.2, .31, .13]) * (1 - h) + np.array([.5, .46, .4]) * h; dy, dx = np.gradient(z, 576.); ground = ground * np.clip(1 + (-dx * .7 - dy * .7) * 2.2, .35, 1.7)[..., None]; ground = np.where(sea[..., None], np.array([.05, .13, .25]), ground)
 
 

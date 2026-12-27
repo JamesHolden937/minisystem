@@ -7,9 +7,10 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 
 ## 2026-12-26: weather, offline proof of concept -- nothing in the game
 - User asked whether clouds can interact with mountains, then for coastal mist, wind, cloud heights, "a full weather system", then: "build an offline proof of concept ... build up to level 3, see how performance looks".
-- Built, all three levels: live moisture, winds, storms and fronts for the whole planet, 6.6 ms a step on one thread, a step every 15 to 30 game minutes. How, numbers, traps, plan for the game: **`notes/weather.md`**. Code: `tools/weather/`. Video, pictures: `logs/weather/weather.mp4`, `closeup.png`.
-- **Offered, no answer yet:** the plugin that puts it on the visible clouds, on kscale1 first. Coastal mist as a fixed layer is separate and simpler.
-- **Not checked:** see the end of the note; rain amounts of level 3 are off near the equator and the poles.
+- Built, all three levels: live moisture, winds, storms and fronts for the whole planet, 7.5 ms a step on one thread, a step every 15 to 30 game minutes. How, numbers, traps, plan for the game: **`notes/weather.md`**. Code: `tools/weather/`. Video, pictures: `logs/weather/weather.mp4`, `closeup.png`.
+- Then "what about mist in mornings? get that working too. and anything else that you could add": morning and sea mist, sea breeze, lightning, snow, dust, wet ground, cloud base; `logs/weather/mist.png`.
+- **Offered, no answer yet:** the plugin that puts it on the visible clouds, on kscale1 first.
+- **Not checked:** see the end of the note; rain amounts of level 3 are off near the poles, and too low over the seas.
 
 ## 2026-12-26 evening: shimmer between trees and canopy, space center by the sea -- installed in the live game; not looked at by the user yet
 - User: "I'm seeing some flickering where trees are switching canopy to parallax billboard. also we should probably move the space center closer to the coast."

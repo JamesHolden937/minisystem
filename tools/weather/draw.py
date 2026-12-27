@@ -2,7 +2,7 @@
 """Pictures and videos from the output of logs/weather/weather.
 
   draw.py sheet RUN.bin W OUT.png [frame ..]      clouds, rain, warmth and wind of a few frames
-  draw.py film RUN.bin W OUT.mp4 [label [fps]]    the planet as a flat map, clouds and rain
+  draw.py film RUN.bin W OUT.mp4 [label [fps [SKIP]]]   flat map: clouds white, rain blue, mist cream, dust brown, lightning; night side dark
   draw.py mean RUN.bin.mean W                     rain against climate.py, by latitude and place"""
 import os
 import subprocess
@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PLANES = 7
+PLANES = 12
 font = lambda s: ImageFont.truetype(subprocess.run(["fc-match", "-f", "%{file}", "sans"], capture_output=True, text=True).stdout, s)
 
 
@@ -35,12 +35,23 @@ def big(a, w):
     return np.asarray(Image.fromarray(a).resize((w, w // 2), Image.BICUBIC), np.float32) / 255
 
 
-def look(f, g):
+def night(t, w):                                         # sunlight along a row, 0..1, t seconds after noon at longitude 0
+    a = 2 * np.pi * ((np.arange(w) + .5) / w - .5 + t / 32324.138); return np.clip(np.cos(a) * 3 + .5, 0, 1)
+
+
+def look(f, g, t=None):
     w = g.shape[1]; low, tall, high, rain = (big(f[k], w) for k in range(4)); img = g.copy()
     for a, c in ((low * .85, (.86, .88, .91)), (tall, (1, 1, 1)), (high * .5, (.93, .96, 1))):
         img += (np.array(c, np.float32) - img) * a[..., None]
+    mist, dust = big(f[7], w), big(f[8], w)
+    for a, c in ((dust * .8, (.8, .62, .38)), (np.clip(mist * 1.3, 0, .9), (.98, .86, .62))):
+        img += (np.array(c, np.float32) - img) * a[..., None]
     wet = np.clip((rain * 5 - .25) / 1.5, 0, 1) * .75
-    return img + (np.array([.13, .38, .85], np.float32) - img) * wet[..., None]
+    img = img + (np.array([.13, .38, .85], np.float32) - img) * wet[..., None]
+    if t is None:
+        return img
+    img *= (.38 + .62 * night(t, w))[None, :, None]; dark = 1 - night(t, w)[None, :]
+    return img + np.array([1., .95, 1.], np.float32) * (np.clip(big(f[9], w) * 3, 0, 1) * (np.random.default_rng(int(t)).random((w // 2, w)) > .985) * (.4 + .6 * dark))[..., None]
 
 
 def sheet(run, w, out, *at):
@@ -56,10 +67,10 @@ def sheet(run, w, out, *at):
     Image.fromarray(np.concatenate(rows)).save(out)
 
 
-def film(run, w, out, label="", fps=24):
+def film(run, w, out, label="", fps=24, start=0):
     F, W = frames(run, w), 1440; g = ground(W); p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{W // 2}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], stdin=subprocess.PIPE); ft = font(22)
     for k in range(len(F)):
-        i = Image.fromarray((look(F[k], g) * 255).clip(0, 255).astype(np.uint8)); ImageDraw.Draw(i).text((16, 12), label.replace("%d", f"{k / 24:.1f}"), fill=(255, 255, 255), font=ft, stroke_width=2, stroke_fill=(0, 0, 0)); p.stdin.write(i.tobytes())
+        i = Image.fromarray((look(F[k], g, start * 86400 + k * 3600 + 900) * 255).clip(0, 255).astype(np.uint8)); ImageDraw.Draw(i).text((16, 12), label.replace("%d", f"{k / 24:.1f}"), fill=(255, 255, 255), font=ft, stroke_width=2, stroke_fill=(0, 0, 0)); p.stdin.write(i.tobytes())
     p.stdin.close(); sys.exit(p.wait())
 
 
@@ -75,4 +86,4 @@ def mean(path, w):
 
 if __name__ == "__main__":
     a = sys.argv
-    dict(sheet=lambda: sheet(a[2], int(a[3]), a[4], *a[5:]), film=lambda: film(a[2], int(a[3]), a[4], *a[5:6], *map(int, a[6:7])), mean=lambda: mean(a[2], int(a[3])))[a[1]]()
+    dict(sheet=lambda: sheet(a[2], int(a[3]), a[4], *a[5:]), film=lambda: film(a[2], int(a[3]), a[4], *a[5:6], *map(int, a[6:8])), mean=lambda: mean(a[2], int(a[3])))[a[1]]()
