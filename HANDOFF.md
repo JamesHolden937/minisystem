@@ -5,6 +5,10 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 
 **Next step: the user's look at Kerbin in the live game (live weather, its frame rate at full resolution; no shimmer where trees end, the space center's new place, title screen, dark night side, sea ice, woods and ice from orbit; before that: tall cliffs, woods in rain).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun; a flight with and without our Parallax additions to measure their cost; smoother canopy for woods beyond 2 to 3 km.
 
+## 2026-12-27, after that: weather follows the land's size rule -- works in kscale1, NOT in the live game
+- User: "We should follow the same rule as land. [S]mall things get real scale, large things are scaled with planet". Only the tropical storms broke it (2.5 x too large); fixed. Table: `notes/weather.md`, "Sizes". Picture: `logs/weather/game/sized_globes.png`.
+- Installs with the section below; same files, release build in the repo folder.
+
 ## 2026-12-27 last: clear structure without overcast -- works in kscale1, NOT in the live game
 - User: "Look at Blackracks map. Or your own. It has clear structure, but it's not all overcast.", then "You could look at earth as well". Done from the painted maps: cloudiness is now a rank, drawn with their tones. `notes/weather.md`, "Clear structure, not all overcast". Pictures: `logs/weather/game/open_{globes,views,high}.png`, `globe_open.mp4`.
 - **Earth not looked at:** opening wvs.earthdata.nasa.gov in the app's browser needs the user's OK at the computer.

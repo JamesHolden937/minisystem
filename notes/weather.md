@@ -121,6 +121,22 @@ The simulation's humidity always had commas, spirals and dry slots; three things
 - Map pictures and globes: longitude of a texel is `u = .75 - lon / 360`; with .25 everything is half a planet off.
 - Not done: comparison with satellite pictures of Earth (user's idea; NASA's site needs the user's OK in the app's browser).
 
+### Sizes (user: "We should follow the same rule as land. [S]mall things get real scale, large things are scaled with planet")
+Same rule as `procPlanets.md`, "Size of features". Kerbin's radius is 1500 km, Earth's 6371: large = Earth / 4.25.
+| | Here | Earth | |
+|---|---|---|---|
+| Heaps, cells, cloud streets (tiles) | 2 to 8, 9 to 21, 9 km apart | about the same | real |
+| Cloud heights, wind in m/s | real | | real |
+| Low and high in the middle latitudes (one wave) | 1180 km, 5 to 6 round the planet | 5000 km by share of the planet | scaled |
+| Fronts, across | 50 km (90 % under 134) | 210 km by share | scaled |
+| Tropical storms, centre to strongest wind | 70 to 130 km, cloud some 280 km across | 300 to 550 km by share | scaled |
+- **Tropical storms broke the rule:** 130 to 260 km, cloud some 700 km across (3000 km on Earth). Now knob `swirl` = 100 km, 40 of them instead of 18, turning twice as fast (same wind on a smaller circle).
+- The largest dense pieces in the tropics are the rain belt; it goes round the planet on Earth too.
+- `ld` (200 km = 850 on Earth) was right. At 170 the waves are 1090 km instead of 1170: not worth a change.
+- Rain as before (1082 mm a year over a 40-day run, 1031), 90 days at 1800 s without a restart, runs and saves identical, 1000x without jumps.
+- Saved weather keeps the old big storms' damp air for some days; it is still read.
+- Not ours, not checked against the rule: StockVolumetricClouds' own hurricanes and supercells.
+
 ### Measured (kscale1 alone on the farm, 1600 x 900, RTX 5070 Ti, no frame cap; mean ms a frame, live against painted maps)
 | Ground | 12 km up | 150 km up | Map view |
 |---|---|---|---|

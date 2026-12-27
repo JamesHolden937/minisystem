@@ -25,7 +25,7 @@ struct Knobs {
     float wet = .036f, back = .81f, sink = .5f, lift = 1.6f;                // climate.py's
     float clear = .16f;                                     // humidity under which the sky is clear
     float line = 3e-5f;                                     // 1/s, how fast the low air runs together along a front
-    float arms = 1.3f, cyclone = 1.7f;                       // tropical swirls: how much their rising air is gathered in spiral arms; how much stronger the strongest are
+    float arms = 1.3f, cyclone = 1.7f, swirl = 100e3f;                       // tropical swirls: how much their rising air is gathered in spiral arms; how much stronger the strongest are; their mean size (m, centre to strongest wind). Sizes follow the land's rule: heaps and cells real, whole storms as on Earth / 4.25 (the planets' radii)
     float crisp = .9f, broadly = .36f, even = .6f;                      // cloud: how much more by contrast with the air some 200 km round it; width of the ramp from clear to overcast; how much of the difference between latitudes the rank leaves out
     float pour = .9f, rate = 3.2f;                         // rain of air that rises or is nearly full: how fast, how suddenly
 };
@@ -248,9 +248,9 @@ struct Weather {
     }
     static float dice(uint32_t a) { a ^= a >> 15; a *= 0x2c1b3c6du; a ^= a >> 12; a *= 0x297a2d39u; a ^= a >> 15; return (a & 0xffffff) / 16777216.f; }
     void waves() {                                           // damp swirls that drift west with the trade winds (levels 2 and 3): the two layers of level 3 cannot make them so near the equator
-        for (int n = 0; n < 18; n++) {
-            const double life = 4 * DAY, a = time / life + n / 18. + 90; const int turn = (int)a; const float age = (float)(a - turn); const uint32_t id = turn * 64 + n + 7000; const float side = n & 1 ? -1 : 1;
-            const float la0 = side * (2 + 13 * dice(id * 3 + 1) + 5 * age) * PI / 180, lo0 = 2 * PI * (n / 18.f + .3f * dice(id * 3 + 2)) - age * (float)(life * 5 / RADIUS), size = (130e3f + 130e3f * dice(id * 3 + 3)) / (float)RADIUS, power = sinf(PI * age), big = 1 + (K.cyclone - 1) * ramp(dice(id * 3 + 4), .4f, .9f), spin = side * 7 * power * big, turned = 2 * PI * dice(id * 3 + 5) + side * (float)(time / (1.6 * DAY) - (double)(long long)(time / (1.6 * DAY))) * 2 * PI;
+        for (int n = 0; n < 40; n++) {
+            const double life = 4 * DAY, a = time / life + n / 40. + 90; const int turn = (int)a; const float age = (float)(a - turn); const uint32_t id = turn * 64 + n + 7000; const float side = n & 1 ? -1 : 1;
+            const float la0 = side * (2 + 13 * dice(id * 3 + 1) + 5 * age) * PI / 180, lo0 = 2 * PI * (n / 40.f + .3f * dice(id * 3 + 2)) - age * (float)(life * 5 / RADIUS), size = K.swirl * (.7f + .6f * dice(id * 3 + 3)) / (float)RADIUS, power = sinf(PI * age), big = 1 + (K.cyclone - 1) * ramp(dice(id * 3 + 4), .4f, .9f), spin = side * 7 * power * big, turned = 2 * PI * dice(id * 3 + 5) + side * (float)(time / (.8 * DAY) - (double)(long long)(time / (.8 * DAY))) * 2 * PI;
             // two arms that wind inwards the way the air turns, and turn slowly with it
             stamp(lo0, la0, size, [&](size_t c, float x, float y, float e) { const float r2 = x * x + y * y, r = sqrtf(r2), arm = cosf(2 * atan2f(y, x) - 2 * turned + side * 4.2f * logf(r + .15f)), in = ramp(r, .25f, .7f);
                 t1[c] -= spin * y * e; t2[c] += spin * x * e; div[c] -= power * big * 1.1e-5f * e * (1 - .5f * r2 + K.arms * in * arm * (1 + .4f * r2)); }); }
