@@ -93,6 +93,7 @@ About .5 GB of graphics memory by the sizes of the textures. Clips (`logs/weathe
 - A patch's place must not be "wind now x age": the wind changes a little and every cloud jumps by kilometres. Hence `Tracks`.
 - Hills hold their clouds while the air moves on. In a map that only turns with the wind between two drawings they slide off and snap back; so hills are done every frame.
 - `ComputeBuffer.SetData` counts elements of the array, not of the buffer: cells as pairs of uint need twice the count (the south had no pattern).
+- `KSP.log` is written late and loses its end when the game is stopped: look for "first maps shown" in `Player.log`.
 - `KerbinProbe.hop` keeps holding the probe after a reload, and then there is no time warp: `height=0` first (`weatherTour.py start` does it).
 - Checked too: quicksave and quickload in flight (loads the saved state), 100,000x (stays ahead, 14 days without a wind restart), space center and tracking station; no exception of ours.
 - Not tested: 3200 x 1800 and more, a long session, other graphics cards.
