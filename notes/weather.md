@@ -81,6 +81,15 @@ From 260 km up and in every map EVE draws no volumetric clouds, only flat sphere
 - Test: `KerbinProbe.film`/`.grab` with `spin=` turn the map's camera the same way each time, so DLSS can be laid over a film without it (`KerbinProbe.aa mode=0 scale=150`).
 - Closer than 2.5 radii in map view EVE hides its clouds on purpose (`mapViewCloudFade` in its quality settings; back from 3.5 radii).
 
+### Shape of towers, sharpness, cover (user: "storm towers look like this now" with mushrooms on stalks; "clouds seem to be rendering at a lower resolution"; "a lot of super clear, cloudless regions, then there are these super overcast regions")
+- **Cover below 1:** the painted maps hardly ever reach 1. Where ours did, EVE's noise had nothing to carve and clouds were smooth blobs (`_Shape`: .6 anvil, .95 inside columns, .75 low clouds).
+- **Towers:** EVE's kind 1 is a column, 1/2 only an anvil, 0 trails. Ours reached 1 only in the middle: a stalk. Now a wide column with an edge some km wide to carve from (`high`), and a profile of our own in `MiniSystemWeather.cfg` (foot, waist, top). Density .003: at .009 columns are blue-black.
+- **Rays:** the live game's own mod GpuSaver sets EVE's `temporalUpscaling = x16`, kscale1 has the default x9. Fine contrast against all rays (x1): x8 95 %, x9 93, x12 91, x16 86; x9 has teeth on edges, with painted clouds too (EVE spreads its rays in a good order only at x12, x16, x32);
+  x12 flickers like x9, x16 a fifth more. 5.84, 5.67, 5.57 ms a frame for x9, x12, x16 (1152 x 648). So x12.
+- **Cover:** 29 % of squares 150 km wide had no cloud, painted 1 %. Now 3 %, mean .62 (painted .57): `fairWeather` where the simulation has none, and `groups`: swirling noise some hundred km wide, taken where and when a patch was born (`Mood`), so the wind carries it. Not where it rains.
+  Thin cloud counts in these numbers: look at the globe too (tracking station from 950 units; closer than 3.5 radii EVE may hide clouds).
+- Farm: `Weather.kind` (a tower kind's density, noise, profile) and `Weather.shader` (another bundle) work while the game runs; `KerbinProbe.rays up=x12`. kscale1 needs about 12.5 GB of graphics memory and is refused above that: `kspfarm set kscale1 --res 1152x648 --setting TEXTURE_QUALITY=1`, and back.
+
 ### Measured (kscale1 alone on the farm, 1600 x 900, RTX 5070 Ti, no frame cap; mean ms a frame, live against painted maps)
 | Ground | 12 km up | 150 km up | Map view |
 |---|---|---|---|

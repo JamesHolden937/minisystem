@@ -1,5 +1,6 @@
 // Farm only: looks into and turns knobs of the drawn Kerbin while the game runs (kerbinDlss.py, kerbinGrass.py).
 //   KerbinProbe.aa mode=10 scale=50        anti-aliasing mode (0 off, 2 SMAA, 3 TAA, 10 DLSS 4.5) and render scale in %
+//   KerbinProbe.rays up=x16                 EVE's upscaling of the volumetric clouds: x1 all rays every frame, x9 its default, x16 a 16th of them
 //   KerbinProbe.motion canopy=object|camera|none      how the canopy's sheets write motion vectors, new ones too; empty = leave them as they are
 //   KerbinProbe.colour radius=1500         median colour of the terrain mesh round the craft
 //   KerbinProbe.planet on=1 debug=0        our planet motion (tools/planetMotion) on or off; debug=1 paints the pixels it covers
@@ -39,7 +40,7 @@ public class KerbinProbe : MonoBehaviour
         DontDestroyOnLoad(gameObject);
         var all = AppDomain.CurrentDomain.GetData("FarmAgent.commands") as Dictionary<string, Func<Dictionary<string, string>, string>>;
         if (all == null) AppDomain.CurrentDomain.SetData("FarmAgent.commands", all = new Dictionary<string, Func<Dictionary<string, string>, string>>());
-        all["KerbinProbe.aa"] = AA; all["KerbinProbe.film"] = Film; all["KerbinProbe.gaps"] = Gaps; all["KerbinProbe.turns"] = Turns; all["KerbinProbe.site"] = Site; all["KerbinProbe.motion"] = a => { canopy = Text(a, "canopy"); return "canopy=" + canopy; }; all["KerbinProbe.colour"] = Colour; all["KerbinProbe.trees"] = Trees; all["KerbinProbe.hop"] = Hop; all["KerbinProbe.world"] = World; all["KerbinProbe.grab"] = Grab; all["KerbinProbe.cover"] = Cover; all["KerbinProbe.regrow"] = Regrow; all["KerbinProbe.stand"] = Stand; all["KerbinProbe.far"] = Far; all["KerbinProbe.differ"] = Differ; all["KerbinProbe.wet"] = Wet; all["KerbinProbe.tilt"] = Tilt; all["KerbinProbe.shader"] = Shade; all["KerbinProbe.layers"] = Layers; all["KerbinProbe.scaled"] = Scaled; all["KerbinProbe.title"] = Title; all["KerbinProbe.map"] = Map; all["KerbinProbe.sheets"] = a => "canopy=" + MiniSystem.Canopy.Drawn + " ice=" + MiniSystem.IceSheets.Drawn;
+        all["KerbinProbe.aa"] = AA; all["KerbinProbe.rays"] = Rays; all["KerbinProbe.film"] = Film; all["KerbinProbe.gaps"] = Gaps; all["KerbinProbe.turns"] = Turns; all["KerbinProbe.site"] = Site; all["KerbinProbe.motion"] = a => { canopy = Text(a, "canopy"); return "canopy=" + canopy; }; all["KerbinProbe.colour"] = Colour; all["KerbinProbe.trees"] = Trees; all["KerbinProbe.hop"] = Hop; all["KerbinProbe.world"] = World; all["KerbinProbe.grab"] = Grab; all["KerbinProbe.cover"] = Cover; all["KerbinProbe.regrow"] = Regrow; all["KerbinProbe.stand"] = Stand; all["KerbinProbe.far"] = Far; all["KerbinProbe.differ"] = Differ; all["KerbinProbe.wet"] = Wet; all["KerbinProbe.tilt"] = Tilt; all["KerbinProbe.shader"] = Shade; all["KerbinProbe.layers"] = Layers; all["KerbinProbe.scaled"] = Scaled; all["KerbinProbe.title"] = Title; all["KerbinProbe.map"] = Map; all["KerbinProbe.sheets"] = a => "canopy=" + MiniSystem.Canopy.Drawn + " ice=" + MiniSystem.IceSheets.Drawn;
         all["KerbinProbe.planet"] = a => { var t = AppDomain.CurrentDomain.GetAssemblies().Select(x => x.GetType("MiniSystem.PlanetMotion")).First(x => x != null); t.GetField("On").SetValue(null, Num(a, "on", 1) > 0); t.GetField("Debug_").SetValue(null, Num(a, "debug", 0) > 0); return "on=" + t.GetField("On").GetValue(null); };
     }
     double height, speed, heading; bool moving; Vector3d spot;       // spot: direction from the planet's middle, in the planet's own frame
@@ -274,6 +275,11 @@ public class KerbinProbe : MonoBehaviour
         say("buildings", b.pqsController.GetComponentsInChildren<PQSCity>(true).First(x => x.name == "KSC").transform); if (SpaceCenter.Instance != null) say("SpaceCenter", SpaceCenter.Instance.transform);
         foreach (var f in PSystemSetup.Instance.SpaceCenterFacilities) if (f.spawnPoints != null) foreach (var p in f.spawnPoints) { var t = p.GetSpawnPointTransform(); if (t != null) say(f.name + "/" + p.name, t); }
         return string.Join("\n", o.ToArray());
+    }
+    static string Rays(Dictionary<string, string> a)
+    {
+        const BindingFlags all = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public; Func<string, Type> type = n => AppDomain.CurrentDomain.GetAssemblies().Select(x => x.GetType("Atmosphere." + n)).First(x => x != null);
+        var f = type("RaymarchedCloudsQualityManager").GetField("temporalUpscaling", all); if (a.ContainsKey("up")) { f.SetValue(null, Enum.Parse(f.FieldType, a["up"])); type("DeferredRaymarchedVolumetricCloudsRenderer").GetMethod("ReinitAll", all).Invoke(null, null); } return "up=" + f.GetValue(null);
     }
     static string AA(Dictionary<string, string> a)
     {
