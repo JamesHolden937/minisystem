@@ -3,7 +3,8 @@
 #define API extern "C" __declspec(dllexport)
 static wx::Weather W;
 API long long wxNeed(const void* in) { return wx::Weather::need(in); }                          // bytes of memory it wants, 64-aligned and zeroed
-API int wxOpen(const void* in, long long length, void* memory) { return W.open(in, length, memory, 3); }
+// The first line sets the knobs: without a C runtime nothing runs a static object's start-up code, and clang leaves such code as soon as a knob is an array: all knobs were 0 and the weather not a number
+API int wxOpen(const void* in, long long length, void* memory) { W = wx::Weather(); return W.open(in, length, memory, 3); }
 API void wxReset(unsigned seed, double time) { W.reset(seed); W.time = time; }
 static void quick() { unsigned m; __asm__ volatile("stmxcsr %0" : "=m"(m)); m |= 0x8040; __asm__ volatile("ldmxcsr %0" : : "m"(m)); }        // numbers next to zero count as zero, as in the offline build
 API int wxStep(float dt) { quick(); W.step(dt); return W.calmed; }

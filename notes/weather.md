@@ -130,7 +130,8 @@ The simulation's humidity always had commas, spirals and dry slots; three things
 | Squares 150 km wide: the same | .07, .13 | .00, .08 | .03 to .06, .06 |
 | Mean density at 0-15, 15-30, 30-45, 45-60, 60-75 deg | .18 .19 .32 .49 .65 | .17 .19 .31 .50 .64 | .34 .22 .30 .35 .36 |
 
-Totals match; latitudes do not: too cloudy at the equator, too clear beyond 45 deg. Knob `even` (.6) takes the difference between latitudes out on purpose; lower it, or add a wanted share per latitude, to come nearer.
+Totals matched, latitudes did not. **Now** (user: "Yes."): knob `want[6]`, how much cloudier each belt of 15 deg is made, fitted by `fitLat.py` (offline density a few hundredths above the game's). Two moments in the game: .22 .19 .30 .48 .58
+by latitude, sky with cloud .55 to .57, 37 km squares clear .11 to .13, overcast .21, 150 km squares .04 to .05, .12 to .13. A little more cloud at the equator than Blackrack on purpose: Earth has a rain belt there. The price: storms at the equator are smaller and look more scattered.
 
 ### Sizes (user: "We should follow the same rule as land. [S]mall things get real scale, large things are scaled with planet")
 Same rule as `procPlanets.md`, "Size of features". Kerbin's radius is 1500 km, Earth's 6371: large = Earth / 4.25.
@@ -156,6 +157,9 @@ Same rule as `procPlanets.md`, "Size of features". Kerbin's radius is 1500 km, E
 About .5 GB of graphics memory by the sizes of the textures. Clips (`logs/weather/game/clip_*.mp4`): ground 1x, 50x, 1000x; flight at 4.5 km; globe and flat map at 1000x and 10,000x. No jump in the sky in any. At 1000x the ground can turn wet within one frame (20 s of rain).
 
 ### Traps
+- **`weather.dll` has no C runtime: nothing runs a static object's start-up code.** Knobs were set at build time by luck; with the first array among them (`want`) clang left that code to run at the start, all knobs were 0, the weather not a number, and `rank()` used it as a place in memory: the game crashed.
+  `wxOpen` now sets the object up itself, `rank()` leaves such fields alone, `reset()` clears every field (a restart used to keep rain that was not a number, so the weather never healed). `build.sh` now runs `testDll.py` every time.
+- A crash of the farm's game: `~/kspfarm/.kspfarm/crashes/*/Crash_*/crash.dmp` holds registers and stack of the thread; the module and offset name the function.
 - **`-fstrict-aliasing`**: clang leaves it off for the Windows target; without it 36 of 39 loops ran one number at a time (42 ms a step instead of 9).
 - A patch's place must not be "wind now x age": the wind changes a little and every cloud jumps by kilometres. Hence `Tracks`.
 - Hills hold their clouds while the air moves on. In a map that only turns with the wind between two drawings they slide off and snap back; so hills are done every frame.

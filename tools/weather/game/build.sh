@@ -15,3 +15,5 @@ if [ Weather.shader -nt "$D/weather.bundle" ]; then
   if grep -iE "shader error|error CS" "$P/log"; then exit 1; fi; grep -iE "shader warning" "$P/log" | sort -u | head -5 || true; cp "$P/Out/weather.bundle" "$D/"
 fi
 ls -la "$D" "$R/Plugins/MiniSystemWeather.dll" | awk '{print $5, $9}'
+# the library is tried under Wine every time: a fault in it takes the whole game down
+DIR=$(realpath "$D") "$(realpath ../../..)/.venv/bin/python" testDll.py > "$T/test" || { echo "ERROR: weather.dll fails testDll.py; do not start the game with it"; exit 1; }; head -2 "$T/test"

@@ -5,10 +5,14 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 
 **Next step: the user's look at Kerbin in the live game (live weather, its frame rate at full resolution; no shimmer where trees end, the space center's new place, title screen, dark night side, sea ice, woods and ice from orbit; before that: tall cliffs, woods in rain).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun; a flight with and without our Parallax additions to measure their cost; smoother canopy for woods beyond 2 to 3 km.
 
+## 2026-12-27 evening: cloud by latitude as on Blackrack's map; a crash fixed -- works in kscale1, NOT in the live game
+- User: "Does coverage still match Blackracks map?", then "Yes." to moving cloud from the equator towards 45 to 75 deg. Done: .22 .19 .30 .48 .58 by 15 deg (his .18 .19 .32 .49 .65). `notes/weather.md`, "Against Blackrack's own map". Picture: `logs/weather/game/lat_globes.png`.
+- On the way the test game crashed: `weather.dll` started with all settings 0. Fixed, with two guards; `build.sh` now tests the library itself. `notes/weather.md`, "Traps". The live game's older version has neither the array nor the ranking.
+- **Next: the user's OK** to install everything since `0660a7a`: `MiniSystemWeather.cfg`, `Plugins/MiniSystemWeather.dll`, `PluginData/Weather/weather.{bundle,dll}` (release build, in the repo folder, booted once), and GpuSaver x16 -> x12. The approvals asked for in the sections below are the same one.
+
 ## 2026-12-27, after that: weather follows the land's size rule -- works in kscale1, NOT in the live game
 - User: "We should follow the same rule as land. [S]mall things get real scale, large things are scaled with planet". Only the tropical storms broke it (2.5 x too large); fixed. Table: `notes/weather.md`, "Sizes". Picture: `logs/weather/game/sized_globes.png`.
 - Installs with the section below; same files, release build in the repo folder.
-- Cover against Blackrack's map: totals match, latitudes do not (equator .34 against .18, 60 to 75 deg .36 against .65). Offered to the user: more cloud towards the poles, less at the equator. `notes/weather.md`, "Against Blackrack's own map".
 
 ## 2026-12-27 last: clear structure without overcast -- works in kscale1, NOT in the live game
 - User: "Look at Blackracks map. Or your own. It has clear structure, but it's not all overcast.", then "You could look at earth as well". Done from the painted maps: cloudiness is now a rank, drawn with their tones. `notes/weather.md`, "Clear structure, not all overcast". Pictures: `logs/weather/game/open_{globes,views,high}.png`, `globe_open.mp4`.

@@ -27,6 +27,7 @@ struct Knobs {
     float line = 3e-5f;                                     // 1/s, how fast the low air runs together along a front
     float arms = 1.3f, cyclone = 1.7f, swirl = 100e3f;                       // tropical swirls: how much their rising air is gathered in spiral arms; how much stronger the strongest are; their mean size (m, centre to strongest wind). Sizes follow the land's rule: heaps and cells real, whole storms as on Earth / 4.25 (the planets' radii)
     float crisp = .9f, broadly = .36f, even = .6f;                      // cloud: how much more by contrast with the air some 200 km round it; width of the ramp from clear to overcast; how much of the difference between latitudes the rank leaves out
+    float want[6] = {-.23f, -.18f, .03f, .28f, .42f, .26f};                      // cloudier (+) or clearer at latitude 7.5, 22.5 .. 82.5 than the simulation has it, in the units of its cloudiness; fitted (fitLat.py) so that latitudes come near the painted maps
     float pour = .9f, rate = 3.2f;                         // rain of air that rises or is nearly full: how fast, how suddenly
 };
 
@@ -97,7 +98,8 @@ struct Weather {
         if (level == 3) invert(); fresh = true; return true; }
 
     void reset(uint32_t seed) {
-        fresh = true; time = 0; for (float* p : {ice, skin, fog, dust, snow, low}) memset(p, 0, N * 4); memset(spent, 0, N * 4); memset(psi, 0, N * 4); memset(up, 0, N * 4); memset(warm, 0, N * 4);
+        fresh = true; time = 0; for (float* p : {ice, skin, fog, dust, snow, low, rain, tall, cirrus, div, front, around, tone, before, u1, v1, u2, v2, ou1, ov1, ou2, ov2, lu, lv, dx, dy, t1, t2, t3, base, bolts}) memset(p, 0, N * 4);        // everything: what is not a number would live on in any field left out
+        memset(spent, 0, N * 4); memset(psi, 0, N * 4); memset(up, 0, N * 4); memset(warm, 0, N * 4);
         for (int j = 0; j < H; j++) for (int i = 0; i < W; i++) {
             size_t c = (size_t)j * W + i; w[c] = .6f * full[c]; fell[c] = 2; mild[c] = warmth[j]; tau[c] = tauEq[j] * .6f;
             float n = 0; for (int k = 3; k < 9; k++) n += sinf(k * 2 * PI * i / W + (k * 7919u * seed % 628) * .01f + lat[j] * 5);
@@ -358,8 +360,9 @@ struct Weather {
     // Cloudiness as a rank, so that what is drawn always has the tones of a painted map: much clear sky, much thin cloud, little that is dense, and that in the middle of storms and fronts. A plain ramp made half the planet one even grey
     void rank() {
         double m = 0, a = 0; for (int j = 0; j < H; j++) { double s = 0; const float* r = tone + (size_t)j * W; for (int i = 0; i < W; i++) s += r[i]; work[j] = (float)(s / W); m += s / W * cosl[j]; a += cosl[j]; } m /= a;
+        if (!(m > -1e6 && m < 1e6)) { memset(tone, 0, N * 4); return; }        // not a number somewhere: it would be a place in memory below. step() starts the winds anew
         const int B = 1024; float* h = work + H; memset(h, 0, (B + 1) * 4);
-        for (int j = 0; j < H; j++) { float s = 0; int n = 0; for (int k = std::max(j - 8, 0); k <= std::min(j + 8, H - 1); k++) s += work[k], n++; const float off = K.even * (s / n - (float)m); float* r = tone + (size_t)j * W;
+        for (int j = 0; j < H; j++) { float s = 0; int n = 0; for (int k = std::max(j - 8, 0); k <= std::min(j + 8, H - 1); k++) s += work[k], n++; const float at = clamp(fabsf(lat[j]) * (float)(12 / PI) - .5f, 0, 4.999f); const int b = (int)at; const float off = K.even * (s / n - (float)m) - (K.want[b] + (K.want[b + 1] - K.want[b]) * (at - b)); float* r = tone + (size_t)j * W;
             for (int i = 0; i < W; i++) { r[i] = clamp((r[i] - off + 1) * (B / 4.f), 0, B - 1.001f); h[(int)r[i] + 1] += cosl[j]; } }
         for (int k = 0; k < B; k++) h[k + 1] += h[k]; const float g = 1 / h[B]; for (size_t c = 0; c < N; c++) { const int k = (int)tone[c]; tone[c] = (h[k] + (h[k + 1] - h[k]) * (tone[c] - k)) * g; }
     }
