@@ -40,7 +40,7 @@ Air that has just rained rests for some hours (`spent`): without it the rain bel
 The extras (mist and the rest) cost about 1 ms at 512, 5 ms at 1024.
 
 - One step covers 900 to 1800 s of game time. At 512 with 1800 s steps: next to nothing at 1x, .4 % of a core at 1000x, 42 % at 100,000x. The 1024 grid cannot keep up at 100,000x.
-- **Step limit:** 2400 s ran clean over 110 days, 3000 s broke once, 3600 s all the time. Use at most 1800. 600 days at 1800 s were stable (512, before the extras); with them 240 days at 1800 s, no restart. A broken wind restarts the winds instead of reading outside the arrays.
+- **Step limit:** 2400 s ran clean over 110 days, 3000 s broke once, 3600 s all the time. Use at most 1800. 600 days at 1800 s were stable (512, before the extras); with them 200 days at 1800 s, no restart. A broken wind restarts the winds instead of reading outside the arrays.
 - Two runs are bit-identical; so is a run after save and load (12.1 MB raw floats; not tried smaller). From nothing, rain and humidity settle in 5 to 10 days = 4 to 8 s of work.
 - The CPU has an unusually large cache (96 MB): others will be slower, above all at 1024.
 - Rain on land against climate.py, order of places: level 2 .72, level 3 about .33 (1 = same). Level 3 on land: 1006 mm a year (climate.py 1069), equator 3290 (3873) since `gather`; still far too wet beyond 70 deg (670, 70). The whole planet with its seas gets only half of climate.py's rain (802, 1611).
