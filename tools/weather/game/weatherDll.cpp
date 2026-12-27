@@ -20,6 +20,9 @@ API void wxOut(unsigned short* a, unsigned short* b) {
     for (int j = 0; j < W.H; j++) for (int i = 0; i < W.W; i++) { const size_t c = (size_t)j * W.W + i;
         a[4 * c] = half(W.tone[c]); a[4 * c + 1] = half(W.tall[c]); a[4 * c + 2] = half(W.warmth[j] - W.near[c] * .0081f + W.skin[c] < .5f ? -W.rain[c] : W.rain[c]); a[4 * c + 3] = half(W.fog[c]);
         b[4 * c] = half(W.lu[c]); b[4 * c + 1] = half(W.lv[c]); b[4 * c + 2] = half(W.w[c] / W.full[c] + 1.2f * (W.w[c] / W.full[c] - W.around[c])); b[4 * c + 3] = half(W.cirrus[c]); } }
+// height above the sea, m: base of the low clouds; how high a storm rises, from the warmth of the air: 11.5 km in the tropics, 9 at 15 C, 7 at 0 C, 5 in the coldest. Worked out for the game's own air, which stops cooling at 9 km everywhere (Earth's: 8 to 17); notes/weather.md, "Heights"
+API void wxHeights(float* base, float* top) {
+    for (int j = 0; j < W.H; j++) for (int i = 0; i < W.W; i++) { const size_t c = (size_t)j * W.W + i; base[c] = W.base[c]; top[c] = wx::clamp(6800 + 147 * (W.warmth[j] + W.warm[c]), 5000, 11500); } }
 extern "C" { int _fltused = 0;
 __attribute__((no_builtin)) void* memset(void* d, int c, size_t n) { void* r = d; __asm__ volatile("rep stosb" : "+D"(d), "+c"(n) : "a"(c) : "memory"); return r; }
 __attribute__((no_builtin)) void* memcpy(void* d, const void* s, size_t n) { void* r = d; __asm__ volatile("rep movsb" : "+D"(d), "+S"(s), "+c"(n) : : "memory"); return r; }

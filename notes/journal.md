@@ -3,6 +3,12 @@
 Moved out of `HANDOFF.md` on 2026-12-27, which holds only the current state. A new entry goes on top when its work is finished. "Not looked at by the user yet" was true when written.
 Up to 2026-12-20 (every earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
+## 2026-12-27 later: cloud heights, fog, SPVE's storms out -- built and seen on kscale1; not in the live game
+- **User:** "Remove spve storms, we have our own. Make sure mist is realistically thick. What about varying cloud heights, driven by temperature? Is that realistic?"; then "Isn't 17km a little high? That's well into the stratosphere on kerbin": right, Earth's numbers did not fit; now worked out from the game's own air.
+- **How, numbers, a bug found on the way (weather stood still after loading a later save):** `notes/weather.md`, "Heights, fog, SPVE's storms".
+- **Undo:** `levels = 0`; fog `density = 0.0022`, `skylightMultiplier = 0.6`; delete the four `!OBJECT` lines of SPVE's storms (all in `MiniSystemWeather.cfg`).
+- **Not checked:** snowfall, 4K, a long flight across climates.
+
 ## 2026-12-27: Kerbin's weather: storms, cover, cirrus -- installed in the live game; not looked at by the user there yet
 - **User, in order:** storm towers were mushrooms on stalks and clouds of low resolution; "a lot of super clear, cloudless regions, then ... super overcast regions"; storms without "coherent large scale structure"; "in game it still feels spotty"; "Look at Blackracks map ... It has clear structure, but it's not all overcast"; "You could look at earth as well";
   "[S]mall things get real scale, large things are scaled with planet"; "Does coverage still match Blackracks map?"; "Storms feel incoherent again"; "Install into live game with x12, and update docs".

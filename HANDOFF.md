@@ -3,7 +3,7 @@
 Only the current state and what is open. Which doc covers what: `CLAUDE.md`. What was asked, done, checked and left out for each piece of work, with its undo: `notes/journal.md`.
 
 ## State (2026-12-27)
-Everything built so far is in the live game; live copy and repo are identical (`diff -r` empty).
+Built, **not in the live game yet**: cloud heights, thicker fog, SPVE's storms out, a fix for weather that stands still after loading a save (`notes/weather.md`, "Heights, fog, SPVE's storms"). Install: `MiniSystemWeather.cfg`, `Plugins/MiniSystemWeather.dll`, `PluginData/Weather/weather.dll`; needs the user's OK, game closed. Otherwise live copy and repo are identical.
 
 | Area | State | Detail |
 |---|---|---|
@@ -20,8 +20,8 @@ Everything built so far is in the live game; live copy and repo are identical (`
 The user's look at the new weather in the live game. The first start makes 8 days of weather (4 s).
 
 ## Open, in order
-1. **Weather, not checked:** 4K; rain, snow and mist against the new cover; StockVolumetricClouds' hurricanes against the size rule. Earth's satellite pictures to compare with (the user's idea): wvs.earthdata.nasa.gov needs the user's OK in the app's browser.
-   Known: a little more overcast than Blackrack's map; rain on land a third above our climate. Possible: a middle cloud layer.
+1. **Weather, not checked:** 4K; snow against the new cover. Earth's satellite pictures to compare with (the user's idea): wvs.earthdata.nasa.gov needs the user's OK in the app's browser.
+   Known: a little more overcast than Blackrack's map; rain on land a third above our climate. Possible, all nearly free: wind on craft (with a switch), a weather readout and forecast, waves by wind, lightning at the simulated rate, wind sound; dearer: a middle cloud layer, lying snow, desert dust.
 2. **CommNet:** the live `saves/default` still has `DSNModifier = 1` (checked 2026-12-27; the design wants 0.02, the user has the command): `python3 tools/setDsn.py ~/KSP-Retooled/saves/default`, game closed. Never measured in flight.
 3. **The user's verdict** on the woods, sea ice, space center's place, title screen and night side of Kerbin; on the new Mun; on the clouds of the other bodies.
 4. **Kerbin:** its own list in the journal, "our own Kerbin is in the game", "Open, in order" (other launch sites, badlands, mountains, rivers' ends).

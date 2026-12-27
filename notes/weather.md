@@ -1,6 +1,6 @@
 # Weather for Kerbin (2026-12-26)
 
-The simulation and the plugin that shows it on EVE's clouds. Installed in the live game (2026-12-27). **"How it works now" is the current state;** the sections under "In the game" tell why, in the order it was built, and later ones overrule earlier ones. User: "how far could we get from a full weather system without making it really expensive?", then "build an offline proof of concept ... build up to level 3, see how performance looks", then "do completely generated cloud map if it isn't overly expensive and bad looking".
+The simulation and the plugin that shows it on EVE's clouds. Installed in the live game (2026-12-27), except "Heights, fog, SPVE's storms". **"How it works now" is the current state;** the sections under "In the game" tell why, in the order it was built, and later ones overrule earlier ones. User: "how far could we get from a full weather system without making it really expensive?", then "build an offline proof of concept ... build up to level 3, see how performance looks", then "do completely generated cloud map if it isn't overly expensive and bad looking".
 
 ## How it works now
 | File (`tools/weather/`) | Does |
@@ -31,10 +31,11 @@ The simulation and the plugin that shows it on EVE's clouds. Installed in the li
 | `TPRKerbin-weather-2` | mist | `mist` |
 | `Kerbin-Cirrus` | high cloud | `high` |
 
-- **Settings for the player** (`MiniSystemWeather.cfg`, each explained there): `enabled`, `mapWidth`, `cover`, `fairWeather`, `groups`, `highCloud`, `softness`, `mountains`, `height`.
+- **Settings for the player** (`MiniSystemWeather.cfg`, each explained there): `enabled`, `mapWidth`, `cover`, `fairWeather`, `groups`, `highCloud`, `softness`, `mountains`, `height`, `levels`.
 - **Sizes** follow the land's rule: small things real, large ones Earth / 4.25 (section "Sizes").
 - **Clouds' resolution** is EVE's `temporalUpscaling`; the live game's own mod GpuSaver sets it, x12 since 2026-12-27.
-- **Not simulated:** a middle cloud layer, desert dust and lying snow in the game, cloud base by dryness. StockVolumetricClouds' hurricanes and supercells run on their own scripts beside ours.
+- **Heights** follow the air round the camera: base by dryness, tops by warmth (section "Heights, fog, SPVE's storms").
+- **Not simulated:** a middle cloud layer, desert dust and lying snow in the game. SPVE's hurricanes, supercell, tornado and hail are taken out in `MiniSystemWeather.cfg`.
 - **Change something:** edit, `tools/weather/build.sh` (offline) and `game/build.sh` (game; `TUNE=1` for the farm only), boot kscale1, look at the globe beside the last version and at a flight view, then a release build (no `TUNE`) before anything goes to the live game.
 
 ## Commands
@@ -105,7 +106,7 @@ tools/farm/farmBoot.sh; ~/krpcLab/.venv/bin/python tools/farm/weatherTour.py sta
 - **EVE:** its materials get our textures after every `CloudsPQS.Update`; its cloud frame turns with the wind at the camera (`GetMainRotationAtUT`, `mainPeriod`), which carries its fine noise along; `SampleCoverage` (rain drops, lightning, wet craft, sound) reads our maps back;
   the wet ground's mask is drawn anew. Layers: base = low clouds, cumulonimbus = towers, Weather-1 = rain (0 fog, 1/4 rain, 1/2 thunder, 1 snow), Snow-Particles-1 = falling snow, Kerbin-Cirrus = high cloud, weather-2 = mist: two kinds that differ in height, so the map sets the height of the mist's top and terrain sticks out.
 - Painted maps stay loaded and show until the first set is ready, and in the main menu. `enabled = false` in the cfg, or removing cfg and plugin, brings them back.
-- **Skipped, EVE has nothing for them:** desert dust, lying snow, cloud base by dryness. StockVolumetricClouds' own hurricanes and supercells still run on their scripts beside ours.
+- **Skipped, EVE has nothing for them:** desert dust, lying snow.
 
 ### Map view, tracking station, orbit (user: "dlss really smears and jitters the clouds ... in tracking station ... it kind of feels like we're back in volumetric clouds v4")
 From 260 km up and in every map EVE draws no volumetric clouds, only flat spheres with a picture each (`_MainTex`); ours are `far[0]` (low, 8192) and `far[1]` (towers, 4096), about 170 MB more than before.
@@ -192,7 +193,19 @@ Same rule as `procPlanets.md`, "Size of features". Kerbin's radius is 1500 km, E
 - `ld` (200 km = 850 on Earth) was right. At 170 the waves are 1090 km instead of 1170: not worth a change.
 - Rain as before (1082 mm a year over a 40-day run, 1031), 90 days at 1800 s without a restart, runs and saves identical, 1000x without jumps.
 - Saved weather keeps the old big storms' damp air for some days; it is still read.
-- Not ours, not checked against the rule: StockVolumetricClouds' own hurricanes and supercells.
+
+### Heights, fog, SPVE's storms (user: "Remove spve storms, we have our own. Make sure mist is realistically thick. What about varying cloud heights, driven by temperature?"; "Isn't 17km a little high?")
+- **SPVE's storms** (two hurricanes, supercell, tornado, hail; notes before this called them StockVolumetricClouds') ran on a timetable, the supercell a quarter of the time. Deleted in `MiniSystemWeather.cfg`.
+- **Heights** (`Heights()`, `Place()` in `Weather.cs`; `wxHeights` in the library; cfg `levels`, 0 = fixed). EVE has one height for a layer all round the planet, but it can be moved while the game runs: inner and outer radius of the layer and four numbers of its materials.
+  So the layers stand where the simulation has them within some 60 km of the camera, 5 s behind. Clouds far off stand at the camera's heights, not their own.
+  - Base: 125 m for every K the air has to cool, + 250 m for mixing: 600 to 800 m over sea, 1100 to 2100 over land. EVE's was 1750 everywhere. Rain, snow and lightning start there.
+  - Tops of storms: 6800 m + 147 m for every degree C, 5 to 11.5 km. **Kerbin's air is not Earth's:** it stops cooling at 9 km at every latitude (read from the game), so Earth's 17 km in the tropics is wrong here. Air rising in the game's own air, 5 to 10 % a km of outside air mixed in:
+    11 km at the equator, 9 at 20 deg, less beyond; without mixing 9 at 40 deg, 5 to 6 at 52. EVE's 11.45 km was right for the tropics only. Cirrus moves with it; low clouds are shallower in cold air.
+  - Lightning is made only inside the layer of rain: `Place()` moves its starting height, too.
+- **Fog:** the shader's density is extinction per metre, so sight = 3.9 / density where cover is full. It was .0022: 1.8 km, haze. Now .012: 330 m; thin mist a few km (valley fog on Earth: 100 to 500 m). Sky light 1.5 instead of .6, or thick fog is dark brown; steps of 100 m instead of 500. Black at night, as it should be.
+- **Weather stood still after loading a save up to 5.5 h later:** the plugin took the jump for time warp, sent the simulation 7 days ahead, and it cannot go back. In the live game since the first version. Now more than 600 s (or 4 x the warp) is a jump, and a gap of over 2 h between steps starts it again.
+- **Cost:** heights .1 ms a frame (4.92 against 4.83, storm ahead at 4.5 km), fog .15 ms inside it (6.96, 6.81); 1152 x 648, half textures. Pictures: `logs/weather/game/{heights,fog}.png`.
+- A line of bright specks at the lower edge of the picture where trees cross it: there without any mist too, not from the weather.
 
 ### Measured (kscale1 alone on the farm, 1600 x 900, RTX 5070 Ti, no frame cap; mean ms a frame, live against painted maps)
 | Ground | 12 km up | 150 km up | Map view |

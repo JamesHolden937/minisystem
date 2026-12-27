@@ -321,7 +321,7 @@ struct Weather {
                 const float raise = sand[c] * ramp(wind + 2.5f * std::max(sun, 0.f), 6, 12) * (1 - soil); dust[c] = clamp(dust[c] * (1 - hr / 9 - std::min(rain[c], 2.f) * hr * .4f) + raise * hr * .35f, 0, 1);
                 const float air = mean0 - near[c] * .0081f + skin[c], cold = 1 - ramp(air, -1, 2); snow[c] = std::max(snow[c] + rain[c] * hr * cold - std::max(air, 0.f) * hr * (4 / 24.f), 0.f); snow[c] = std::min(snow[c], 500.f);
                 bolts[c] = tall[c] * tall[c] * ramp(rain[c], .3f, 2) * (.25f + 1.75f * land) * 6;
-                base[c] = near[c] + clamp(125 * std::max(dry + .6f * skin[c], 0.f), 150, 3500);                                                                       // 125 m for every K, as for real clouds
+                base[c] = near[c] + 250 + clamp(125 * std::max(dry + .6f * skin[c], 0.f), 150, 3500);                                                                 // 125 m for every K the air has to cool, as for real clouds, and a little more, for air mixes on its way up: 600 to 700 m over warm seas
             } }
     }
 
