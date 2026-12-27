@@ -3,7 +3,12 @@
 Design, commands and traps: `CLAUDE.md`. Visual layers: `notes/visuals.md`. Our own planets: `notes/procPlanets.md`. The long history up to 2026-12-20 (every
 earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
-**Next step: the user's look at Kerbin in the live game (dark night side, sea ice, woods and ice from orbit; before that: tall cliffs, woods in rain).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun; a flight with and without our Parallax additions to measure their cost; smoother canopy for woods beyond 2 to 3 km.
+**Next step: the user's look at Kerbin in the live game (title screen, dark night side, sea ice, woods and ice from orbit; before that: tall cliffs, woods in rain).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun; a flight with and without our Parallax additions to measure their cost; smoother canopy for woods beyond 2 to 3 km.
+
+## 2026-12-26 last: Kerbin on the title screen -- installed in the live game; not looked at by the user yet
+- User, with a picture: "kerbin looks broken on title screen". Same new orbit map: the title screen draws its own copy with another pass of the shader, where our sea highlight covered all water. The plugin now sets that copy's highlight too. `notes/kerbin.md`, "From space".
+- **Checked** on kscale1: title screen after a start and after coming back from a game; tracking station day and night; no exception of ours. Pictures: `logs/kerbinGame/menu/`. Undo: copy `backups/kerbin-before-title/` over the live folder.
+- **Not checked:** the title screen's other scene (the Mun one), which has no Kerbin of this kind as far as Parallax's code shows.
 
 ## 2026-12-26 later: Kerbin's night side glowed grey -- installed in the live game; not looked at by the user yet
 - User, with a picture: "right now the night side of kerbin looks like this in tracking station". Came with the orbit map of the section below: Parallax's shader for it adds an ore-scan picture it never declares, grey when there is no scan. Our plugin now supplies a clear one.

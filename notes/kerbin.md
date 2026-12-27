@@ -348,10 +348,12 @@ tools/farm/kerbinDlss.py OUT KM NORTH_KM [CASE..]          # the same view with 
 - **Colour match** at the switch, 158 against 176 km (`tools/farm/sameSpot.py`): land within 10 of 255, open sea within 8 (outside the sun's glint). Land needs no correction, woods .40 instead of .86, and `_SpecularIntensity` 0: that veil hid all woods. Parallax's configs cannot set it, `Canopy.Matt()` does.
 - **Night side glowed grey** (user, tracking station): `Custom/ParallaxScaledBaked` adds the ore scan's picture `_ResourceMap` to every pixel but does not declare it (`ParallaxScaled` does, as black), so without a scan Unity puts in its grey stand-in: +.15 of light everywhere, day too.
   `Canopy.Matt()` gives it a clear picture while the body has no scan of its own; a real scan still shows. The first colour match (land x .67, woods .22) was tuned against that grey. Shader source: github.com/Gameslinx/Parallax-Continued.
+- **Title screen: sea pale, land dark** (user): the planet there is a copy with its own material (`MainMenu.envLogic.areas`, made anew each time that scene loads), drawn by the shader's *forward* pass. There `_OceanSpecularPower` .5, right for the game's deferred pass, is a pale sheet over all water, by night too.
+  `Canopy.Matt()` gives that copy power 30, strength .5, and the two cures above. The blue over its land is Scatterer's.
 - **Frames** (ms, median / 99 %, 1600x900, no cap): 700 m/s over woods 5.1 / 12.6, no holes; over ice 4.3 / 9.4; 2300 m/s at 100 km 3.6 / 5.3.
 
 ### Traps
-- **Look at the night side too**, from the tracking station: `KerbinProbe.map from=135 distance=900` (`tools/farm/KerbinProbe.cs`). Try another orbit map without a restart: `KerbinProbe.scaled map=Z:/path/Color.dds`.
+- **Look at the night side too**, from the tracking station: `KerbinProbe.map from=135 distance=900` (`tools/farm/KerbinProbe.cs`). And at the title screen: `KerbinProbe.scaled` works there, `KerbinProbe.title` goes back to it. Try another orbit map without a restart: `KerbinProbe.scaled map=Z:/path/Color.dds`.
 - **One photo in motion proves nothing**: the smear differs from frame to frame, and twice a broken fix looked good. Read the numbers (`KerbinProbe.grab`), or take four photos of each, alternating.
 - Unity draws upside down into textures (`_ProjectionParams.x` = -1): a full-screen pass that rebuilds positions from depth must turn y. A craft in the middle of the picture hides the mistake.
 - A shader's own stencil value does not survive: Unity overrides it while it draws the deferred geometry.

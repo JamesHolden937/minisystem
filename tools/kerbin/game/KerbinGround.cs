@@ -166,19 +166,26 @@ namespace MiniSystem
         static readonly Vector2[] uv = new Vector2[KerbinPlants.Count]; static readonly Vector3[] ups = new Vector3[KerbinPlants.Count]; static readonly float[] flip = new float[KerbinPlants.Count];
 
         /// Two faults of the shader that draws our map from orbit, both out of reach of Parallax's configs. It shone all over, a grey veil in which woods and grass were alike. And it adds the picture of the ore scan to every
-        /// pixel but does not declare it: without a scan it gets Unity's stand-in, grey, and the night side glowed. Each second, because Parallax makes the material anew when it loads the map again, and the game takes its scan away when it is switched off
-        static Texture2D noScan;
+        /// pixel but does not declare it: without a scan it gets Unity's stand-in, grey, and the night side glowed. Again and again, because Parallax makes the material anew when it loads the map again, and the game takes its scan away when it is switched off
+        /// The title screen shows a copy of the planet with a material of its own, made when that scene loads: it needs the same. It is also drawn by
+        /// the shader's forward pass, where the sea's highlight that suits the game (power .5) is a pale sheet over all water, by night too: there it gets a round one
+        const string Baked = "Custom/ParallaxScaledBaked"; static Texture2D noScan;
         void Matt()
         {
-            CelestialBody b = FlightGlobals.fetch == null ? null : FlightGlobals.Bodies.Find(x => x.bodyName == "Kerbin"); Renderer r = b == null || b.scaledBody == null ? null : b.scaledBody.GetComponent<Renderer>(); Material m = r == null ? null : r.sharedMaterial;
-            if (m == null || m.shader.name != "Custom/ParallaxScaledBaked") return; if (m.GetFloat("_SpecularIntensity") != 0) m.SetFloat("_SpecularIntensity", 0);
+            CelestialBody b = FlightGlobals.fetch == null ? null : FlightGlobals.Bodies.Find(x => x.bodyName == "Kerbin"); if (b == null) return; if (b.scaledBody != null) Matt(b.scaledBody.GetComponent<Renderer>(), b.ResourceMap == null);
+            if (HighLogic.LoadedScene != GameScenes.MAINMENU) return; MainMenu menu = FindObjectOfType<MainMenu>(); if (menu == null || menu.envLogic == null || menu.envLogic.areas == null) return;
+            foreach (GameObject a in menu.envLogic.areas) if (a != null) foreach (Transform t in a.transform) if (t.name == "Kerbin") { Renderer r = t.GetComponent<Renderer>(); Matt(r, true); if (r != null && r.sharedMaterial != null && r.sharedMaterial.shader.name == Baked) { r.sharedMaterial.SetFloat("_OceanSpecularPower", 30); r.sharedMaterial.SetFloat("_OceanSpecularIntensity", .5f); } }
+        }
+        static void Matt(Renderer r, bool clear)
+        {
+            Material m = r == null ? null : r.sharedMaterial; if (m == null || m.shader.name != Baked) return; if (m.GetFloat("_SpecularIntensity") != 0) m.SetFloat("_SpecularIntensity", 0);
             if (noScan == null) { noScan = new Texture2D(1, 1, TextureFormat.RGBA32, false) { name = "no ore scan" }; noScan.SetPixel(0, 0, Color.clear); noScan.Apply(); }
-            if (b.ResourceMap == null) m.SetTexture("_ResourceMap", noScan);
+            if (clear) m.SetTexture("_ResourceMap", noScan);
         }
 
         void Start()
         {
-            DontDestroyOnLoad(this); InvokeRepeating("Matt", 1, 1);
+            DontDestroyOnLoad(this); InvokeRepeating("Matt", .2f, .2f);
             string dir = Path.Combine(KSPUtil.ApplicationRootPath, "GameData", "MiniSystem/PluginData/Kerbin"), file = Path.GetFullPath(Path.Combine(dir, "canopy.bundle"));
             var bundle = File.Exists(file) ? AssetBundle.LoadFromFile(file) : null; Shader shader = null; if (bundle != null) { foreach (var x in bundle.LoadAllAssets<Shader>()) if (x.name == "MiniSystem/Ice") IceSheets.Material = x.isSupported ? new Material(x) : null; else shader = x; bundle.Unload(false); }
             if (IceSheets.Material == null) Debug.LogError("[MiniSystem] ice shader NOT loaded: open sea at the poles");
