@@ -67,7 +67,7 @@ Shader "MiniSystem/Weather"
             const Patch c = _Patches[_PatchList[list.x + i]]; const float3 off = g - c.at; const float w0 = saturate(1 - dot(off, off) * (R * R / CELL / CELL / 1.4)); if (w0 <= 0) continue;
             float3 e, no; compass(c.at, e, no); const float2 q = float2(dot(off, e), dot(off, no)) * R; const float4 h = c.h, h2 = c.h2, a = air(c.at); const float deck = ramp(a.x - a.y * .8, .5, .85);
             float2 v = 0; if (deck > .01) v += deck * (tile((int)(h2.y * 3.999), q, h) - float2(.5, 0)); if (deck < .99) v += (1 - deck) * (tile(4 + (int)(h2.z * 4.999), q, h2.zwxy) - float2(.5, 0)); v.x *= 6 / sqrt(deck * deck + (1 - deck) * (1 - deck));
-            const float loose = lerp(.3, 1, 1 - ramp(a.x, .4, .75)), wide = _Sky.w * lerp(.65, 1, loose);        // groups of our own only in fair weather: in storms and fronts they would hide the shape that the simulation gives
+            const float loose = lerp(.3, 1, 1 - ramp(a.x, .4, .75)), wide = _Sky.w * lerp(.5, 1, loose);        // groups of our own only in fair weather: in storms and fronts they would hide the shape that the simulation gives
             v.x = sqrt(1 - wide * wide) * v.x + wide * lerp(6, 8.4, loose) * (tile(2, q * .83, h2.wxyz, 4.5 * loose).x - .5);        // a wide pattern over it, so that the small tiles do not show their repeats. In fair weather blurred to 13 km and as much stronger: heaps gather in clusters 20 to 70 km wide, as in the painted maps
             const float w = w0 * w0 * w0 * c.life; sum += w * v; ground += w; sq += w * w; mood += w * c.mood * loose * (1 - ramp(abs(a.z), .1, .8));
         }
@@ -109,7 +109,7 @@ Shader "MiniSystem/Weather"
     float2 low(float3 g, Here h)
     {
         float s = bell(h.air.x) + (_Look.x - 1) * 2 + 1.6 * hills(g, h.wind); s = s < -.35 ? -.35 + (s + .35) * (1 - _Sky.x * lerp(.5, 1, ramp(h.wind.z, -.2, .1))) : s;        // fair weather: scattered cloud, not an empty sky; empty where air sinks round a storm
-        const float storm = ramp(s, -.3, .8), k = lerp(.5, _Sky.z, storm), much = lerp(_Sky.y, sqrt(1 - _Sky.z * _Sky.z), storm), z = (k * s + much * bell(h.pattern.x) - .27 * (1 - storm) * _Sky.y) * _Look.y, cov = 1 - exp(-.45 * pow(max(z + .75, 0), 1.7));
+        const float storm = ramp(s, -.3, .6), k = lerp(.5, _Sky.z, storm), much = lerp(_Sky.y, sqrt(1 - _Sky.z * _Sky.z), storm), z = (k * s + much * bell(h.pattern.x) - .27 * (1 - storm) * _Sky.y) * _Look.y, cov = 1 - exp(-.45 * pow(max(z + .75, 0), 1.7));
         return float2(cov * _Shape.z, saturate(h.pattern.y * _Look.w + .4 * h.air.y * ramp(cov, .3, .7) * (.4 + .6 * h.pattern.x)));
     }
     // EVE's kinds: 1 a column from the low clouds to the top, 1/2 an anvil only, 0 thin trails. So a column has to be wide itself, or an anvil stands on a stalk; solid inside, with an edge some km wide for EVE's noise to carve billows from. The anvil frays into trails
@@ -181,7 +181,7 @@ Shader "MiniSystem/Weather"
             #pragma fragment frag
             float4 frag(float4 pos : SV_Position) : SV_Target
             {
-                const float3 g = place(pos); const Here h = here(g); const float2 c = low(g, h); const float x = c.x / _Shape.z, thick = ramp(x, .17, .78) * .88;        // as our painted map from afar: thin cloud hardly shows, .3 of cover a tenth, .55 a half
+                const float3 g = place(pos); const Here h = here(g); const float2 c = low(g, h); const float x = c.x / _Shape.z, thick = ramp(x, .17, .78) * .88 * lerp(.6, 1, ramp(h.air.x, .45, .8));        // as our painted map from afar: thin cloud hardly shows, .3 of cover a tenth, .55 a half. Fair weather's heaps are smaller than a texel and let the ground through, so that storms stand out
                 const float veil = _Light.w * ramp(h.air.x, .6, 1) * h.pattern.x, a = thick + veil * (1 - thick); if (a <= .004) return 0;        // a thin veil between the clouds of a storm
                 return float4((a * sunlit(g, max(lowTop(c), 2500), lerp(.8, .74 + .26 * ramp(x, .4, .95), thick / a))).xxx, a);
             }

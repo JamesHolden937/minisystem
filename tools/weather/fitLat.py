@@ -8,7 +8,7 @@ ramp = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(((x - a) / (b - a)).clip(
 
 
 def density(tone):
-    s = bell(tone); s = np.where(s < -.35, -.35 + (s + .35) * (1 - .85 * .95), s); storm = ramp(s, -.3, .8); k = .5 + .38 * storm; much = 1.6 + (np.sqrt(1 - .88 ** 2) - 1.6) * storm
+    s = bell(tone); s = np.where(s < -.35, -.35 + (s + .35) * (1 - .85 * .95), s); storm = ramp(s, -.3, .6); k = .5 + .42 * storm; much = 1.6 + (np.sqrt(1 - .92 ** 2) - 1.6) * storm
     z = k * s + much * bell(rng.random(s.shape)) - .27 * (1 - storm) * 1.6; return .95 * (1 - np.exp(-.45 * np.maximum(z + .75, 0) ** 1.7))
 
 
@@ -20,7 +20,7 @@ def run(want):
 
 
 if __name__ == "__main__":
-    want = np.zeros(6)
+    want = np.array([-.4, -.3, .0, .3, .45, .3])
     for n in range(int(sys.argv[1]) if len(sys.argv) > 1 else 5):
-        got = run(want); print("want", want.round(3).tolist(), "gives", got.round(2).tolist(), "wanted", TARGET.tolist(), flush=True); want = want + .8 * (TARGET - got); want -= np.average(want, weights=[.259, .241, .207, .159, .1, .034])
+        got = run(want); print("want", want.round(3).tolist(), "gives", got.round(2).tolist(), "wanted", TARGET.tolist(), flush=True); want = want + 1.5 * (TARGET - got)
     print("next", want.round(3).tolist())

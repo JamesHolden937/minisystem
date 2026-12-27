@@ -16,4 +16,5 @@ if [ Weather.shader -nt "$D/weather.bundle" ]; then
 fi
 ls -la "$D" "$R/Plugins/MiniSystemWeather.dll" | awk '{print $5, $9}'
 # the library is tried under Wine every time: a fault in it takes the whole game down
+[ -e "$D/sim.bin" ] || { echo "no sim.bin in $D: weather.dll not tested"; exit 0; }
 DIR=$(realpath "$D") "$(realpath ../../..)/.venv/bin/python" testDll.py > "$T/test" || { echo "ERROR: weather.dll fails testDll.py; do not start the game with it"; exit 1; }; head -2 "$T/test"

@@ -133,6 +133,14 @@ The simulation's humidity always had commas, spirals and dry slots; three things
 Totals matched, latitudes did not. **Now** (user: "Yes."): knob `want[6]`, how much cloudier each belt of 15 deg is made, fitted by `fitLat.py` (offline density a few hundredths above the game's). Two moments in the game: .22 .19 .30 .48 .58
 by latitude, sky with cloud .55 to .57, 37 km squares clear .11 to .13, overcast .21, 150 km squares .04 to .05, .12 to .13. A little more cloud at the equator than Blackrack on purpose: Earth has a rain belt there. The price: storms at the equator are smaller and look more scattered.
 
+### Storms whole again (user: "Storms feel incoherent again")
+Making the equator clearer by latitude had lowered everything there alike; storm cores fell into the range that is drawn as broken fair-weather cloud.
+- **`rank()`:** where a latitude is to be clearer (`want` < 0) only what lies round the storms is lowered (from .2 to 1.2 standard deviations over the latitude's usual); where cloudier, not the clear gaps. More than `want` -.5 at the equator changes nothing any more: what is left there is storms.
+- **`pattern()`:** the wide random pattern counts half in storms (was .65). At .1 the small tiles' repeats show as ripples near the poles. Weight of the simulation in storms .92 (was .88).
+- **From afar** fair weather's heaps are drawn at .6: they are smaller than a texel. As white as storms they hid them. EVE blends near and far clouds, no jump seen between 245 and 290 km.
+- **Result:** mean density .33 (Blackrack .32), by latitude .25 .20 .30 .49 .60 (.18 .19 .32 .49 .65), 37 km squares overcast .28 (.24), 150 km squares .17 (.13). At 1000x the largest change is 1.3 x the median. In flight 5.87 ms a frame, painted 5.85 (2 x 6 s each).
+- After any change of cover: look at the globe beside the last version, not only at the numbers. The numbers had matched when the storms fell apart.
+
 ### Sizes (user: "We should follow the same rule as land. [S]mall things get real scale, large things are scaled with planet")
 Same rule as `procPlanets.md`, "Size of features". Kerbin's radius is 1500 km, Earth's 6371: large = Earth / 4.25.
 | | Here | Earth | |

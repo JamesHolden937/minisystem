@@ -5,6 +5,11 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 
 **Next step: the user's look at Kerbin in the live game (live weather, its frame rate at full resolution; no shimmer where trees end, the space center's new place, title screen, dark night side, sea ice, woods and ice from orbit; before that: tall cliffs, woods in rain).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun; a flight with and without our Parallax additions to measure their cost; smoother canopy for woods beyond 2 to 3 km.
 
+## 2026-12-27 late: storms whole again -- works in kscale1, NOT in the live game
+- User: "Storms feel incoherent again". The latitude correction of the section below had broken up the storms at the equator; it now leaves them out, and fair-weather cloud is fainter from orbit. `notes/weather.md`, "Storms whole again". Pictures: `logs/weather/game/{whole_globes,storm_views}.png`.
+- Slightly more overcast than Blackrack's map (150 km squares .17, his .13); `cover` in the cfg lowers it.
+- **Next: the user's OK** to install, as listed in the section below (same files; the release build in the repo folder is this one, booted once).
+
 ## 2026-12-27 evening: cloud by latitude as on Blackrack's map; a crash fixed -- works in kscale1, NOT in the live game
 - User: "Does coverage still match Blackracks map?", then "Yes." to moving cloud from the equator towards 45 to 75 deg. Done: .22 .19 .30 .48 .58 by 15 deg (his .18 .19 .32 .49 .65). `notes/weather.md`, "Against Blackrack's own map". Picture: `logs/weather/game/lat_globes.png`.
 - On the way the test game crashed: `weather.dll` started with all settings 0. Fixed, with two guards; `build.sh` now tests the library itself. `notes/weather.md`, "Traps". The live game's older version has neither the array nor the ranking.
