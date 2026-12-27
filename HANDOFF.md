@@ -3,13 +3,14 @@
 Design, commands and traps: `CLAUDE.md`. Visual layers: `notes/visuals.md`. Our own planets: `notes/procPlanets.md`. The long history up to 2026-12-20 (every
 earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
-**Next step: the user's look at Kerbin in the live game (no shimmer where trees end, the space center's new place, title screen, dark night side, sea ice, woods and ice from orbit; before that: tall cliffs, woods in rain).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun; a flight with and without our Parallax additions to measure their cost; smoother canopy for woods beyond 2 to 3 km.
+**Next step: the user's look at Kerbin in the live game (live weather, its frame rate at full resolution; no shimmer where trees end, the space center's new place, title screen, dark night side, sea ice, woods and ice from orbit; before that: tall cliffs, woods in rain).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun; a flight with and without our Parallax additions to measure their cost; smoother canopy for woods beyond 2 to 3 km.
 
-## 2026-12-26 night: live weather on Kerbin -- works in kscale1, NOT in the live game
+## 2026-12-26 night: live weather on Kerbin -- installed in the live game; not looked at by the user yet
 - User: "is this ready to be implemented in game? for effects that don't exist yet, just skip them. do completely generated cloud map if it isn't overly expensive and bad looking"; "record clips ... so you know clouds move coherantly, both localy and globaly".
 - Built: simulation on its own thread, cloud maps generated on the graphics card, on EVE's layers; clouds held by mountains, valley and sea mist, rain, thunder, falling snow, wet ground; saved with the game. How, numbers, traps: **`notes/weather.md`**, "In the game".
 - **Cost:** nothing measurable near the ground, .6 ms a frame at 150 km. Clips and pictures: `logs/weather/game/`.
-- **Next: the user's OK to install it in the live game** (copy cfg, `Plugins/MiniSystemWeather.dll`, `PluginData/Weather/`; release build, which is the one in the repo folder now). It changes the painted cloud maps' role: they show only until the weather is ready and in the main menu.
+- **Installed** with the user's OK (release build; the live game itself was not started). Undo: `enabled = false` in the live `MiniSystemWeather.cfg` for the painted clouds, or put `backups/before-weather/MiniSystem` back; saves from before: `backups/before-weather/saves`.
+- The painted cloud maps show only until the weather is ready and in the main menu.
 - **Skipped:** dust, lying snow, cloud base. **Not tested:** end of the note.
 - The simulation's own open points: rain off near the poles, too low over the seas.
 

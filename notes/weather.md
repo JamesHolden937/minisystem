@@ -1,6 +1,6 @@
 # Weather for Kerbin (2026-12-26)
 
-The simulation (first half) and the plugin that shows it on EVE's clouds ("In the game"). Tested in kscale1 only, **not installed in the live game**. User: "how far could we get from a full weather system without making it really expensive?", then "build an offline proof of concept ... build up to level 3, see how performance looks", then "do completely generated cloud map if it isn't overly expensive and bad looking".
+The simulation (first half) and the plugin that shows it on EVE's clouds ("In the game"). Tested in kscale1, installed in the live game. User: "how far could we get from a full weather system without making it really expensive?", then "build an offline proof of concept ... build up to level 3, see how performance looks", then "do completely generated cloud map if it isn't overly expensive and bad looking".
 
 ```
 .venv/bin/python tools/weather/prep.py                  # logs/weather/in_{512,1024}.bin: land, heights, mean winds (climate.py), temperature (air.py). Needs logs/procKerbin/climate.npz
