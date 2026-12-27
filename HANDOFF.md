@@ -5,12 +5,13 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 
 **Next step: the user's look at Kerbin in the live game (no shimmer where trees end, the space center's new place, title screen, dark night side, sea ice, woods and ice from orbit; before that: tall cliffs, woods in rain).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun; a flight with and without our Parallax additions to measure their cost; smoother canopy for woods beyond 2 to 3 km.
 
-## 2026-12-26: weather, offline proof of concept -- nothing in the game
-- User asked whether clouds can interact with mountains, then for coastal mist, wind, cloud heights, "a full weather system", then: "build an offline proof of concept ... build up to level 3, see how performance looks".
-- Built, all three levels: live moisture, winds, storms and fronts for the whole planet, 7.5 ms a step on one thread, a step every 15 to 30 game minutes. How, numbers, traps, plan for the game: **`notes/weather.md`**. Code: `tools/weather/`. Video, pictures: `logs/weather/weather.mp4`, `closeup.png`.
-- Then "what about mist in mornings? get that working too. and anything else that you could add": morning and sea mist, sea breeze, lightning, snow, dust, wet ground, cloud base; `logs/weather/mist.png`.
-- **Offered, no answer yet:** the plugin that puts it on the visible clouds, on kscale1 first.
-- **Not checked:** see the end of the note; rain amounts of level 3 are off near the poles, and too low over the seas.
+## 2026-12-26 night: live weather on Kerbin -- works in kscale1, NOT in the live game
+- User: "is this ready to be implemented in game? for effects that don't exist yet, just skip them. do completely generated cloud map if it isn't overly expensive and bad looking"; "record clips ... so you know clouds move coherantly, both localy and globaly".
+- Built: simulation on its own thread, cloud maps generated on the graphics card, on EVE's layers; clouds held by mountains, valley and sea mist, rain, thunder, falling snow, wet ground; saved with the game. How, numbers, traps: **`notes/weather.md`**, "In the game".
+- **Cost:** nothing measurable near the ground, .6 ms a frame at 150 km. Clips and pictures: `logs/weather/game/`.
+- **Next: the user's OK to install it in the live game** (copy cfg, `Plugins/MiniSystemWeather.dll`, `PluginData/Weather/`; release build, which is the one in the repo folder now). It changes the painted cloud maps' role: they show only until the weather is ready and in the main menu.
+- **Skipped:** dust, lying snow, cloud base. **Not tested:** end of the note.
+- The simulation's own open points: rain off near the poles, too low over the seas.
 
 ## 2026-12-26 evening: shimmer between trees and canopy, space center by the sea -- installed in the live game; not looked at by the user yet
 - User: "I'm seeing some flickering where trees are switching canopy to parallax billboard. also we should probably move the space center closer to the coast."

@@ -1,6 +1,6 @@
-# Weather for Kerbin: offline proof of concept (2026-12-26)
+# Weather for Kerbin (2026-12-26)
 
-Nothing of it is in the game. User: "how far could we get from a full weather system without making it really expensive?", then "build an offline proof of concept ... build up to level 3, see how performance looks".
+The simulation (first half) and the plugin that shows it on EVE's clouds ("In the game"). Tested in kscale1 only, **not installed in the live game**. User: "how far could we get from a full weather system without making it really expensive?", then "build an offline proof of concept ... build up to level 3, see how performance looks", then "do completely generated cloud map if it isn't overly expensive and bad looking".
 
 ```
 .venv/bin/python tools/weather/prep.py                  # logs/weather/in_{512,1024}.bin: land, heights, mean winds (climate.py), temperature (air.py). Needs logs/procKerbin/climate.npz
@@ -53,12 +53,37 @@ The extras (mist and the rest) cost about 1 ms at 512, 5 ms at 1024.
 - Do not "correct" the change of `kd2` with latitude in q: the storms then grow without end.
 - climate.py turns its Kerbin once in 32252.5 s (about the solar day); the sidereal day is 28820 s, used here. Not changed there: the land was made with it.
 
-## For the game (planned, not built)
-- **Thread:** own low-priority thread that calls a C++ library, as `kerbinGround.dll` is built; not a Burst job, which would hold one of the workers BurstPQS needs for terrain. The main thread only picks up finished maps.
-- **What is seen** stays EVE's: a plugin swaps `CloudCoverage`, `CloudType` and the SDF of the layer's materials for render textures (EVE's painter does so). Its shader knows no terrain. The simulated cover sets how much of the painted map shows
-  (`closeup.py`: rank of the painted value against the cover), slope against wind adds cloud upwind and takes it away downwind.
-- Main drift stays EVE's rotation; the simulated fields must be shifted by the same angle.
-- Heights: `minAltitude`/`maxAltitude` of the cloud types go into a 128 x 128 table (type x height), so raised types cost nothing under the layer's ceiling (7.45 km).
-- What EVE offers for the extras (from its configs, not tried): a cloud type "Fog" in Kerbin's weather layer, lightning with a spawn chance, wet surfaces and puddles. Snow and dust have no place there yet.
-- **Not tested:** anything in the game; mist against EVE's own fog type, whose map is 576 m a pixel; the Windows build (needs own sin, atan2, exp); GPU cost and memory of the swapped maps; terrain and weather threads together.
+## In the game (`tools/weather/game/`, `GameData/MiniSystem/MiniSystemWeather.cfg`)
+```
+.venv/bin/python tools/weather/game/maps.py             # PluginData/Weather/{tiles,ground,sim}.bin (after prep.py; the tiles are StockVolumetricClouds' pictures: never in the repo)
+tools/weather/game/build.sh                             # weather.dll, MiniSystemWeather.dll, weather.bundle. TUNE=1: farm commands Weather.state .set .dump .trace .film .time; never in the live game
+.venv/bin/python tools/weather/game/testDll.py          # the DLL under Wine: ms a step, sane weather
+tools/farm/farmBoot.sh; ~/krpcLab/.venv/bin/python tools/farm/weatherTour.py start|dump|shot|clip|globe ..     # its first lines say how
+.venv/bin/python tools/farm/clipCheck.py CLIP.mp4       # jumps between frames, motion
+```
+- **Thread** (`WeatherThread`): own low-priority thread, level 3 at 512 x 256, steps of 900 s ahead of the game (1800 s when far behind), 9 ms each. Clock: universal time shifted so that the Sun fits. State saved with the game in `saves/GAME/MiniSystemWeather/`
+  (newest 12, 2.9 MB each before gzip); a load takes the nearest within 5 days, else makes 8 days of weather from nothing.
+- **Pattern, drawn in slices, a set about every second** (`Tracks`, shader passes 1 and 2): cloud photographs in patches 160 km wide, ranked, so a cover of 30 % shows their top 30 %. Each patch and tower has a place of its own that the wind carries on step by step.
+- **This moment, every frame, only the sky in view** (passes 3 to 8): the last two sets slid along the wind and mixed; then cover, hills (cloud upwind, gaps downwind), mist, rain, snow. So it shows the weather one set late (1 s at 1x).
+- **EVE:** its materials get our textures after every `CloudsPQS.Update`; its cloud frame turns with the wind at the camera (`GetMainRotationAtUT`, `mainPeriod`), which carries its fine noise along; `SampleCoverage` (rain drops, lightning, wet craft, sound) reads our maps back;
+  the wet ground's mask is drawn anew. Layers: base = low clouds, cumulonimbus = towers, Weather-1 = rain (0 fog, 1/4 rain, 1/2 thunder, 1 snow), Snow-Particles-1 = falling snow, weather-2 = mist: two kinds that differ in height, so the map sets the height of the mist's top and terrain sticks out.
+- Painted maps stay loaded and show until the first set is ready, and in the main menu. `enabled = false` in the cfg, or removing cfg and plugin, brings them back.
+- **Skipped, EVE has nothing for them:** desert dust, lying snow, cloud base by dryness. StockVolumetricClouds' own hurricanes, supercells, cirrus still run on their scripts beside ours.
+
+### Measured (kscale1 alone on the farm, 1600 x 900, RTX 5070 Ti, no frame cap; mean ms a frame, live against painted maps)
+| Ground | 12 km up | 150 km up | Map view |
+|---|---|---|---|
+| 6.8 / 6.9 | 7.7 / 7.6 | 7.2 / 6.6 | 2.8 / 2.8 |
+
+About .5 GB of graphics memory by the sizes of the textures. Clips (`logs/weather/game/clip_*.mp4`): ground 1x, 50x, 1000x; flight at 4.5 km; globe and flat map at 1000x and 10,000x. No jump in the sky in any. At 1000x the ground can turn wet within one frame (20 s of rain).
+
+### Traps
+- **`-fstrict-aliasing`**: clang leaves it off for the Windows target; without it 36 of 39 loops ran one number at a time (42 ms a step instead of 9).
+- A patch's place must not be "wind now x age": the wind changes a little and every cloud jumps by kilometres. Hence `Tracks`.
+- Hills hold their clouds while the air moves on. In a map that only turns with the wind between two drawings they slide off and snap back; so hills are done every frame.
+- `ComputeBuffer.SetData` counts elements of the array, not of the buffer: cells as pairs of uint need twice the count (the south had no pattern).
+- EVE shows no clouds in map view closer than some 5000 to 5500 km from Kerbin's middle, with or without us.
+- `KerbinProbe.hop` keeps holding the probe after a reload, and then there is no time warp: `height=0` first (`weatherTour.py start` does it).
+- Checked too: quicksave and quickload in flight (loads the saved state), 100,000x (stays ahead, 14 days without a wind restart), space center and tracking station; no exception of ours.
+- Not tested: 3200 x 1800 and more, a long session, other graphics cards.
 - Other mods (2026-12): Kerbal Weather Project (MIT) plays back a climate model for stock Kerbin, no clouds; Windy makes wind by terrain, clouds only planned; none found that drives EVE.

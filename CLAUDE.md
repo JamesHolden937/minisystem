@@ -3,7 +3,7 @@
 KSP mod (Kopernicus/ModuleManager patches on TPR, plus a few small plugins) that makes the Kerbol system compact. Read `HANDOFF.md` first; rewrite it
 last (`~/.claude/docs/handoff.md`). KSP rules: `~/.claude/docs/ksp.md`. File-by-file overview: `README.md`. Clouds, atmosphere, terrain, Parallax,
 effects: `notes/visuals.md`, before touching any of them. Our own planets (procedural Mun, custom PQS, what each world should be; the Mun is in the game):
-`notes/procPlanets.md`, which says which file covers what. Weather (offline only): `notes/weather.md`.
+`notes/procPlanets.md`, which says which file covers what. Live weather (plugin; in kscale1, not in the live game): `notes/weather.md`.
 
 This mod changes the game itself. It is not an autopilot, so the "cheaty" rule doesn't apply.
 
@@ -35,7 +35,7 @@ This mod changes the game itself. It is not an autopilot, so the "cheaty" rule d
 - The KSP wikis block bots. The game is the data source: `tools/dumpBodies.py [port] [out]` over kRPC.
 
 ## Generate, check, test
-- Never edit a generated cfg (its first line names the generator). The hand-written ones are `HDSunflareCompat.cfg`, `MiniSystemCloudHaze.cfg` and
+- Never edit a generated cfg (its first line names the generator). The hand-written ones are `HDSunflareCompat.cfg`, `MiniSystemWeather.cfg`, `MiniSystemCloudHaze.cfg` and
   `MiniSystemKerbinLandClass.cfg`.
 - After a design change: `tools/genPatch.py`, `BASE=data/live/bodies_quarter.json tools/check.py`, then in game: dump and
   `BASE=data/live/bodies_quarter.json tools/verify.py DUMP` (exit 0 = every value as designed). Then update the delta-v map (`README.md`).

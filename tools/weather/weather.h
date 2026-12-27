@@ -1,4 +1,4 @@
-// Weather for a whole planet on one thread, offline proof of concept. No allocation after open(), plain float arrays: made so that it can move into a plugin's background thread.
+// Weather for a whole planet on one thread, offline proof of concept. No allocation after open(), plain float arrays: so that the same code runs in the game (game/weatherDll.cpp).
 //   level 1  rules only: clouds from the mean climate, the hour, the terrain. No memory.
 //   level 2  + live moisture: water evaporates, drifts, rains out; winds are the climate's means plus lows that travel on set paths
 //   level 3  + live winds: two layers of air (quasi-geostrophic, about 750 and 250 hPa); lows and fronts grow out of the fall of temperature towards the poles, terrain bends them
@@ -6,8 +6,6 @@
 #pragma once
 #include <cmath>
 #include <cstdint>
-#include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <algorithm>
 
@@ -43,21 +41,25 @@ struct Weather {
     float *lu, *lv, *freely, *before;                                                          // low wind with the trade winds, how freely air rises, warmth as wind and sun alone would have it
     float *pad, *pad2, *dx, *dy, *t1, *t2, *t3, *zr, *zi, *work, *inv, *al, *ah, *tw; bool fresh = true, calmed = false;
 
-    float* take(size_t n) { bytes += n * 4; void* p = nullptr; if (posix_memalign(&p, 64, (n * 4 + 63) / 64 * 64)) abort(); memset(p, 0, n * 4); return (float*)p; }
-
-    bool open(const char* file, int lev) {
-        FILE* fp = fopen(file, "rb"); if (!fp) return false; int d[2]; if (fread(d, 4, 2, fp) != 2) return false; W = d[0]; H = d[1]; N = (size_t)W * H; level = lev;
+    char* arena = nullptr;                                  // the caller's memory, zeroed, 64-aligned; without it the size is only counted (need())
+    float* take(size_t n) { n = (n * 4 + 63) / 64 * 64; char* p = arena ? arena + bytes : nullptr; bytes += n; return (float*)p; }
+    void layout() {
+        bytes = 0;
         for (float** p : {&lat, &cosl, &sinl, &f, &kd2, &shear, &tropic, &mean, &tauEq, &warmth, &swing}) *p = take(H);
         for (float** p : {&sea, &broad, &near, &full, &damp, &gx, &gy, &topo, &q1, &q2, &tau, &psi, &w, &ice, &fell, &spent, &u1, &v1, &u2, &v2, &ou1, &ov1, &ou2, &ov2, &div, &warm, &up, &low, &tall, &cirrus, &rain, &base, &dx, &dy, &t1, &t2, &t3, &lu, &lv, &freely, &before, &sst, &bx, &by, &bdiv, &sand, &sx, &sy, &skin, &fog, &dust, &snow, &bolts}) *p = take(N);
         for (auto& b : belt) for (float*& p : b) p = take(N);
         pad = take((size_t)(W + 2 * G) * (H + 2 * G)); pad2 = take((size_t)(W + 2 * G) * (H + 2 * G)); zr = take(N); zi = take(N); work = take(32 * W); inv = take(2 * (size_t)H * (W / 2 + 1)); al = take(H); ah = take(H); tw = take(2 * W);
-        bool ok = fread(shear, 4, H, fp) == (size_t)H && fread(warmth, 4, H, fp) == (size_t)H && fread(swing, 4, H, fp) == (size_t)H;
-        for (float* p : {sea, broad, near, full}) ok &= fread(p, 4, N, fp) == N;
-        for (auto& b : belt) for (float* p : b) ok &= fread(p, 4, N, fp) == N;
-        for (float* p : {damp, sst, bx, by, bdiv, sand}) ok &= fread(p, 4, N, fp) == N; fclose(fp); if (!ok) return false;
+    }
+    static size_t need(const void* in) { Weather w; w.size(in); w.layout(); return w.bytes; }
+    void size(const void* in) { int d[2]; memcpy(d, in, 8); W = d[0]; H = d[1]; N = (size_t)W * H; }
+
+    bool open(const void* in, size_t length, void* memory, int lev) {      // in: prep.py's file
+        size(in); if (length != 8 + 12 * (size_t)H + 22 * 4 * N || W < 64 || W > 4096 || H * 2 != W) return false;
+        arena = (char*)memory; level = lev; layout(); const char* from = (const char*)in + 8; auto get = [&](float* p, size_t n) { memcpy(p, from, n * 4); from += n * 4; };
+        get(shear, H); get(warmth, H); get(swing, H); for (float* p : {sea, broad, near, full}) get(p, N); for (auto& b : belt) for (float* p : b) get(p, N); for (float* p : {damp, sst, bx, by, bdiv, sand}) get(p, N);
         const double om = 2 * M_PI / SIDEREAL, f45 = 2 * om * sin(M_PI / 4);
         for (int j = 0; j < H; j++) {
-            double a = M_PI / 2 - (j + .5) / H * M_PI; lat[j] = a; cosl[j] = cos(a); sinl[j] = sin(a); f[j] = 2 * om * sin(a); kd2[j] = pow(f[j] / f45 / K.ld, 2);
+            double a = M_PI / 2 - (j + .5) / H * M_PI; lat[j] = a; cosl[j] = cos(a); sinl[j] = sin(a); f[j] = 2 * om * sin(a); kd2[j] = (f[j] / f45 / K.ld) * (f[j] / f45 / K.ld);
             tropic[j] = 1 - ramp(fabs(a) * 180 / M_PI, 30, 44);
             al[j] = cos(M_PI / 2 - (double)j / H * M_PI) / cos(a); ah[j] = cos(M_PI / 2 - (j + 1.) / H * M_PI) / cos(a);   // weights of the rows north and south
         }
@@ -80,6 +82,14 @@ struct Weather {
 
     // everything a save must hold; the rest follows from it
     template <class F> void state(F each) { for (float* p : {q1, q2, tau, w, ice, fell, spent, skin, fog, dust, snow, low, u1, v1, u2, v2, ou1, ov1, ou2, ov2, rain, up, warm}) each(p, N * 4); each((float*)&time, 8); each((float*)&fresh, sizeof fresh); }
+
+    // the same in 16 bits a number, for the game's saves: winds are worked out anew. Not bit-identical, but the same weather
+    size_t packed() const { return 16 + 11 * (8 + 2 * N); }
+    void pack(void* to) { char* o = (char*)to; const int head[2] = {W, H}; memcpy(o, head, 8); memcpy(o + 8, &time, 8); o += 16; for (float* p : {q1, q2, tau, w, ice, fell, spent, skin, fog, dust, snow}) {
+        float a = p[0], b = p[0]; for (size_t c = 0; c < N; c++) a = std::min(a, p[c]), b = std::max(b, p[c]); const float g = b > a ? 65535 / (b - a) : 0; const float ab[2] = {a, b}; memcpy(o, ab, 8); uint16_t* q = (uint16_t*)(o + 8); for (size_t c = 0; c < N; c++) q[c] = (uint16_t)(int)((p[c] - a) * g + .5f); o += 8 + 2 * N; } }
+    bool unpack(const void* in, size_t length) { const char* o = (const char*)in; int head[2]; if (length != packed()) return false; memcpy(head, o, 8); if (head[0] != W || head[1] != H) return false; reset(1); memcpy(&time, o + 8, 8); o += 16;
+        for (float* p : {q1, q2, tau, w, ice, fell, spent, skin, fog, dust, snow}) { float ab[2]; memcpy(ab, o, 8); const uint16_t* q = (const uint16_t*)(o + 8); const float g = (ab[1] - ab[0]) / 65535; for (size_t c = 0; c < N; c++) p[c] = ab[0] + q[c] * g; o += 8 + 2 * N; }
+        if (level == 3) invert(); fresh = true; return true; }
 
     void reset(uint32_t seed) {
         fresh = true; time = 0; for (float* p : {ice, skin, fog, dust, snow, low}) memset(p, 0, N * 4); memset(spent, 0, N * 4); memset(psi, 0, N * 4); memset(up, 0, N * 4); memset(warm, 0, N * 4);

@@ -1,0 +1,163 @@
+// Cloud maps out of the simulated weather, for EVE's volumetric clouds. The costly part, the pattern of the clouds, is drawn in slices, a set every second or so. From the last two sets, slid along the wind to this
+// moment, the maps themselves are made every frame, for the piece of sky in view: there mountains hold their clouds and valleys their mist while the air moves on. The maps are in EVE's cloud frame (u = 1/2 + atan2(x, z) / 2 pi, v = acos(y) / pi).
+// Clouds are cloud photographs cut into patches some 160 km wide. A patch keeps its shape and is carried by the wind at its middle, for four hours, then has faded into the next one: nothing is stretched, nothing jumps.
+// Which part of a patch is cloud follows from the weather there: its pixels are ranked, a cover of 30 % shows the top 30 %.
+Shader "MiniSystem/Weather"
+{
+    Properties { _Tiles ("", 2DArray) = "" {} }
+    CGINCLUDE
+    #pragma target 5.0
+    #pragma vertex vert
+    #include "UnityCG.cginc"
+    #define R 1500e3
+    UNITY_DECLARE_TEX2DARRAY(_Tiles);
+    sampler2D _Air0, _Wind0, _Air1, _Wind1;                // two steps of the simulation
+    sampler2D _Air, _Wind;                                 // the weather at the moment a set is for: low cloud, towers, rain, mist | wind east, north, humidity, warmth
+    sampler2D _LowA, _TowersA, _AirA, _WindA, _LowB, _TowersB, _AirB, _WindB; float4 _TurnA[3], _TurnB[3];      // the last two sets: patterns, weather, and the cloud frame they were drawn in
+    sampler2D _Ground, _Src, _Src2;
+    float4 _Size;                                          // the map: 1 / width, 1 / height, m a texel at the equator
+    float4 _Step;                                          // s since the first step, s to the second, share of the second
+    struct Patch { float3 at; float life; float4 h, h2; }; struct Tower { float3 at; float life, there, size; float2 dir; float4 h; };      // where the wind has carried them by now (Tracks in Weather.cs)
+    StructuredBuffer<Patch> _Patches; StructuredBuffer<Tower> _Towers; StructuredBuffer<uint2> _PatchCells, _TowerCells; StructuredBuffer<uint> _PatchList, _TowerList;      // cells of latitude and longitude: first entry, count
+    float4 _Slide;                                         // s since the older set, s until the newer, share of the newer
+    float4 _Turn[3];                                       // cloud frame -> geographic (x: lat 0 lon 0, y: north pole, z: lat 0 lon 90)
+    float4 _Look;                                          // cover, softness, mountains, height
+
+    float4 vert(uint i : SV_VertexID) : SV_Position { return float4(i == 1 ? 3 : -1, i == 2 ? 3 : -1, .5, 1); }
+
+    float3 place(float4 pos)                               // geographic unit vector of a texel
+    {
+        float2 uv = pos.xy * _Size.xy; float s, c, st, ct; sincos((uv.x - .5) * 6.28318531, s, c); sincos(uv.y * 3.14159265, st, ct); float3 d = float3(s * st, ct, c * st);
+        return float3(dot(_Turn[0].xyz, d), dot(_Turn[1].xyz, d), dot(_Turn[2].xyz, d));
+    }
+    float2 uvOf(float3 g) { return float2(atan2(g.z, g.x) * .159154943 + .5, acos(clamp(g.y, -1, 1)) * .318309886); }
+    void compass(float3 g, out float3 east, out float3 north) { float c = max(sqrt(g.x * g.x + g.z * g.z), 1e-4); east = float3(-g.z, 0, g.x) / c; north = float3(-g.y * g.x / c, c, -g.y * g.z / c); }
+    float3 drift(float3 g, float2 metres) { float3 e, n; compass(g, e, n); return normalize(g + (e * metres.x + n * metres.y) / R); }
+    uint3 pcg(uint3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v; }
+    float4 dice(int i, int j, float n) { uint3 a = pcg(uint3(i + 40000, j + 40000, (uint)n)); uint3 b = pcg(a); return float4(a >> 8, b.x >> 8) / 16777216.; }
+    float4 air(float3 g) { return tex2Dlod(_Air, float4(uvOf(g), 0, 0)); }
+    float4 wind(float3 g) { return tex2Dlod(_Wind, float4(uvOf(g), 0, 0)); }
+    float ramp(float x, float a, float b) { return smoothstep(a, b, x); }
+
+    // ---- the weather at one moment: both steps slide along the wind and meet -----------------------------------------------------------------------------------------------
+    struct Two { float4 a : SV_Target0; float4 b : SV_Target1; };
+    Two now(float4 pos : SV_Position)
+    {
+        float2 uv = pos.xy * _Size.xy; float s, c, st, ct; sincos((uv.x - .5) * 6.28318531, s, c); sincos(uv.y * 3.14159265, st, ct); float3 g = float3(c * st, ct, s * st);        // this one is geographic
+        float2 u = lerp(tex2Dlod(_Wind0, float4(uv, 0, 0)).xy, tex2Dlod(_Wind1, float4(uv, 0, 0)).xy, _Step.z); float4 a = float4(uvOf(drift(g, -u * _Step.x)), 0, 0), b = float4(uvOf(drift(g, u * _Step.y)), 0, 0);
+        Two o; o.a = lerp(tex2Dlod(_Air0, a), tex2Dlod(_Air1, b), _Step.z); o.b = lerp(tex2Dlod(_Wind0, a), tex2Dlod(_Wind1, b), _Step.z); o.b.xy = u; return o;
+    }
+
+    // ---- patches of cloud --------------------------------------------------------------------------------------------------------------------------------------------------------
+    static const float SIZE[9] = { 85e3, 85e3, 600e3, 25e3 * 2, 120e3, 120e3, 150e3, 400e3, 37.5e3 * 2 };
+    #define CELL 160e3
+    uint2 cell(StructuredBuffer<uint2> t, float3 g, int w) { const float2 uv = uvOf(g); return t[min((int)(uv.y * w / 2), w / 2 - 1) * w + min((int)(frac(uv.x) * w), w - 1)]; }
+    float2 tile(int n, float2 m, float4 h) { float s, c; sincos(h.x * 6.2831853, s, c); float2 t = float2(c * m.x - s * m.y, s * m.x + c * m.y) / SIZE[n] + h.yz; return UNITY_SAMPLE_TEX2DARRAY_LOD(_Tiles, float3(t, n), max(0, log2(_Size.z * 1024 / SIZE[n]))).xy; }
+
+    // rank (0..1) and height of the cloud pattern at g
+    float2 pattern(float3 g)
+    {
+        float2 sum = 0, ground = 0; float sq = 0; const uint2 list = cell(_PatchCells, g, 128);
+        for (uint i = 0; i < list.y; i++)
+        {
+            const Patch c = _Patches[_PatchList[list.x + i]]; const float3 off = g - c.at; const float w0 = saturate(1 - dot(off, off) * (R * R / CELL / CELL / 1.4)); if (w0 <= 0) continue;
+            float3 e, no; compass(c.at, e, no); const float2 q = float2(dot(off, e), dot(off, no)) * R; const float4 h = c.h, h2 = c.h2, a = air(c.at); const float deck = ramp(a.x - a.y * .8, .45, .85);
+            float2 v = 0; if (deck > .01) v += deck * (tile((int)(h2.y * 3.999), q, h) - float2(.5, 0)); if (deck < .99) v += (1 - deck) * (tile(4 + (int)(h2.z * 4.999), q, h2.zwxy) - float2(.5, 0)); v.x *= 6 / sqrt(deck * deck + (1 - deck) * (1 - deck));
+            v.x = .82 * v.x + .57 * 6 * (tile(2, q * .83, h2.wxyz).x - .5);        // a wide pattern over it, so that the small tiles do not show their repeats
+            const float w = w0 * w0 * w0 * c.life; sum += w * v; ground += w; sq += w * w;
+        }
+        const float z = sum.x / sqrt(max(sq, 1e-8)); return float2(1 / (1 + exp(-1.7 * z)), sum.y / max(ground.x, 1e-5));        // sum of normal numbers, divided so that it is one again, and its rank
+    }
+
+    // cover that hills add (upwind) or take (downwind). What is as wide as the simulation's cells is in the simulation already
+    float hills(float3 g, float4 w)
+    {
+        const float s = length(w.xy) + .1; const float2 up = -w.xy / s * 9e3; float4 a = float4(uvOf(g), 0, 0), b = float4(uvOf(drift(g, up)), 0, 0); float rise = tex2Dlod(_Ground, a).x - tex2Dlod(_Ground, b).x; a.w = 4; b.w = 4; rise -= tex2Dlod(_Ground, a).x - tex2Dlod(_Ground, b).x;
+        const float x = rise / 1100 * min(s / 7, 1.3) * _Look.z; return clamp(x > 0 ? x * ramp(w.z, .3, .75) : x, -.5, .5);
+    }
+    // ---- towers: each its own, 2 hours from first to last. x: how much tower is here, y: how near its middle
+    float2 towers(float3 g)
+    {
+        float2 best = 0; const uint2 list = cell(_TowerCells, g, 512);
+        for (uint i = 0; i < list.y; i++)
+        {
+            // ragged, and drawn out downwind as an anvil is; the raggedness belongs to the tower and moves with it
+            const Tower c = _Towers[_TowerList[list.x + i]]; const float3 o = g - c.at; const float rad = c.size; if (dot(o, o) * R * R > 9 * rad * rad) continue;
+            float3 e, no; compass(c.at, e, no); float2 q = float2(dot(o, e), dot(o, no)) * R; const float4 h2 = c.h.yzwx; q += (float2(tile(6, q, h2).x, tile(6, q, h2.yzwx).x) - .5) * 1.5 * rad; const float bump = (tile(4, q * 1.7, h2).x - .5) * 4.5 + (tile(6, q * 3.1, h2.zwxy).x - .5) * 4.5;
+            float2 a = float2(dot(q, c.dir), dot(q, float2(-c.dir.y, c.dir.x))) / rad; if (a.x > 0) a.x *= .6; const float d2 = dot(a, a);
+            const float x = c.there * c.life * exp(-1.1 * d2) * max(0, 1 + .42 * bump); if (x > best.x) best = float2(x, c.life * exp(-4.5 * dot(q, q) / (rad * rad)) * max(0, 1 + .45 * bump));
+        }
+        return best;
+    }
+
+    // ---- this moment, from the last two sets ---------------------------------------------------------------------------------------------------------------------------------------------
+    struct Here { float4 air, wind; float2 pattern, tower; float mist; };
+    float2 back(float3 g, float4 t[3]) { const float3 d = g.x * t[0].xyz + g.y * t[1].xyz + g.z * t[2].xyz; return float2(.5 + atan2(d.x, d.z) * .159154943, acos(clamp(d.y, -1, 1)) * .318309886); }
+    Here here(float3 g)
+    {
+        const float4 q = float4(uvOf(g), 0, 0); const float x = _Slide.z; const float2 u = lerp(tex2Dlod(_WindA, q).xy, tex2Dlod(_WindB, q).xy, x); const float3 a = drift(g, -u * _Slide.x), b = drift(g, u * _Slide.y); const float4 qa = float4(uvOf(a), 0, 0), qb = float4(uvOf(b), 0, 0), ma = float4(back(a, _TurnA), 0, 0), mb = float4(back(b, _TurnB), 0, 0);
+        Here h; h.air = lerp(tex2Dlod(_AirA, qa), tex2Dlod(_AirB, qb), x); h.wind = lerp(tex2Dlod(_WindA, qa), tex2Dlod(_WindB, qb), x); h.wind.xy = u; h.pattern = lerp(tex2Dlod(_LowA, ma).xy, tex2Dlod(_LowB, mb).xy, x); h.tower = lerp(tex2Dlod(_TowersA, ma).xy, tex2Dlod(_TowersB, mb).xy, x); h.mist = lerp(tex2Dlod(_AirA, q).w, tex2Dlod(_AirB, q).w, x); return h;
+    }
+    float2 low(float3 g, Here h)
+    {
+        const float c = saturate(h.air.x * _Look.x + hills(g, h.wind)), cov = saturate(.5 + (h.pattern.x - (1 - c)) * _Look.y) * ramp(c, .01, .12); return float2(cov, saturate(h.pattern.y * _Look.w + .4 * h.air.y * ramp(c, .45, .8) * (.4 + .6 * h.pattern.x)));
+    }
+    float2 high(Here h) { const float2 t = h.tower; if (t.x < .02) return 0; const float n = h.pattern.x - .5; return float2(ramp(t.x + n * .55 * (1 - t.y), .12, .75), ramp(t.y + n * .2, .3, 1.1)); }
+    ENDCG
+
+    SubShader
+    {
+        Cull Off ZWrite Off ZTest Always
+        Pass { Name "Now" CGPROGRAM
+            #pragma fragment now
+            ENDCG }
+        Pass { Name "Low pattern" CGPROGRAM
+            #pragma fragment frag
+            float4 frag(float4 pos : SV_Position) : SV_Target { return float4(pattern(place(pos)), 0, 1); }
+            ENDCG }
+        Pass { Name "Tower pattern" CGPROGRAM
+            #pragma fragment frag
+            float4 frag(float4 pos : SV_Position) : SV_Target { return float4(saturate(towers(place(pos))), 0, 1); }
+            ENDCG }
+        Pass { Name "Low" CGPROGRAM
+            #pragma fragment frag
+            float4 frag(float4 pos : SV_Position) : SV_Target { const float3 g = place(pos); return float4(low(g, here(g)), 0, 1); }
+            ENDCG }
+        Pass { Name "Towers" CGPROGRAM
+            #pragma fragment frag
+            float4 frag(float4 pos : SV_Position) : SV_Target { const float3 g = place(pos); return float4(high(here(g)), 0, 1); }
+            ENDCG }
+        Pass { Name "Rain" CGPROGRAM                      // rain: cover and kind (0 mist, 1/4 rain, 1/2 thunder, 1 snow); falling snow; the same for the wet ground
+            #pragma fragment frag
+            float4 frag(float4 pos : SV_Position) : SV_Target 
+            {
+                const float3 g = place(pos); const Here h = here(g); const float shaft = ramp(h.tower.y, .12, .7) * ramp(h.air.z, .04, .35), wide = ramp(h.air.z, .2, 1.4) * ramp(h.air.x, .3, .7) * .75, c = max(shaft, wide), cold = 1 - ramp(h.wind.w, -1, 2);
+                return float4(c, lerp(.25 + .25 * shaft, 1, cold), c * cold, c * (1 - cold));
+            }
+            ENDCG }
+        Pass { Name "Mist" CGPROGRAM                      // cover, and height of its top above the sea: the terrain itself then cuts it into valleys
+            #pragma fragment frag
+            float4 frag(float4 pos : SV_Position) : SV_Target 
+            {
+                const float3 g = place(pos); const float m = here(g).mist; const float2 h = tex2Dlod(_Ground, float4(uvOf(g), 0, 0)).xy; const float top = h.y + 40 + (h.x > 0 ? 260 : 170) * ramp(m, .1, .9);
+                return float4(ramp(m, .08, .6), saturate((top - 60) / 2540), 0, 1);
+            }
+            ENDCG }
+        Pass { Name "Low from afar" CGPROGRAM             // the layers as seen from orbit and in map view: brightness and cover. The pattern shades thick sheets, or they are white blots
+            #pragma fragment frag
+            float4 frag(float4 pos : SV_Position) : SV_Target { const float3 g = place(pos); const Here h = here(g); const float x = ramp(low(g, h).x, .22, .8), n = ramp(h.pattern.x, 0, .9), b = x * (.5 + .5 * n); return float4(b, b, b, x * (.6 + .4 * n)); }
+            ENDCG }
+        Pass { Name "Towers from afar" CGPROGRAM
+            #pragma fragment frag
+            float4 frag(float4 pos : SV_Position) : SV_Target { const Here h = here(place(pos)); const float x = ramp(high(h).x, .22, .8), b = x * (.7 + .3 * h.pattern.x); return float4(b, b, b, x); }
+            ENDCG }
+        Pass { Name "Wet" CGPROGRAM
+            #pragma fragment frag
+            float4 frag(float4 pos : SV_Position) : SV_Target { return saturate((tex2Dlod(_Src, float4(pos.xy * _Size.xy, 0, 0)).w - .4) / .6); }
+            ENDCG }
+        Pass { Name "Small" CGPROGRAM                     // for the main program: cover and height of low clouds and towers
+            #pragma fragment frag
+            float4 frag(float4 pos : SV_Position) : SV_Target { const float4 uv = float4(pos.xy * _Size.xy, 0, 0); return float4(tex2Dlod(_Src, uv).xy, tex2Dlod(_Src2, uv).xy); }
+            ENDCG }
+    }
+}

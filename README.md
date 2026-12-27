@@ -25,6 +25,7 @@ GitHub Pages. Gilly and Minmus orbit the Sun in this design and are not on it.
 | `MiniSystemClouds.cfg`, `PluginData/Clouds` | cloud maps at stock kilometre scale | `tools/procClouds.py` |
 | `MiniSystemScatterer.cfg` | atmosphere scattering at the new size | `tools/genScatterer.py` |
 | `MiniSystemCloudHaze.cfg`, `Plugins/MiniSystemCloudHaze.dll` | white, not reddish, horizon clouds on Kerbin and Laythe | by hand; `tools/cloudHaze/build.sh` |
+| `MiniSystemWeather.cfg`, `Plugins/MiniSystemWeather.dll`, `PluginData/Weather/` | live weather on Kerbin: clouds, rain, snow, mist (not in the live game yet) | cfg by hand; `tools/weather/game/build.sh`, `maps.py` |
 | `HDSunflareCompat.cfg` | HD SunFlare next to TPR | by hand |
 
 `PluginData` and `Plugins` are not in git: generate them first.

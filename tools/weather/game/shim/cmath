@@ -1,0 +1,33 @@
+// The parts of the C library the simulation uses, for a Windows DLL without a C runtime. Written so that clang can run the float ones 8 at a time.
+#pragma once
+typedef unsigned int uint32_t; typedef int int32_t; typedef unsigned short uint16_t; typedef unsigned char uint8_t; typedef long long int64_t; typedef unsigned long long uint64_t; typedef unsigned long long size_t;
+#define M_PI 3.14159265358979323846
+#define fabsf __builtin_fabsf
+#define fabs __builtin_fabs
+#define sqrtf __builtin_sqrtf
+#define sqrt __builtin_sqrt
+#define floorf __builtin_floorf
+#define WX_IN static inline __attribute__((always_inline))
+extern "C" { void* memcpy(void*, const void*, size_t); void* memset(void*, int, size_t); }
+WX_IN float wxBits(int i) { float f; __builtin_memcpy(&f, &i, 4); return f; }
+WX_IN int wxInt(float f) { int i; __builtin_memcpy(&i, &f, 4); return i; }
+WX_IN float sinf(float x) {                                 // error under 2e-6 for |x| < 1000
+    const float k = __builtin_floorf(x * .318309886f + .5f); const int n = (int)k; x = x - k * 3.140625f - k * 9.67653589793e-4f; const float z = x * x;
+    const float s = x + x * z * (-1.6666654611e-1f + z * (8.3321608736e-3f + z * (-1.9515295891e-4f + z * 2.6e-6f))); return wxBits(wxInt(s) ^ (n << 31)); }
+WX_IN float cosf(float x) { const float k = __builtin_floorf(x * .318309886f + 1.f); const int n = (int)k; x = x + 1.5703125f - k * 3.140625f + 4.83826794897e-4f - k * 9.67653589793e-4f; const float z = x * x;
+    const float s = x + x * z * (-1.6666654611e-1f + z * (8.3321608736e-3f + z * (-1.9515295891e-4f + z * 2.6e-6f))); return wxBits(wxInt(s) ^ (n << 31)); }
+WX_IN float expf(float x) { x = x < -87.f ? -87.f : x > 88.f ? 88.f : x; const float k = __builtin_floorf(x * 1.44269504f + .5f); x = x - k * .693359375f + k * 2.12194440e-4f; const float z = x * x;
+    const float p = 1 + x + z * (.5f + x * (1.6666665e-1f + x * (4.1665796e-2f + x * (8.3334519e-3f + x * 1.3981999e-3f)))); return p * wxBits(((int)k + 127) << 23); }
+WX_IN float logf(float x) { const int i = wxInt(x); int e = ((i >> 23) & 255) - 127; float m = wxBits((i & 0x7fffff) | 0x3f800000); const int up = m > 1.41421356f; m = up ? m * .5f : m; e += up; const float f = m - 1, s = f / (2 + f), z = s * s;
+    return 2 * s * (1 + z * (.333333333f + z * (.2f + z * (.142857143f + z * .111111111f)))) + e * .693147181f; }
+WX_IN float powf(float a, float b) { return a <= 0 ? (b == 2 ? a * a : 0.f) : expf(b * logf(a)); }
+WX_IN float atan2f(float y, float x) { const float ax = __builtin_fabsf(x), ay = __builtin_fabsf(y), hi = ax > ay ? ax : ay, lo = ax > ay ? ay : ax, a = hi > 0 ? lo / hi : 0.f, s = a * a;
+    float r = a * (.99999999f + s * (-.33333196f + s * (.19993550f + s * (-.14202556f + s * (.10664610f + s * (-.07528940f + s * (.04290961f + s * (-.01616574f + s * .00286623f)))))))); r = ay > ax ? 1.57079633f - r : r; r = x < 0 ? 3.14159265f - r : r; return y < 0 ? -r : r; }
+WX_IN double sin(double x) { const double k = __builtin_floor(x / M_PI + .5); x -= k * M_PI; const double z = x * x; double t = x, s = x; for (int i = 2; i < 22; i += 2) { t *= -z / (i * (i + 1)); s += t; } return ((long long)k & 1) ? -s : s; }
+WX_IN double cos(double x) { return sin(x + M_PI / 2); }
+namespace std {
+template <class T> WX_IN constexpr const T& min(const T& a, const T& b) { return b < a ? b : a; }
+template <class T> WX_IN constexpr const T& max(const T& a, const T& b) { return a < b ? b : a; }
+template <class T> WX_IN void swap(T& a, T& b) { T c = a; a = b; b = c; }
+template <class T> struct initializer_list { const T* p; size_t n; const T* begin() const { return p; } const T* end() const { return p + n; } };
+}

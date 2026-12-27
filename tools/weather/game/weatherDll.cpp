@@ -1,0 +1,26 @@
+// The simulation as a Windows DLL (the game runs under Proton) without a C runtime. One Weather only; every call comes from the plugin's own thread (Weather.cs). Built by build.sh.
+#include "../weather.h"
+#define API extern "C" __declspec(dllexport)
+static wx::Weather W;
+API long long wxNeed(const void* in) { return wx::Weather::need(in); }                          // bytes of memory it wants, 64-aligned and zeroed
+API int wxOpen(const void* in, long long length, void* memory) { return W.open(in, length, memory, 3); }
+API void wxReset(unsigned seed, double time) { W.reset(seed); W.time = time; }
+static void quick() { unsigned m; __asm__ volatile("stmxcsr %0" : "=m"(m)); m |= 0x8040; __asm__ volatile("ldmxcsr %0" : : "m"(m)); }        // numbers next to zero count as zero, as in the offline build
+API int wxStep(float dt) { quick(); W.step(dt); return W.calmed; }
+API double wxTime() { return W.time; }
+API void wxClock(double time) { W.time = time; }
+API long long wxPacked() { return W.packed(); }
+API void wxPack(void* to) { W.pack(to); }
+API int wxUnpack(const void* from, long long length) { return W.unpack(from, length); }
+static inline unsigned short half(float f) {                // no NaN here; tiny numbers become 0
+    const int i = wxInt(f), s = (i >> 16) & 0x8000; int e = ((i >> 23) & 255) - 112; const int m = (i >> 13) & 0x3ff; return e <= 0 ? s : e >= 31 ? s | 0x7bff : s | (e << 10) | m; }
+// two pictures of 4 half floats: low cloud, towers, rain (mm/h), mist | wind to the east, to the north (m/s), humidity, warmth at the ground (C). Row 0 is the north, column 0 longitude -180
+API void wxOut(unsigned short* a, unsigned short* b) {
+    for (int j = 0; j < W.H; j++) for (int i = 0; i < W.W; i++) { const size_t c = (size_t)j * W.W + i;
+        a[4 * c] = half(W.low[c]); a[4 * c + 1] = half(W.tall[c]); a[4 * c + 2] = half(W.rain[c]); a[4 * c + 3] = half(W.fog[c]);
+        b[4 * c] = half(W.lu[c]); b[4 * c + 1] = half(W.lv[c]); b[4 * c + 2] = half(W.w[c] / W.full[c]); b[4 * c + 3] = half(W.warmth[j] - W.near[c] * .0081f + W.skin[c]); } }
+extern "C" { int _fltused = 0;
+__attribute__((no_builtin)) void* memset(void* d, int c, size_t n) { void* r = d; __asm__ volatile("rep stosb" : "+D"(d), "+c"(n) : "a"(c) : "memory"); return r; }
+__attribute__((no_builtin)) void* memcpy(void* d, const void* s, size_t n) { void* r = d; __asm__ volatile("rep movsb" : "+D"(d), "+S"(s), "+c"(n) : : "memory"); return r; }
+int _DllMainCRTStartup(void*, unsigned, void*) { return 1; } }
+__asm__(".globl __chkstk\n__chkstk:\n push %rcx\n push %rax\n lea 24(%rsp), %rcx\n1: cmp $0x1000, %rax\n jb 2f\n sub $0x1000, %rcx\n orq $0, (%rcx)\n sub $0x1000, %rax\n jmp 1b\n2: sub %rax, %rcx\n orq $0, (%rcx)\n pop %rax\n pop %rcx\n ret\n");

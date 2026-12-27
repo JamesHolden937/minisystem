@@ -2,26 +2,33 @@
 // weather run IN LEVEL DAYS STEP EVERY OUT [SKIP] [knob=value ..]   days of 86400 s; writes a picture (12 x uint8 planes, see put()) every EVERY s after SKIP days, means to OUT.mean
 #include "weather.h"
 #include <chrono>
+#include <cstdio>
+#include <cstdlib>
 #include <vector>
 #include <string>
 using namespace wx;
 static double now() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+static bool load(Weather& w, const char* file, int level) {    // file and memory stay until the end
+    FILE* f = fopen(file, "rb"); if (!f) return false; fseek(f, 0, SEEK_END); const size_t n = ftell(f); rewind(f); char* in = new char[n]; if (fread(in, 1, n, f) != n) return false; fclose(f); const size_t m = Weather::need(in); void* p = aligned_alloc(64, m); memset(p, 0, m); return w.open(in, n, p, level); }
 int main(int n, char** a) {
     if (n < 3) return 2; std::string m = a[1];
     if (m == "bench") for (int lev = 1; lev <= 3; lev++) {
-        Weather w; if (!w.open(a[2], lev)) return 1; for (int i = 0; i < 100; i++) w.step(900); std::vector<double> t; for (int i = 0; i < 200; i++) { double s = now(); w.step(900); t.push_back(now() - s); } std::sort(t.begin(), t.end());
+        Weather w; if (!load(w, a[2], lev)) return 1; for (int i = 0; i < 100; i++) w.step(900); std::vector<double> t; for (int i = 0; i < 200; i++) { double s = now(); w.step(900); t.push_back(now() - s); } std::sort(t.begin(), t.end());
         printf("%4d x %3d  level %d  median %6.2f ms  worst %6.2f ms  memory %.0f MB\n", w.W, w.H, lev, t[100], t[199], w.bytes / 1e6); }
     if (m == "check") {                                      // the same twice; the same after a save and a load; how fast a small difference grows
-        Weather a1, b1; if (!a1.open(a[2], 3) || !b1.open(a[2], 3)) return 1; auto same = [&] { return !memcmp(a1.q1, b1.q1, a1.N * 4) && !memcmp(a1.w, b1.w, a1.N * 4) && !memcmp(a1.rain, b1.rain, a1.N * 4); };
+        Weather a1, b1; if (!load(a1, a[2], 3) || !load(b1, a[2], 3)) return 1; auto same = [&] { return !memcmp(a1.q1, b1.q1, a1.N * 4) && !memcmp(a1.w, b1.w, a1.N * 4) && !memcmp(a1.rain, b1.rain, a1.N * 4); };
         for (int i = 0; i < 960; i++) a1.step(900), b1.step(900); printf("two runs, 10 days: %s\n", same() ? "identical" : "DIFFERENT");
         std::vector<char> save; a1.state([&](float* p, size_t n) { save.insert(save.end(), (char*)p, (char*)p + n); }); for (int i = 0; i < 480; i++) a1.step(900);
         for (int i = 0; i < 300; i++) b1.step(900); size_t at = 0; b1.state([&](float* p, size_t n) { memcpy(p, &save[at], n); at += n; }); for (int i = 0; i < 480; i++) b1.step(900); printf("saved, loaded over other weather, 5 days on: %s (%.1f MB raw)\n", same() ? "identical" : "DIFFERENT", save.size() / 1e6);
-        Weather c1; if (!c1.open(a[2], 3)) return 1; c1.time = a1.time - 20 * DAY; auto gap = [&](const float* x, const float* y) { double s = 0, t = 0, u = 0, v = 0, w = 0, g = 0; for (int j = 0; j < a1.H; j++) for (int i = 0; i < a1.W; i++) { size_t c = (size_t)j * a1.W + i; double k = a1.cosl[j]; g += k; s += k * x[c]; t += k * y[c]; u += k * x[c] * x[c]; v += k * y[c] * y[c]; w += k * x[c] * y[c]; } s /= g; t /= g; return (w / g - s * t) / sqrt((u / g - s * s) * (v / g - t * t)); };
+        Weather c1; if (!load(c1, a[2], 3)) return 1; c1.time = a1.time - 20 * DAY; auto gap = [&](const float* x, const float* y) { double s = 0, t = 0, u = 0, v = 0, w = 0, g = 0; for (int j = 0; j < a1.H; j++) for (int i = 0; i < a1.W; i++) { size_t c = (size_t)j * a1.W + i; double k = a1.cosl[j]; g += k; s += k * x[c]; t += k * y[c]; u += k * x[c] * x[c]; v += k * y[c] * y[c]; w += k * x[c] * y[c]; } s /= g; t /= g; return (w / g - s * t) / sqrt((u / g - s * s) * (v / g - t * t)); };
         double s0 = now(); int d = 0; for (; d < 20; d++) { for (int i = 0; i < 96; i++) c1.step(900); if (d == 1 || d == 4 || d == 9 || d == 19) { double r = 0, h = 0, g = 0; for (int j = 0; j < c1.H; j++) for (int i = 0; i < c1.W; i++) { size_t c = (size_t)j * c1.W + i; g += c1.cosl[j]; r += c1.cosl[j] * c1.rain[c]; h += c1.cosl[j] * c1.w[c] / c1.full[c]; } printf("  started from nothing, after %2d days (%.1f s of work): rain %.0f mm/yr, humidity %.2f\n", d + 1, (now() - s0) / 1e3, r / g * 8760, h / g); } }
         printf("  water's pattern then against a run of 15 days: %.2f (1 = the same)\n", gap(c1.w, a1.w));
     }
+    if (m == "pack") {                                      // the game's save: how far the weather drifts from the unsaved one
+        Weather x, y; if (!load(x, a[2], 3) || !load(y, a[2], 3)) return 1; for (int i = 0; i < 960; i++) x.step(900); std::vector<char> b(x.packed()); x.pack(b.data()); if (!y.unpack(b.data(), b.size())) return 1;
+        for (int h = 1; h <= 192; h++) { x.step(900); y.step(900); if (h == 1 || h == 8 || h == 96 || h == 192) { double d = 0, s = 0; for (size_t i = 0; i < x.N; i++) d += fabsf(x.low[i] - y.low[i]), s += x.low[i]; printf("%5.1f h after loading: low cloud differs by %.4f of %.3f\n", h / 4., d / x.N, s / x.N); } } printf("%.1f MB\n", b.size() / 1e6); }
     if (m == "mist") {                                      // weather mist IN LEVEL [DAYS]: how much mist by the hour, after 10 days
-        Weather w; if (!w.open(a[2], atoi(a[3]))) return 1; const int days = n > 4 ? atoi(a[4]) : 40; const char* name[] = {"land", "damp land", "desert", "shore", "sea", "cold sea", "space center", "tropical sea"}; double s[8][9] = {}, g[8][9] = {}, thick[8][9] = {}, br[9] = {}, bg = 0, du = 0, sn = 0, fl = 0, ga = 0; const int kj = (90.1 / 180) * w.H, ki = (180 - 74.56) / 360 * w.W;
+        Weather w; if (!load(w, a[2], atoi(a[3]))) return 1; const int days = n > 4 ? atoi(a[4]) : 40; const char* name[] = {"land", "damp land", "desert", "shore", "sea", "cold sea", "space center", "tropical sea"}; double s[8][9] = {}, g[8][9] = {}, thick[8][9] = {}, br[9] = {}, bg = 0, du = 0, sn = 0, fl = 0, ga = 0; const int kj = (90.1 / 180) * w.H, ki = (180 - 74.56) / 360 * w.W;
         for (int k = 0; k < days * 96; k++) { w.step(900); if (k < 960 || k % 2) continue; const double t = w.time / SOLAR;
             for (int j = 0; j < w.H; j++) for (int i = 0; i < w.W; i++) { size_t c = (size_t)j * w.W + i; const double q = w.cosl[j]; if (fabs(w.lat[j]) > 1.22) continue; double h = (i + .5) / w.W + t; h -= floor(h); const int b = (int)(h * 9); const bool sea = w.sea[c] > .5; const float f = w.fog[c];     // the sun stands over longitude 0 at time 0: h = 0 is midnight
                 auto add = [&](int z) { s[z][b] += q * f; thick[z][b] += q * (f > .4f); g[z][b] += q; }; if (!sea) { add(0); if (w.damp[c] > .55f) add(1); if (w.sand[c] > .5f) add(2); } else { add(4); if (fabs(w.lat[j]) < .35) add(7); if (w.sst[c] < -2) add(5); } if (w.bx[c] * w.bx[c] + w.by[c] * w.by[c] > .4f && !sea) add(3); if (abs(j - kj) <= 1 && abs(i - ki) <= 1 && !sea) add(6);
@@ -32,7 +39,7 @@ int main(int n, char** a) {
         Weather w; int skip = n > 8 ? atoi(a[8]) : 0;
         for (int i = 9; i < n; i++) { char k[32]; float v; if (sscanf(a[i], "%31[^=]=%f", k, &v) != 2) return 3; std::string s = k; Knobs& K = w.K;
             if (s == "ld") K.ld = v; else if (s == "warm") K.warm = v; else if (s == "drag") K.drag = v; else if (s == "high") K.high = v; else if (s == "hill") K.hill = v; else if (s == "latent") K.latent = v; else if (s == "pour") K.pour = v; else if (s == "rate") K.rate = v; else if (s == "wet") K.wet = v; else if (s == "clear") K.clear = v; else if (s == "deep") K.deep = v; else if (s == "lift") K.lift = v; else if (s == "misty") K.misty = v; else if (s == "gather") K.gather = v; else return 3; }
-        if (!w.open(a[2], atoi(a[3]))) return 1; double days = atof(a[4]); float dt = atof(a[5]), every = atof(a[6]); FILE* o = fopen(a[7], "wb"); long steps = (long)(days * DAY / dt), k = std::max(1L, (long)(every / dt)); std::vector<uint8_t> b(w.N); std::vector<double> mr(w.N), ml(w.N), mk(w.N), mu(w.N); long cnt = 0, resets = 0;
+        if (!load(w, a[2], atoi(a[3]))) return 1; double days = atof(a[4]); float dt = atof(a[5]), every = atof(a[6]); FILE* o = fopen(a[7], "wb"); long steps = (long)(days * DAY / dt), k = std::max(1L, (long)(every / dt)); std::vector<uint8_t> b(w.N); std::vector<double> mr(w.N), ml(w.N), mk(w.N), mu(w.N); long cnt = 0, resets = 0;
         for (long i = 0; i < steps; i++) {
             w.step(dt); if (w.calmed) resets++;
             if (i % (long)(DAY / dt * std::max(1., days / 12)) == 0) { double r = 0, lo = 0, ar = 0, ke = 0, rh = 0; float top = 0, bot = 0, ps = 0; for (int j = 0; j < w.H; j++) for (int x = 0; x < w.W; x++) { size_t c = (size_t)j * w.W + x; double g = w.cosl[j]; ar += g; r += g * w.rain[c]; lo += g * w.low[c]; rh += g * w.w[c] / w.full[c]; float s = hypotf(w.lu[c], w.lv[c]); ke += g * s; top = std::max(top, hypotf(w.u1[c], w.v1[c])); bot = std::max(bot, s); ps = std::max(ps, fabsf(w.up[c])); }
