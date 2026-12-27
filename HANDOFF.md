@@ -3,7 +3,15 @@
 Design, commands and traps: `CLAUDE.md`. Visual layers: `notes/visuals.md`. Our own planets: `notes/procPlanets.md`. The long history up to 2026-12-20 (every
 earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
-**Next step: the user's look at Kerbin in the live game (title screen, dark night side, sea ice, woods and ice from orbit; before that: tall cliffs, woods in rain).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun; a flight with and without our Parallax additions to measure their cost; smoother canopy for woods beyond 2 to 3 km.
+**Next step: the user's look at Kerbin in the live game (no shimmer where trees end, the space center's new place, title screen, dark night side, sea ice, woods and ice from orbit; before that: tall cliffs, woods in rain).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun; a flight with and without our Parallax additions to measure their cost; smoother canopy for woods beyond 2 to 3 km.
+
+## 2026-12-26 evening: shimmer between trees and canopy, space center by the sea -- installed in the live game; not looked at by the user yet
+- User: "I'm seeing some flickering where trees are switching canopy to parallax billboard. also we should probably move the space center closer to the coast."
+- **Shimmer:** a dither fixed to the screen; now fixed to the ground. **Space center:** 4 km east; 3.5 km from the nearest water (was 5.9). How, numbers, proof: `notes/kerbin.md`, the two sections before "Traps". Pictures: `logs/kerbinGame/{flicker/high/compare,site/sheet,site/stand}.png`.
+- **The live save has a plane on the old runway** ("Untitled Space Craft", PRELAUNCH): it now stands in the meadow 4 km west. The user was told to recover it; the save was not touched.
+- Undo: copy `backups/kerbin-before-coast/` over the live folder. Saves: `backups/saves-before-coast/`.
+- **Not checked:** 4K; the shimmer by the user's own eyes; a take-off or landing; MechJeb's autoland; loading that old plane.
+- **Offered:** the same cure for the sea ice's dither.
 
 ## 2026-12-26 last: Kerbin on the title screen -- installed in the live game; not looked at by the user yet
 - User, with a picture: "kerbin looks broken on title screen". Same new orbit map: the title screen draws its own copy with another pass of the shader, where our sea highlight covered all water. The plugin now sets that copy's highlight too. `notes/kerbin.md`, "From space".

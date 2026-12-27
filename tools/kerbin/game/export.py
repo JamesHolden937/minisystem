@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Our own Kerbin for the game: GameData/MiniSystem/PluginData/Kerbin/ and MiniSystemKerbin.cfg. Run build.sh too (the DLLs) and canopy/build.sh (the woods' shader).
-  .venv/bin/python tools/kerbin/game/export.py [map] [biomes] [orbit] [cfg]      any of them alone; all by default
+  .venv/bin/python tools/kerbin/game/export.py [map] [biomes] [orbit] [cfg] [site]      any of them alone; the first four by default
   map      ground.bin: height, coast, cliffs (16384 x 8192) and biome weights, dryness, climate (4096 x 2048), as kerbinMap.h reads them
+  site     only the space center's place (KSC in config.py) into ground.bin; run cfg too
   biomes   Biomes.png: the final biome map with Water and Shores fitted to our coast
   orbit    Color, Height, Bump .dds: the same ground from orbit, fine relief included, averaged over 2 x 2 points a pixel
 Deleting MiniSystemKerbin.cfg from the game gives TPR's Kerbin back whole."""
@@ -14,7 +15,8 @@ import air, chance, convert, region as K, seaIce, whole as G
 OUT = f"{ROOT}/GameData/MiniSystem/PluginData/Kerbin"; REL = "MiniSystem/PluginData/Kerbin"; TMP = f"{ROOT}/logs/kerbinGame"; EXE = f"{TMP}/kerbinTool"; RAW = f"{OUT}/ground.bin"
 os.makedirs(OUT, exist_ok=True); os.makedirs(TMP, exist_ok=True)
 LW, LH = 4096, 2048
-KSC = (-.09691, -74.60039); LEVEL, FLAT, END = 64.78, 2350., 4800.       # middle of the space center's buildings (they reach 2125 m), the height they are built for: tools/farm/cities.py
+from config import KSC          # middle of the space center's buildings (they reach 2125 m); LEVEL: the height they are built for: tools/farm/cities.py. The level ground ends well before the beach, or it lifts the sea floor and paints it as sand
+LEVEL, FLAT, END = 64.78, 2350., 3200.
 
 
 def tool():
@@ -41,6 +43,18 @@ def small(a, how="mean"):
     return o
 
 
+def header():
+    head = np.zeros(1, np.dtype([("magic", "S8"), ("size", "<i4", 4), ("scale", "<f4", 2), ("at", "<f8", 3), ("level", "<f4", 4)]))
+    head["magic"], head["size"], head["scale"], head["at"], head["level"] = b"KERBIN_1", (G.GW, G.GH, LW, LH), (-G.DEEP, G.SCALE), tuple(vec(*KSC) * 1.5e6), (LEVEL, FLAT, END, 0); return head
+
+
+def site():
+    """Another place for the space center: only the first bytes of ground.bin say where its level ground is. In a copy: an instance may have the old one mapped."""
+    subprocess.run(["cp", "--reflink=auto", RAW, RAW + ".new"], check=True)
+    with open(RAW + ".new", "r+b") as f: f.write(header().tobytes())
+    os.replace(RAW + ".new", RAW); print("space center at", *KSC)
+
+
 def write_map():
     W = f"{G.OUT}"; coast, wall = np.load(f"{W}/coast.npy", mmap_mode="r"), np.load(f"{W}/wall.npy", mmap_mode="r"); area = np.memmap(f"{W}/area.f32", "<f4", "r", shape=(G.GH, G.GW)); h16 = np.memmap(f"{ROOT}/data/kerbin/height16k.r16", "<u2", "r", shape=(G.GH, G.GW))
     b = np.load(f"{ROOT}/data/kerbin/biomes.npz"); raw = cp.zeros((8, LH, LW), cp.float32); step = K.step
@@ -55,8 +69,7 @@ def write_map():
     warm += seaIce.current(cp.asnumpy(co <= 0), warm, blur)            # over cold seas: what the currents add
     layers = [*w, dry, lay("line") / 4080, lay("trees") / 4080, lay("moist"), cp.asarray(small(np.load(f"{W}/chalk.npy", mmap_mode="r"))), cp.asarray(small(np.load(f"{W}/bank.npy", mmap_mode="r"), "max")), cp.clip(1.7 * wet, 0, 1), (warm + 45) / 85]
     L = np.stack([cp.asnumpy(cp.rint(cp.clip(q, 0, 1) * 255).astype(cp.uint8)) for q in layers], -1)
-    x, y, z = vec(*KSC) * 1.5e6; head = np.zeros(1, np.dtype([("magic", "S8"), ("size", "<i4", 4), ("scale", "<f4", 2), ("at", "<f8", 3), ("level", "<f4", 4)]))
-    head["magic"], head["size"], head["scale"], head["at"], head["level"] = b"KERBIN_1", (G.GW, G.GH, LW, LH), (-G.DEEP, G.SCALE), (x, y, z), (LEVEL, FLAT, END, 0)
+    head = header()
     with open(RAW + ".new", "wb") as f:                       # a new file: an instance may have the old one mapped
         head.tofile(f); px = np.dtype([("h", "<u2"), ("coast", "i1"), ("wall", "u1")])
         for a in range(0, G.GH, 512):
@@ -89,6 +102,7 @@ def orbit():
 if __name__ == "__main__":
     want = sys.argv[1:] or ["map", "biomes", "orbit", "cfg"]
     if "map" in want: write_map()
+    if "site" in want: site()
     if "biomes" in want: biomes()
     if "orbit" in want: orbit()
     if "cfg" in want: Image.new("RGB", (64, 32), (5, 33, 69)).save(f"{OUT}/Sea.png"); import config; config.write(OUT, REL, *json.load(open(f"{TMP}/range.json")))

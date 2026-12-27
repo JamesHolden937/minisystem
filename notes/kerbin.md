@@ -52,7 +52,7 @@ Order: `climate.py` and `rivers.py` in turn twice (rain shapes the land, the lan
 - **The sea floor is ours**, not stock's: shallows as wide as sand, land height and chance make them (`shelf` in `planet.py`), narrow round small islands, deepening without a rim.
 - **Checks:** `checkWhole.py` reads the saved file: Kerbin's shape, heights by biome, high ground in the mountain biome, rivers, seams, space center.
 - **Result:** 98.6 % of the globe agrees with stock on land or sea; -4600 to 5429 m. Median and 99 % height, m: Grasslands 404, 1399; Highlands 650, 2133; Mountains 1373, 3900; Deserts 338, 1103; Badlands 582, 2068; Tundra 218, 1163.
-  96 % of the land above 3 km is mountain biome. The space center's level ground reaches 2.4 km, the nearest water is 5.6 km away, a strip island and lagoon lie in front of it, mountains stand on the horizon.
+  96 % of the land above 3 km is mountain biome. The space center's level ground reaches 2.4 km, the nearest water is 5.6 km away (moved since, see "The space center, 4 km further east"), a strip island and lagoon lie in front of it, mountains stand on the horizon.
 - Pictures: `logs/procKerbin/{planet,globes,map,arrival,sheet,shoreMaps,riverMaps}.png`. Intermediate maps in `logs/procKerbin/whole/` (7 GB) are needed by `region.py`; `make.sh` makes them again.
 - **Weak spots:** only one kind of mountain so far; at 60 to 70 deg fjords are fewer than on Earth's best coasts; a few rivers end in small lakes; hills of 170 to 260 m stand 5 to 15 km from the space center where rivers are turned aside.
 
@@ -352,7 +352,22 @@ tools/farm/kerbinDlss.py OUT KM NORTH_KM [CASE..]          # the same view with 
   `Canopy.Matt()` gives that copy power 30, strength .5, and the two cures above. The blue over its land is Scatterer's.
 - **Frames** (ms, median / 99 %, 1600x900, no cap): 700 m/s over woods 5.1 / 12.6, no holes; over ice 4.3 / 9.4; 2300 m/s at 100 km 3.6 / 5.3.
 
+### Shimmer where trees give way to the canopy (2026-12-26)
+- User: "I'm seeing some flickering where trees are switching canopy to parallax billboard". Not the tiles: in flight at 120 to 300 m/s no wooded tile was ever without cover, none went back and forth (`KerbinProbe.gaps`, `.turns`).
+- **Cause:** the canopy faded in through a dither of the *screen's* pixels, and the rain cure (`White trees in rain`) leaned the treetops by another. DLSS does not average a pattern that is the same in every frame: fine diagonal stripes stood still while the woods slid under them.
+- **Now** the chance belongs to the place on the ground (`chance()` in `Canopy.shader`, hashed alpha testing): cells of a crown or larger, never under some pixels wide. So a crown comes or goes once, as a whole. The same for patches seen from high up.
+- Proof (`tools/farm/kerbinFlicker.py`, films 24 frames in flight): the pattern's needle in the spectrum of the films' mean, from 1500 m up: 689 -> 154 (single trees alone 99). `logs/kerbinGame/flicker/high/compare.png`: before, after, single trees.
+- **The sea ice still has the old dither** (`Ice.shader`, `grain`), where floes are smaller than a pixel.
+
+### The space center, 4 km further east (2026-12-26)
+- User: "we should probably move the space center closer to the coast". From 5.9 km to the nearest water (8.0 due east) to 3.5 (3.9): `KSC` in `config.py`, -0.0740, -74.4476. The coast itself did not change.
+- Kopernicus' `SpaceCenter` node moves buildings and launch places; `export.py site cfg` moves the level ground (first bytes of `ground.bin`, seconds) and writes the cfg. It ends 3.2 km out (was 4.8): wider, it lifts the sea floor and thins the beach.
+- Checked on kscale1: buildings, pad and runway 7.8 and 3.6 m over the ground at their spawn points, a plane stands on both, space center scene. MechJeb's pad and runways are corrected in the same cfg (they were stock's degrees, 0.7 km off already).
+- `height16k.r16`, the orbit map and `checkWhole.py` keep the old level spot (it lies in the meadow west of the runway). `HOME` in `tools/farm/` and `region.py` is still stock's place: "km west of the space center" in these notes counts from there.
+- New: `KerbinProbe.site` (where everything stands), `tools/farm/farmBoot.sh` (probe rebuilt, instance back at its menu).
+
 ### Traps
+- **No dither by screen pixel** in anything that moves: tie it to the ground.
 - **Look at the night side too**, from the tracking station: `KerbinProbe.map from=135 distance=900` (`tools/farm/KerbinProbe.cs`). And at the title screen: `KerbinProbe.scaled` works there, `KerbinProbe.title` goes back to it. Try another orbit map without a restart: `KerbinProbe.scaled map=Z:/path/Color.dds`.
 - **One photo in motion proves nothing**: the smear differs from frame to frame, and twice a broken fix looked good. Read the numbers (`KerbinProbe.grab`), or take four photos of each, alternating.
 - Unity draws upside down into textures (`_ProjectionParams.x` = -1): a full-screen pass that rebuilds positions from depth must turn y. A craft in the middle of the picture hides the mistake.

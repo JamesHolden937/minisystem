@@ -24,7 +24,7 @@ public class Cities : MonoBehaviour
         s.AppendLine("maxLevel " + q.maxLevel + " min " + q.minLevel + " thresholds " + string.Join(",", q.subdivisionThresholds.Select(x => x.ToString("G5", C)).ToArray()));
         File.WriteAllText(Path.Combine(KSPUtil.ApplicationRootPath, "Cities.txt"), s.ToString());
         const int N = 400; using (var w = new BinaryWriter(File.Create(Path.Combine(KSPUtil.ApplicationRootPath, "CitiesGround.f32"))))
-            for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) w.Write((float)ground(b.GetRelSurfaceNVector(-.0972 + (j - 199.5) * 50 / 1.5e6 * 180 / System.Math.PI, -74.5577 + (i - 199.5) * 50 / 1.5e6 * 180 / System.Math.PI)));
+            for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) w.Write((float)ground(b.GetRelSurfaceNVector(-.0740 + (j - 199.5) * 50 / 1.5e6 * 180 / System.Math.PI, -74.4476 + (i - 199.5) * 50 / 1.5e6 * 180 / System.Math.PI)));
         Debug.Log("[Cities] written");
     }
 }

@@ -38,7 +38,7 @@ public class KerbinProbe : MonoBehaviour
         DontDestroyOnLoad(gameObject);
         var all = AppDomain.CurrentDomain.GetData("FarmAgent.commands") as Dictionary<string, Func<Dictionary<string, string>, string>>;
         if (all == null) AppDomain.CurrentDomain.SetData("FarmAgent.commands", all = new Dictionary<string, Func<Dictionary<string, string>, string>>());
-        all["KerbinProbe.aa"] = AA; all["KerbinProbe.motion"] = a => { canopy = Text(a, "canopy"); return "canopy=" + canopy; }; all["KerbinProbe.colour"] = Colour; all["KerbinProbe.trees"] = Trees; all["KerbinProbe.hop"] = Hop; all["KerbinProbe.world"] = World; all["KerbinProbe.grab"] = Grab; all["KerbinProbe.cover"] = Cover; all["KerbinProbe.regrow"] = Regrow; all["KerbinProbe.stand"] = Stand; all["KerbinProbe.far"] = Far; all["KerbinProbe.differ"] = Differ; all["KerbinProbe.wet"] = Wet; all["KerbinProbe.tilt"] = Tilt; all["KerbinProbe.shader"] = Shade; all["KerbinProbe.layers"] = Layers; all["KerbinProbe.scaled"] = Scaled; all["KerbinProbe.title"] = Title; all["KerbinProbe.map"] = Map; all["KerbinProbe.sheets"] = a => "canopy=" + MiniSystem.Canopy.Drawn + " ice=" + MiniSystem.IceSheets.Drawn;
+        all["KerbinProbe.aa"] = AA; all["KerbinProbe.film"] = Film; all["KerbinProbe.gaps"] = Gaps; all["KerbinProbe.turns"] = Turns; all["KerbinProbe.site"] = Site; all["KerbinProbe.motion"] = a => { canopy = Text(a, "canopy"); return "canopy=" + canopy; }; all["KerbinProbe.colour"] = Colour; all["KerbinProbe.trees"] = Trees; all["KerbinProbe.hop"] = Hop; all["KerbinProbe.world"] = World; all["KerbinProbe.grab"] = Grab; all["KerbinProbe.cover"] = Cover; all["KerbinProbe.regrow"] = Regrow; all["KerbinProbe.stand"] = Stand; all["KerbinProbe.far"] = Far; all["KerbinProbe.differ"] = Differ; all["KerbinProbe.wet"] = Wet; all["KerbinProbe.tilt"] = Tilt; all["KerbinProbe.shader"] = Shade; all["KerbinProbe.layers"] = Layers; all["KerbinProbe.scaled"] = Scaled; all["KerbinProbe.title"] = Title; all["KerbinProbe.map"] = Map; all["KerbinProbe.sheets"] = a => "canopy=" + MiniSystem.Canopy.Drawn + " ice=" + MiniSystem.IceSheets.Drawn;
         all["KerbinProbe.planet"] = a => { var t = AppDomain.CurrentDomain.GetAssemblies().Select(x => x.GetType("MiniSystem.PlanetMotion")).First(x => x != null); t.GetField("On").SetValue(null, Num(a, "on", 1) > 0); t.GetField("Debug_").SetValue(null, Num(a, "debug", 0) > 0); return "on=" + t.GetField("On").GetValue(null); };
     }
     double height, speed, heading; bool moving; Vector3d spot;       // spot: direction from the planet's middle, in the planet's own frame
@@ -228,6 +228,47 @@ public class KerbinProbe : MonoBehaviour
         object r = type.GetProperty("RenderingManager", any).GetValue(null, null), h = r == null ? null : r.GetType().GetField("trackingRT", any).GetValue(r); if (h == null) return "no wet surfaces"; if (Text(a, "set") != "") { var m = (Material)r.GetType().GetField("wetEffectMaterial", any).GetValue(r); float was = m.GetFloat(Text(a, "set")); m.SetFloat(Text(a, "set"), Num(a, "value", 0)); return Text(a, "set") + " was " + was.ToString(C); } float w = Num(a, "level", 1); var old = RenderTexture.active; string said = "";
         var item = h.GetType().GetProperties(any).First(x => x.GetIndexParameters().Length == 3); foreach (bool flip in new[] { true, false }) { var t = (RenderTexture)item.GetValue(h, new object[] { flip, false, 0 }); RenderTexture.active = t; GL.Clear(false, true, new Color(w, w, w, w)); said += t.width + "x" + t.height + " " + t.format + " "; }
         RenderTexture.active = old; return said + "active=" + (r.GetType().GetField("activeConfig", any).GetValue(r) != null);
+    }
+    // so many finished pictures in a row, a 60th of a second apart in game time however long each takes: raw RGB24, bottom row first, one after the other in one file
+    string filmed; bool filming;
+    string Film(Dictionary<string, string> a) { if (filming) { if (filmed == null) return null; filming = false; return filmed; } filming = true; filmed = null; StartCoroutine(Filming(Text(a, "file"), (int)Num(a, "frames", 48))); return null; }
+    System.Collections.IEnumerator Filming(string file, int frames)
+    {
+        Time.captureFramerate = 60; for (int i = 0; i < 30; i++) yield return null; var p = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false); string bad = null;
+        using (var f = System.IO.File.Create("Z:" + file)) for (int i = 0; i < frames && bad == null; i++) { yield return new WaitForEndOfFrame(); p.ReadPixels(new Rect(0, 0, p.width, p.height), 0, 0, false); byte[] raw = p.GetRawTextureData(); try { f.Write(raw, 0, raw.Length); } catch (Exception e) { bad = e.Message; } }
+        Time.captureFramerate = 0; filmed = bad ?? p.width + " " + p.height + " " + frames; Destroy(p);
+    }
+    // frame by frame: wooded quads between near and far that show neither trees nor an enabled canopy, and how long each stays so
+    float gapEnd; int gapFrames, gapQuads, gapBare, gapSplit; readonly Dictionary<PQ, int> gap = new Dictionary<PQ, int>(); readonly SortedDictionary<string, int> gapKinds = new SortedDictionary<string, int>(); readonly HashSet<PQ> known = new HashSet<PQ>();
+    unsafe string Gaps(Dictionary<string, string> a)
+    {
+        var pqs = FlightGlobals.ActiveVessel.mainBody.pqsController; if (gapEnd == 0) { gapEnd = Time.time + Num(a, "secs", 10); gapFrames = gapQuads = gapBare = gapSplit = 0; gap.Clear(); gapKinds.Clear(); known.Clear(); }
+        var all = new List<PQ>(); foreach (PQ q in pqs.quads) Collect(q, all); Vector3 eye = FlightCamera.fetch.mainCamera.transform.position; var shown = new HashSet<Transform>(FindObjectsOfType<MeshRenderer>().Where(r => r.name == "canopy" && r.enabled).Select(r => r.transform.parent)); gapFrames++;
+        foreach (var q in all)
+        {
+            float far = (q.transform.position - eye).magnitude; if (far < Num(a, "near", 2750) || far > Num(a, "far", 12000) || !q.isVisible || !q.meshRenderer.isVisible) continue; float* p = MiniSystem.KerbinPlants.Of(q); if (p == null) continue; int wood = 0; for (int i = 0; i < 225; i++) if (p[i * 12 + 10] > .5f) wood++; if (wood < 60) continue;
+            gapQuads++; if (gapFrames > 1 && known.Add(q)) gapSplit++; else known.Add(q); if (shown.Contains(q.transform)) { gap.Remove(q); continue; } int n; gap.TryGetValue(q, out n); gap[q] = n + 1; gapBare++; string k = "L" + q.subdivision + "," + (int)(far / 1000) + "km"; gapKinds.TryGetValue(k, out n); gapKinds[k] = n + 1;
+        }
+        if (Time.time < gapEnd) return null; gapEnd = 0; return string.Format(C, "frames={0} woodQuads={1} newQuads={2} withoutCanopy={3}: {4}", gapFrames, gapQuads, gapSplit, gapBare, string.Join(" ", gapKinds.Select(x => x.Key + "=" + x.Value).ToArray()));
+    }
+    // frame by frame: every change of a canopy sheet nearer than far: made, gone, switched on or off, given or relieved of the material that does not fade near the camera (close), with its level and distance (hundreds of m to the tile's middle)
+    float turnEnd; int turnFrames; Dictionary<PQ, int> was; readonly SortedDictionary<string, int> turns = new SortedDictionary<string, int>(); readonly Dictionary<PQ, int> flips = new Dictionary<PQ, int>();
+    string Turns(Dictionary<string, string> a)
+    {
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic; float far = Num(a, "far", 5000); Vector3 eye = FlightCamera.fetch.mainCamera.transform.position; var now = new Dictionary<PQ, int>();
+        if (turnEnd == 0) { turnEnd = Time.time + Num(a, "secs", 10); turnFrames = 0; was = null; turns.Clear(); flips.Clear(); }
+        var sheets = (System.Collections.IDictionary)typeof(MiniSystem.Canopy).GetField("sheets", any).GetValue(null); FieldInfo on = null, close = null, thing = null; Action<string, PQ> say = (k, q) => { float d = (q.transform.position - eye).magnitude; if (d > far) return; k += " L" + q.subdivision + " " + (int)(d / 250) * 250; int n; turns.TryGetValue(k, out n); turns[k] = n + 1; };
+        foreach (System.Collections.DictionaryEntry e in sheets) { var q = (PQ)e.Key; if (q == null) continue; if (on == null) { var t = e.Value.GetType(); on = t.GetField("on", any); close = t.GetField("close", any); thing = t.GetField("thing", any); } now[q] = (thing.GetValue(e.Value) as GameObject != null ? 1 : 0) + ((bool)on.GetValue(e.Value) ? 2 : 0) + ((bool)close.GetValue(e.Value) ? 4 : 0); }
+        if (was != null) foreach (var x in now) { int b; if (!was.TryGetValue(x.Key, out b)) { say("new" + ((x.Value & 4) > 0 ? "+close" : ""), x.Key); continue; } int c = b ^ x.Value; if ((c & 4) > 0) { say((x.Value & 4) > 0 ? "close" : "fades", x.Key); int n; flips.TryGetValue(x.Key, out n); flips[x.Key] = n + 1; } if ((c & 2) > 0) say((x.Value & 2) > 0 ? "on" : "off", x.Key); }
+        was = now; turnFrames++; if (Time.time < turnEnd) return null; turnEnd = 0; return "frames=" + turnFrames + " tilesThatFlippedTwiceOrMore=" + flips.Values.Count(x => x > 1) + " most=" + (flips.Count > 0 ? flips.Values.Max() : 0) + "\n" + string.Join("\n", turns.Select(x => x.Key + "m: " + x.Value).ToArray());
+    }
+    // where the space center really stands: buildings, the point the game takes for it, the places craft start from; latitude, longitude, m over the sea, m over the ground of the mesh
+    static string Site(Dictionary<string, string> a)
+    {
+        var b = FlightGlobals.Bodies.Find(x => x.bodyName == "Kerbin"); var o = new List<string>(); Action<string, Transform> say = (n, t) => { double lat, lon, alt; b.GetLatLonAlt(t.position, out lat, out lon, out alt); o.Add(string.Format(C, "{0}: {1:F5} {2:F5} {3:F1} m, over the ground {4:F1}", n, lat, lon, alt, alt - (b.pqsController.GetSurfaceHeight(b.GetRelSurfaceNVector(lat, lon)) - b.Radius))); };
+        say("buildings", b.pqsController.GetComponentsInChildren<PQSCity>(true).First(x => x.name == "KSC").transform); if (SpaceCenter.Instance != null) say("SpaceCenter", SpaceCenter.Instance.transform);
+        foreach (var f in PSystemSetup.Instance.SpaceCenterFacilities) if (f.spawnPoints != null) foreach (var p in f.spawnPoints) { var t = p.GetSpawnPointTransform(); if (t != null) say(f.name + "/" + p.name, t); }
+        return string.Join("\n", o.ToArray());
     }
     static string AA(Dictionary<string, string> a)
     {
