@@ -5,6 +5,10 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 
 **Next step: the user's look at Kerbin in the live game (live weather, its frame rate at full resolution; no shimmer where trees end, the space center's new place, title screen, dark night side, sea ice, woods and ice from orbit; before that: tall cliffs, woods in rain).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun; a flight with and without our Parallax additions to measure their cost; smoother canopy for woods beyond 2 to 3 km.
 
+## 2026-12-27 later: storms no longer spotty, cirrus simulated -- works in kscale1, NOT in the live game
+- User: "in game it still feels spotty. Also are you simulating cirrus clouds, and other layers separately?" EVE's cirrus layer had the painted map over our storms; storms were cut into specks. Both fixed: `notes/weather.md`, "Still spotty; cirrus". Pictures: `logs/weather/game/{storms_from_space,tyz}.png`, `ts_warp_new.mp4`.
+- **Next: the user's OK** to install (list two sections down) with GpuSaver x16 -> x12 (or x9). Possible later: a middle cloud layer.
+
 ## 2026-12-27: large-scale shape of storms -- works in kscale1, NOT in the live game
 - User: "the storms that are generated don't seem to have a lot of coherent large scale structure, fix that". Done: fronts, spiral arms, dry slots, high-cloud shields, contrast in the drawing. Why, numbers, knobs: `notes/weather.md`, "Large-scale shape of storms". Pictures: `logs/weather/game/{storms_from_space,tyz}.png`, `ts_warp_new.mp4`.
 - Installs together with the section below (same files). First start after it makes new weather (4 s).

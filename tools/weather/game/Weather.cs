@@ -169,11 +169,11 @@ namespace MiniSystem
     public class Weather : MonoBehaviour
     {
         const double SOLAR = 32324.138; const string TAG = "[MiniSystem weather] ";
-        public static Weather Me; WeatherThread sim; Material mat; CelestialBody body; readonly Dictionary<string, int> role = new Dictionary<string, int>();    // layer -> 0 low clouds, 1 towers, 2 rain, 3 mist, 4 falling snow
-        int width = 8192; float cover = .95f, soft = 1.2f, mountains = 1, tallness = 1; Vector4 shape = new Vector4(.6f, .95f, .75f, .75f), sky = new Vector4(.38f, .97f, .6f, .85f); float mood = .8f, shield = .5f;
+        public static Weather Me; WeatherThread sim; Material mat; CelestialBody body; readonly Dictionary<string, int> role = new Dictionary<string, int>();    // layer -> 0 low clouds, 1 towers, 2 rain, 3 mist, 4 falling snow, 5 high cloud
+        int width = 8192; float cover = .95f, soft = 1.2f, mountains = 1, tallness = 1; Vector4 shape = new Vector4(.6f, .95f, .75f, .75f), sky = new Vector4(.34f, .97f, .6f, .85f); float mood = .8f, shield = .8f;
         Texture2DArray tiles; Texture2D ground; readonly Texture2D[] air = new Texture2D[2], wind = new Texture2D[2]; readonly WeatherThread.Step[] at = new WeatherThread.Step[2]; readonly List<WeatherThread.Step> steps = new List<WeatherThread.Step>();
         class Moment { public RenderTexture Low, Towers, Air, Wind; public double T; public readonly Vector4[] Turn = new Vector4[3]; } Moment older, newer, coming;      // patterns and weather of one moment
-        readonly RenderTexture[] map = new RenderTexture[4], far = new RenderTexture[3]; Tracks tracks; Task work; WeatherThread.Step wa, wb; readonly ComputeBuffer[] buf = new ComputeBuffer[6]; RenderTexture small, smallRain; bool shown; CommandBuffer cb; static readonly int[] LAYER = { 0, 1 };
+        readonly RenderTexture[] map = new RenderTexture[5], far = new RenderTexture[4]; Tracks tracks; Task work; WeatherThread.Step wa, wb; readonly ComputeBuffer[] buf = new ComputeBuffer[6]; RenderTexture small, smallRain; bool shown; CommandBuffer cb; static readonly int[] LAYER = { 0, 1 };
         public bool Ready => shown && on; bool on = true;
 
         static readonly AccessTools.FieldRef<CloudsPQS, Vector3d> Period = AccessTools.FieldRefAccess<CloudsPQS, Vector3d>("mainPeriod"); static readonly AccessTools.FieldRef<CloudsPQS, PQS> Sphere = AccessTools.FieldRefAccess<CloudsPQS, PQS>("sphere");
@@ -189,7 +189,7 @@ namespace MiniSystem
             {
                 var c = GameDatabase.Instance.GetConfigNodes("MINISYSTEM_WEATHER").FirstOrDefault(); if (c == null || c.GetValue("enabled") == "false") { Destroy(this); return; }
                 void Num(string k, ref float v) { if (c.HasValue(k)) v = float.Parse(c.GetValue(k), System.Globalization.CultureInfo.InvariantCulture); } float w = width; Num("mapWidth", ref w); width = Mathf.Clamp((int)w, 2048, 16384); Num("cover", ref cover); Num("softness", ref soft); Num("fairWeather", ref sky.x); Num("groups", ref mood); Num("highCloud", ref shield); Num("mountains", ref mountains); Num("height", ref tallness);
-                string[] names = { "low", "towers", "rain", "mist", "snow" }; for (int i = 0; i < 5; i++) foreach (string v in c.GetValues(names[i])) role["EVE Clouds: " + v] = i;
+                string[] names = { "low", "towers", "rain", "mist", "snow", "high" }; for (int i = 0; i < 6; i++) foreach (string v in c.GetValues(names[i])) role["EVE Clouds: " + v] = i;
                 body = FlightGlobals.Bodies.First(b => b.name == (c.GetValue("body") ?? "Kerbin")); string dir = Path.Combine(KSPUtil.ApplicationRootPath, "GameData/MiniSystem/PluginData/Weather");
                 var bundle = AssetBundle.LoadFromFile(Path.Combine(dir, "weather.bundle")); var shader = bundle.LoadAllAssets<Shader>().First(); bundle.Unload(false); if (!shader.isSupported) throw new Exception("the shader does not run here"); mat = new Material(shader);
                 tiles = new Texture2DArray(1024, 1024, 9, TextureFormat.RG16, true, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 1 }; var raw = File.ReadAllBytes(Path.Combine(dir, "tiles.bin")); const int one = 1024 * 1024 * 2; for (int i = 0; i < 9; i++) tiles.SetPixelData(raw, 0, i, i * one); tiles.Apply(true, true);
@@ -197,8 +197,8 @@ namespace MiniSystem
                 sim = new WeatherThread(dir); for (int i = 0; i < 2; i++) { air[i] = Tex(sim.W, sim.H, TextureFormat.RGBAHalf, false); wind[i] = Tex(sim.W, sim.H, TextureFormat.RGBAHalf, false); }
                 small = RT("small", 1024, 512, GraphicsFormat.R8G8B8A8_UNorm); smallRain = RT("small rain", 1024, 512, GraphicsFormat.R8G8B8A8_UNorm);
                 Moment One(string n) => new Moment { Low = RT(n + " low", width, width / 2, GraphicsFormat.R8G8_UNorm), Towers = RT(n + " towers", 4096, 2048, GraphicsFormat.R8G8_UNorm), Air = RT(n + " air", 1024, 512, GraphicsFormat.R16G16B16A16_SFloat), Wind = RT(n + " wind", 1024, 512, GraphicsFormat.R16G16B16A16_SFloat) };
-                older = One("set 1"); newer = One("set 2"); coming = One("set 3"); map[0] = RT("low", width, width / 2, GraphicsFormat.R8G8_UNorm); map[1] = RT("towers", width, width / 2, GraphicsFormat.R8G8_UNorm); map[2] = RT("rain", 2048, 1024, GraphicsFormat.R8G8B8A8_UNorm); map[3] = RT("mist", 4096, 2048, GraphicsFormat.R8G8_UNorm);
-                far[0] = Far3("far low", width, GraphicsFormat.R8G8B8A8_UNorm); far[1] = Far3("far towers", 4096, GraphicsFormat.R8G8B8A8_UNorm); far[2] = Far3("tops", 4096, GraphicsFormat.R8_UNorm); tracks = new Tracks(sim.W, sim.H);
+                older = One("set 1"); newer = One("set 2"); coming = One("set 3"); map[0] = RT("low", width, width / 2, GraphicsFormat.R8G8_UNorm); map[1] = RT("towers", width, width / 2, GraphicsFormat.R8G8_UNorm); map[2] = RT("rain", 2048, 1024, GraphicsFormat.R8G8B8A8_UNorm); map[3] = RT("mist", 4096, 2048, GraphicsFormat.R8G8_UNorm); map[4] = RT("high", 4096, 2048, GraphicsFormat.R8G8_UNorm);
+                far[0] = Far3("far low", width, GraphicsFormat.R8G8B8A8_UNorm); far[1] = Far3("far towers", 4096, GraphicsFormat.R8G8B8A8_UNorm); far[2] = Far3("tops", 4096, GraphicsFormat.R8_UNorm); far[3] = Far3("far high", 4096, GraphicsFormat.R8G8B8A8_UNorm); tracks = new Tracks(sim.W, sim.H);
                 mat.SetTexture("_Tiles", tiles); mat.SetTexture("_Ground", ground); cb = new CommandBuffer { name = "MiniSystem weather" }; Me = this; DontDestroyOnLoad(gameObject);
                 var h = new Harmony("MiniSystem.Weather"); HarmonyMethod M(string n) => new HarmonyMethod(typeof(Weather), n);
                 h.Patch(AccessTools.Method(typeof(CloudsPQS), "Update"), M(nameof(BeforeUpdate)), M(nameof(AfterUpdate))); h.Patch(AccessTools.Method(typeof(CloudsPQS), "GetMainRotationAtUT"), M(nameof(Rotation)));
@@ -298,7 +298,7 @@ namespace MiniSystem
                 double gap = newer.T - older.T; var from = Sets > 1 && gap > 0 && gap < 40000 ? older : newer; if (from == newer) gap = 0; double x = gap > 0 ? Math.Max(0, Math.Min(1.5, (T - newer.T) / gap)) : 1; Axis(turn, turns); mat.SetVectorArray("_Turn", turns); mat.SetVectorArray("_TurnA", from.Turn); mat.SetVectorArray("_TurnB", newer.Turn);
                 mat.SetTexture("_LowA", from.Low); mat.SetTexture("_TowersA", from.Towers); mat.SetTexture("_AirA", from.Air); mat.SetTexture("_WindA", from.Wind); mat.SetTexture("_LowB", newer.Low); mat.SetTexture("_TowersB", newer.Towers); mat.SetTexture("_AirB", newer.Air); mat.SetTexture("_WindB", newer.Wind);
                 mat.SetVector("_Slide", new Vector4((float)(x * gap), (float)((1 - x) * gap), Mathf.Clamp01((float)x), white));
-                if (!Far || high < 300000) for (int i = 0; i < 4; i++) { var r = View(map[i]); if (whole || r.Length > 0) Pass(3 + i, map[i], whole ? new Rect[0] : r); } whole = false;
+                if (!Far || high < 300000) for (int i = 0; i < 5; i++) { var r = View(map[i]); if (whole || r.Length > 0) Pass(i < 4 ? 3 + i : 12, map[i], whole ? new Rect[0] : r); } whole = false;
                 Afar();
                 if (fresh)
                 {
@@ -309,14 +309,14 @@ namespace MiniSystem
             RenderTexture.active = old;
         }
         // the maps for orbit and map view: a band each frame, all at once when the clouds move by more than a fraction of a texel meanwhile
-        int band; bool wasFar; float white = .5f; Vector4 light = new Vector4(.6f, 2.5f, 2, .6f);
+        static readonly int[] SEEN = { 0, 1, 3 }; int band; bool wasFar; float white = .5f; Vector4 light = new Vector4(.6f, 2.5f, 2, .6f);
         void Afar()
         {
-            float bias = Bias == null ? 0 : Mathf.Min(0, Bias() + 1); for (int i = 0; i < 2; i++) if (far[i].mipMapBias != bias) far[i].mipMapBias = bias;       // as sharp as the picture DLSS makes, not sharper: that glitters
+            float bias = Bias == null ? 0 : Mathf.Min(0, Bias() + 1); foreach (int i in SEEN) if (far[i].mipMapBias != bias) far[i].mipMapBias = bias;       // as sharp as the picture DLSS makes, not sharper: that glitters
             bool now = Far; int of = !now ? 32 : !wasFar ? 1 : Mathf.Clamp((int)(300 / Math.Max(30 * Math.Abs(perFrame), 1e-3)), 1, 16); wasFar = now; if (band >= of) band = 0;
             Vector3d s = ((Vector3d)Tr.MultiplyVector(Planetarium.fetch.Sun.position - body.position)).normalized; mat.SetVector("_Sun", new Vector4((float)Vector3d.Dot(s, ax), (float)Vector3d.Dot(s, ay), (float)Vector3d.Dot(s, az))); mat.SetVector("_Light", light);
             if (band == 0) { Pass(11, far[2]); far[2].GenerateMips(); } mat.SetTexture("_Tops", far[2]);
-            for (int i = 0; i < 2; i++) { if (of == 1) Pass(7 + i, far[i]); else Pass(7 + i, far[i], Slice(far[i], band, of)); if (now || band == of - 1) far[i].GenerateMips(); } band = (band + 1) % of;
+            foreach (int i in SEEN) { int p = i < 2 ? 7 + i : 13; if (of == 1) Pass(p, far[i]); else Pass(p, far[i], Slice(far[i], band, of)); if (now || band == of - 1) far[i].GenerateMips(); } band = (band + 1) % of;
         }
         // Retooled tells DLSS that whatever stands still in the map's own space drifts with the planet's way round the Sun. But the map moves along with the planet: without this DLSS smears a planet that stands still on the screen
         static bool Origin(ref Vector3d __result) { if (!steady || !MapView.MapIsEnabled && HighLogic.LoadedScene != GameScenes.TRACKSTATION) return true; __result = Vector3d.zero; return false; }
@@ -354,9 +354,9 @@ namespace MiniSystem
 #if TUNE
             if (Me.shown) foreach (var m in new[] { v?.RaymarchedCloudMaterial, v?.ReflectionProbeRaymarchedCloudMaterial, f?.ScreenSpaceShadowMaterial, f?.CloudRenderingMaterial, f == null ? null : Shade(f)?.material }) if (m != null) { if (!Me.painted.TryGetValue(m, out var old)) Me.painted[m] = old = new Material(m); if (!Me.on) foreach (int id in new[] { COVER, KIND, MAIN }) if (old.HasProperty(id)) m.SetTexture(id, old.GetTexture(id)); if (!Me.on && old.HasProperty(U1) && old.HasProperty(U2)) { m.SetVector(M1, old.GetVector(M1)); m.SetVector(M2, old.GetVector(M2)); m.SetFloat(U1, old.GetFloat(U1)); m.SetFloat(U2, old.GetFloat(U2)); } }
 #endif
-            if (!Me.Ready) return; var t = Me.map[r == 4 ? 2 : r];
+            if (!Me.Ready) return; var t = Me.map[r == 4 ? 2 : r == 5 ? 4 : r];
             if (v != null) { Bind(v.RaymarchedCloudMaterial, t, r == 4); Bind(v.ReflectionProbeRaymarchedCloudMaterial, t, r == 4); }
-            if (f != null && r < 2) { Bind(f.ScreenSpaceShadowMaterial, t, false); var o = Me.far[r]; if (f.CloudRenderingMaterial != null) f.CloudRenderingMaterial.SetTexture(MAIN, o); var s = Shade(f); if (s != null && s.material != null) s.material.SetTexture(MAIN, o); }
+            if (f != null && (r < 2 || r == 5)) { Bind(f.ScreenSpaceShadowMaterial, t, false); var o = Me.far[r == 5 ? 3 : r]; if (f.CloudRenderingMaterial != null) f.CloudRenderingMaterial.SetTexture(MAIN, o); var s = Shade(f); if (s != null && s.material != null) s.material.SetTexture(MAIN, o); }
         }
         Color32[] clouds, rains; static void Copy(AsyncGPUReadbackRequest r, ref Color32[] to) { var d = r.GetData<Color32>(); if (to == null || to.Length != d.Length) to = new Color32[d.Length]; d.CopyTo(to); }
         static Vector4 Look(Color32[] a, Vector3 d)
@@ -367,7 +367,7 @@ namespace MiniSystem
         // what rain, drops, wet ground, sounds and lightning ask EVE for: how much of this layer is at a point
         static bool Sample(CloudsRaymarchedVolume __instance, Vector3 worldPosition, ref float cloudType, bool planetRadiusCheck, ref float __result)
         {
-            var me = Me; if (me == null || !me.Ready || !me.volumes.TryGetValue(__instance, out int r)) return true; var a = r < 2 ? me.clouds : me.rains; cloudType = 0; __result = 0; if (a == null || r == 3) return false;
+            var me = Me; if (me == null || !me.Ready || !me.volumes.TryGetValue(__instance, out int r)) return true; var a = r < 2 ? me.clouds : me.rains; cloudType = 0; __result = 0; if (a == null || r == 3 || r == 5) return false;
             Vector3 d = __instance.CloudRotationMatrix.MultiplyPoint(worldPosition); float m = d.magnitude; if (planetRadiusCheck && m < me.body.Radius) return false; float h = (m - Inner(__instance)) / (Outer(__instance) - Inner(__instance)); if (h > 1 || h < 0) return false;
             var c = Look(a, d / m); float cov = r == 0 || r == 2 ? c.x : c.z; cloudType = r == 0 || r == 2 ? c.y : r == 1 ? c.w : 0; __result = cov * Curves(__instance).GetPixelBilinear(cloudType, h).r * __instance.CurrentTimeFadeCoverage * __instance.CurrentTimeFadeDensity; return false;
         }
