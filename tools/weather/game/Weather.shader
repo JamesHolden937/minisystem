@@ -90,7 +90,7 @@ Shader "MiniSystem/Weather"
             const Tower c = _Towers[_TowerList[list.x + i]]; const float3 o = g - c.at; const float rad = c.size; if (dot(o, o) * R * R > 9 * rad * rad) continue;
             float3 e, no; compass(c.at, e, no); float2 q = float2(dot(o, e), dot(o, no)) * R; const float4 h2 = c.h.yzwx; q += (float2(tile(6, q, h2).x, tile(6, q, h2.yzwx).x) - .5) * 1.5 * rad; const float bump = (tile(4, q * 1.7, h2).x - .5) * 4.5 + (tile(6, q * 3.1, h2.zwxy).x - .5) * 4.5;
             float2 a = float2(dot(q, c.dir), dot(q, float2(-c.dir.y, c.dir.x))) / rad; if (a.x > 0) a.x *= .6; const float d2 = dot(a, a);
-            const float x = c.there * c.life * exp(-1.5 * d2) * max(0, 1 + .42 * bump); if (x > best.x) best = float2(x, c.life * exp(-.693 * dot(q, q) / (rad * rad * _Shape.w * _Shape.w)) * max(0, 1 + .3 * bump));
+            const float x = c.there * c.life * exp(-1.5 * d2) * max(0, 1 + .42 * bump); if (x > best.x) best = float2(x, c.life * exp(-.693 * dot(q, q) / (rad * rad * _Shape.w * _Shape.w)) * max(0, 1 + .12 * bump));
         }
         return best;
     }
@@ -103,6 +103,12 @@ Shader "MiniSystem/Weather"
         const float4 q = float4(uvOf(g), 0, 0); const float x = _Slide.z; const float2 u = lerp(tex2Dlod(_WindA, q).xy, tex2Dlod(_WindB, q).xy, x); const float3 a = drift(g, -u * _Slide.x), b = drift(g, u * _Slide.y); const float4 qa = float4(uvOf(a), 0, 0), qb = float4(uvOf(b), 0, 0), ma = float4(back(a, _TurnA), 0, 0), mb = float4(back(b, _TurnB), 0, 0);
         Here h; h.air = lerp(tex2Dlod(_AirA, qa), tex2Dlod(_AirB, qb), x); h.wind = lerp(tex2Dlod(_WindA, qa), tex2Dlod(_WindB, qb), x); h.wind.xy = u; h.pattern = lerp(tex2Dlod(_LowA, ma).xy, tex2Dlod(_LowB, mb).xy, x); h.tower = lerp(tex2Dlod(_TowersA, ma).xy, tex2Dlod(_TowersB, mb).xy, x); h.mist = lerp(tex2Dlod(_AirA, q).w, tex2Dlod(_AirB, q).w, x); return h;
     }
+    // how tall the pattern's clouds are, mean over some 4 texels: the kind map is not filtered, and neighbours of very different height are cliffs along its squares. Cover, which is filtered, and EVE's noise keep the detail
+    float tall(float3 g)
+    {
+        const float4 q = float4(uvOf(g), 0, 0); const float2 u = lerp(tex2Dlod(_WindA, q).xy, tex2Dlod(_WindB, q).xy, _Slide.z); const float2 a = back(drift(g, -u * _Slide.x), _TurnA), b = back(drift(g, u * _Slide.y), _TurnB); const float2 k = _Size.xy * 1.5; float s = 0;
+        for (int i = -1; i <= 1; i += 2) for (int j = -1; j <= 1; j += 2) { const float2 o = float2(i, j) * k; s += lerp(tex2Dlod(_LowA, float4(a + o, 0, 0)).y, tex2Dlod(_LowB, float4(b + o, 0, 0)).y, _Slide.z); } return s / 4;
+    }
     // Cover has the tones of the painted maps (theirs and ours have the same): half the sky under .23, a tenth over .8, and those where the simulation has the middle of a storm or front. The simulation gives a rank; rank and pattern
     // are both turned into normal numbers, added so that the sum is one again, and read off the painted maps' own distribution. In thick cloud the simulation draws the shape. In fair weather the pattern does, with more contrast: small dense heaps and nothing between them, not an even haze
     float bell(float rank) { rank = clamp(rank, .012, .988); return log(rank / (1 - rank)) / 1.7; }
@@ -110,13 +116,13 @@ Shader "MiniSystem/Weather"
     {
         float s = bell(h.air.x) + (_Look.x - 1) * 2 + 1.6 * hills(g, h.wind); s = s < -.35 ? -.35 + (s + .35) * (1 - _Sky.x * lerp(.5, 1, ramp(h.wind.z, -.2, .1))) : s;        // fair weather: scattered cloud, not an empty sky; empty where air sinks round a storm
         const float storm = ramp(s, -.3, .6), k = lerp(.5, _Sky.z, storm), much = lerp(_Sky.y, sqrt(1 - _Sky.z * _Sky.z), storm), z = (k * s + much * bell(h.pattern.x) - .27 * (1 - storm) * _Sky.y) * _Look.y, cov = 1 - exp(-.45 * pow(max(z + .75, 0), 1.7));
-        return float2(cov * _Shape.z, saturate(h.pattern.y * _Look.w + .4 * h.air.y * ramp(cov, .3, .7) * (.4 + .6 * h.pattern.x)));
+        return float2(cov * _Shape.z, saturate(tall(g) * _Look.w + .3 * h.air.y * ramp(h.air.x, .3, .7)));
     }
-    // EVE's kinds: 1 a column from the low clouds to the top, 1/2 an anvil only, 0 thin trails. So a column has to be wide itself, or an anvil stands on a stalk; solid inside, with an edge some km wide for EVE's noise to carve billows from. The anvil frays into trails
+    // EVE's kinds: 1 a column from the low clouds to the top, 1/2 an anvil only, 0 thin trails. So a column has to be wide itself, or an anvil stands on a stalk; solid inside. EVE's noise carves only where cover is between some .05 and .7: so the kind changes at the foot of the wall and cover climbs slowly behind it, over some km. Ripples in the map itself would be flutes from bottom to top. The anvil frays into trails
     float2 high(Here h)
     {
-        const float2 t = h.tower; if (t.x < .02) return 0; const float n = h.pattern.x - .5, column = ramp(t.y + n * .55 * (1 - .5 * t.y), .08, .92), anvil = ramp(t.x + n * .6 * (1 - column), .1, .8);
-        return float2(lerp(anvil * _Shape.x * (.5 + .8 * h.pattern.x), _Shape.y, column), lerp(.5 * ramp(anvil, .15, .8), 1, column));
+        const float2 t = h.tower; if (t.x < .02) return 0; const float n = h.pattern.x - .5, column = saturate((t.y + n * .3 * (1 - .5 * t.y) - .08) / .8), wall = ramp(column, .02, .3), anvil = ramp(t.x + n * .6 * (1 - column), .1, .8);
+        return float2(lerp(anvil * _Shape.x * (.5 + .8 * h.pattern.x), lerp(.35, _Shape.y, column), wall), lerp(.5 * ramp(anvil, .15, .8), 1, wall));
     }
     // high cloud, a layer of its own: sheets that spread from storms and fronts on the wind up there. Drawn out into fibres along the wind, which only cirrus does. x: cover, y: how thick
     float2 cirrus(float3 g)
@@ -137,6 +143,24 @@ Shader "MiniSystem/Weather"
         float lean = 0; [unroll] for (int k = 0; k < 3; k++) { const float d = 3000 * exp2(k * 1.4); lean += clamp((top(normalize(g - t * d / R), k * 1.4) - top(normalize(g + t * d / R), k * 1.4)) / (2 * d) * _Light.z, -1, 1); }
         return white * (1 - _Light.x * dark) * clamp(1 - _Light.y * lean * flat, .35, 1.4) * _Slide.w;
     }
+    // ---- each cloud at the height of its own place. EVE has one height for a layer; what stands where is read from a table by the cloud's kind. So the kind map holds a number for base, top and shape together, and the
+    // table (pass "Table") has a column for each. Neighbouring numbers mean different clouds: the kind map is never filtered. Layers: 0 low clouds, 1 towers, 2 rain, 5 high cloud
+    sampler2D _Rise;                                       // base of the clouds, tops of storms, m above the sea, 512 x 256
+    sampler2D _Curve, _Sums; float4 _Shell; float _Dense[12]; int _Layer;      // EVE's own table; its sums; the layer from, to (m), kinds, densest; density of each kind
+    int3 counts(int l) { return l == 0 ? int3(64, 1, 256) : l == 1 ? int3(8, 64, 32) : l == 2 ? int3(64, 1, 64) : int3(1, 128, 32); }       // steps of base, top, shape: 16384 at most. Neighbours a step apart stand like a cliff, so many steps for what is seen
+    float2 span(int l, float a, float b)                   // from the steps to m above the sea
+    {
+        const float low = 200 + a * (l == 1 ? 560 : 70), high = 5000 + b * (6500. / max(counts(l).y - 1, 1));
+        return l == 0 ? float2(low, low + 5700) : l == 1 ? float2(low, max(high, low + 3000)) : l == 2 ? float2(-20, low + 400) : float2(high - 1450, high + 50);
+    }
+    float code(int l, float shape, float3 g)
+    {
+        const int3 n = counts(l); const float2 z = tex2Dlod(_Rise, float4(uvOf(g), 0, 0)).xy; const float a = clamp(round((z.x - 200) / (l == 1 ? 560 : 70)), 0, n.x - 1), b = clamp(round((z.y - 5000) * ((n.y - 1) / 6500.)), 0, n.y - 1), s = round(saturate(l == 0 ? shape * clamp(z.y / 11450, .5, 1) : shape) * (n.z - 1));       // low clouds: shallower in cold air, by their kind
+        return (a + n.x * (b + n.y * s) + .5) / (n.x * n.y * n.z);
+    }
+    float3 decode(int l, float x) { const int3 n = counts(l); const int k = min((int)(x * (n.x * n.y * n.z)), n.x * n.y * n.z - 1); return float3(k % n.x, (k / n.x) % n.y, (float)(k / (n.x * n.y)) / (n.z - 1)); }
+    struct Map { float4 a : SV_Target0; float4 b : SV_Target1; };
+    Map both(float4 a, int l, float3 g) { Map o; o.a = a; o.b = code(l, a.y, g); return o; }
     ENDCG
 
     SubShader
@@ -155,18 +179,18 @@ Shader "MiniSystem/Weather"
             ENDCG }
         Pass { Name "Low" CGPROGRAM
             #pragma fragment frag
-            float4 frag(float4 pos : SV_Position) : SV_Target { const float3 g = place(pos); return float4(low(g, here(g)), 0, 1); }
+            Map frag(float4 pos : SV_Position) { const float3 g = place(pos); return both(float4(low(g, here(g)), 0, 1), 0, g); }
             ENDCG }
         Pass { Name "Towers" CGPROGRAM
             #pragma fragment frag
-            float4 frag(float4 pos : SV_Position) : SV_Target { const float3 g = place(pos); return float4(high(here(g)), 0, 1); }
+            Map frag(float4 pos : SV_Position) { const float3 g = place(pos); return both(float4(high(here(g)), 0, 1), 1, g); }
             ENDCG }
         Pass { Name "Rain" CGPROGRAM                      // rain: cover and kind (0 mist, 1/4 rain, 1/2 thunder, 1 snow); falling snow; the same for the wet ground
             #pragma fragment frag
-            float4 frag(float4 pos : SV_Position) : SV_Target 
+            Map frag(float4 pos : SV_Position)
             {
                 const float3 g = place(pos); const Here h = here(g); const float shaft = ramp(h.tower.y, .12, .7) * ramp(abs(h.air.z), .04, .35), wide = ramp(abs(h.air.z), .2, 1.4) * ramp(h.air.x, .3, .7) * .75, c = max(shaft, wide), cold = ramp(-h.air.z, -.02, .02);
-                return float4(c, lerp(.25 + .25 * shaft, 1, cold), c * cold, c * (1 - cold));
+                return both(float4(c, lerp(.25 + .25 * shaft, 1, cold), c * cold, c * (1 - cold)), 2, g);
             }
             ENDCG }
         Pass { Name "Mist" CGPROGRAM                      // cover, and height of its top above the sea: the terrain itself then cuts it into valleys
@@ -207,11 +231,23 @@ Shader "MiniSystem/Weather"
             ENDCG }
         Pass { Name "High" CGPROGRAM
             #pragma fragment frag
-            float4 frag(float4 pos : SV_Position) : SV_Target { return float4(cirrus(place(pos)), 0, 1); }
+            Map frag(float4 pos : SV_Position) { const float3 g = place(pos); return both(float4(cirrus(g), 0, 1), 5, g); }
             ENDCG }
         Pass { Name "High from afar" CGPROGRAM
             #pragma fragment frag
             float4 frag(float4 pos : SV_Position) : SV_Target { const float3 g = place(pos); const float a = cirrus(g).x; if (a <= .004) return 0; return float4((a * .95 * _Slide.w).xxx, a); }
+            ENDCG }
+        Pass { Name "Table" CGPROGRAM                     // for every number of the kind map, upwards through the layer: how much cloud, how dense
+            #pragma fragment frag
+            float4 frag(float4 pos : SV_Position) : SV_Target
+            {
+                const float3 k = decode(_Layer, pos.x * _Size.x); const float2 z = span(_Layer, k.x, k.y); const float h = (lerp(_Shell.x, _Shell.y, (pos.y - .5) / (1 / _Size.y - 1)) - z.x) / (z.y - z.x); if (h < 0 || h > 1) return 0;
+                const float t = k.z * (_Shell.z - 1); const int i = min((int)t, 10); const float dense = lerp(_Dense[i], _Dense[min(i + 1, (int)_Shell.z - 1)], t - i); const float2 c = tex2Dlod(_Curve, float4(k.z * (127 / 128.) + .5 / 128, h * (127 / 128.) + .5 / 128, 0, 0)).xy; return float4(c.x, c.y * dense / _Shell.w, 0, 1);
+            }
+            ENDCG }
+        Pass { Name "Sums" CGPROGRAM                      // EVE's sums over the height, for shadows: by number of the kind map and cover
+            #pragma fragment frag
+            float4 frag(float4 pos : SV_Position) : SV_Target { const float3 k = decode(_Layer, pos.x * _Size.x); const float2 z = span(_Layer, k.x, k.y); return tex2Dlod(_Sums, float4(k.z * (127 / 128.) + .5 / 128, pos.y * _Size.y, 0, 0)) * ((z.y - z.x) / _Shell.z); }
             ENDCG }
     }
 }

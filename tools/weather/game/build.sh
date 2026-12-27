@@ -6,8 +6,9 @@ cd "$(dirname "$(readlink -f "$0")")"; R=${OUT:-../../../GameData/MiniSystem}; T
 clang++ --target=x86_64-pc-windows-msvc -fstrict-aliasing -O3 -march=x86-64-v3 -ffast-math -fno-finite-math-only -std=c++17 -Wno-pass-failed -nostdinc -ffreestanding -Ishim -c -o $T/w.obj weatherDll.cpp
 lld-link /dll /nodefaultlib /entry:_DllMainCRTStartup /out:$T/weather.dll $T/w.obj; cp --remove-destination $T/weather.dll "$D/"
 M=~/kspfarm/stockref/KSP_x64_Data/Managed; G=~/KSP-Retooled/GameData
-csc -nologo -target:library -optimize+ -unsafe -langversion:8 -nowarn:1701,1702,0649,0169 ${TUNE:+-define:TUNE} -out:$R/Plugins/MiniSystemWeather.dll -r:$M/Assembly-CSharp.dll -r:$M/UnityEngine.dll -r:$M/UnityEngine.CoreModule.dll -r:$M/UnityEngine.AssetBundleModule.dll \
+csc -nologo -target:library -optimize+ -unsafe -langversion:8 -nowarn:1701,1702,0649,0169 ${TUNE:+-define:TUNE} -out:$T/MiniSystemWeather.dll -r:$M/Assembly-CSharp.dll -r:$M/UnityEngine.dll -r:$M/UnityEngine.CoreModule.dll -r:$M/UnityEngine.AssetBundleModule.dll \
   -r:$G/000_Harmony/0Harmony.dll -r:$G/EnvironmentalVisualEnhancements/Plugins/Atmosphere.dll -r:$G/EnvironmentalVisualEnhancements/Plugins/Utils.dll -r:/usr/lib/mono/4.8-api/Facades/netstandard.dll Weather.cs
+cp --remove-destination $T/MiniSystemWeather.dll "$R/Plugins/"      # a new file, never written over: a running game reads the old one on, and crashed (2026-12-27)
 if [ Weather.shader -nt "$D/weather.bundle" ]; then
   U=~/Unity/Hub/Editor/2019.4.18f1/Editor/Unity; P=$T/p; mkdir -p "$P/Assets/Editor" "$P/ProjectSettings" "$P/Out"; cp Weather.shader "$P/Assets/"; echo "m_EditorVersion: 2019.4.18f1" > "$P/ProjectSettings/ProjectVersion.txt"
   sed 's/canopy.bundle/weather.bundle/; s|"Assets/Canopy.shader", "Assets/Ice.shader"|"Assets/Weather.shader"|' ../../kerbin/game/canopy/Build.cs > "$P/Assets/Editor/Build.cs"

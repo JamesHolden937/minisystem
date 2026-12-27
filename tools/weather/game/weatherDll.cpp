@@ -22,7 +22,11 @@ API void wxOut(unsigned short* a, unsigned short* b) {
         b[4 * c] = half(W.lu[c]); b[4 * c + 1] = half(W.lv[c]); b[4 * c + 2] = half(W.w[c] / W.full[c] + 1.2f * (W.w[c] / W.full[c] - W.around[c])); b[4 * c + 3] = half(W.cirrus[c]); } }
 // height above the sea, m: base of the low clouds; how high a storm rises, from the warmth of the air: 11.5 km in the tropics, 9 at 15 C, 7 at 0 C, 5 in the coldest. Worked out for the game's own air, which stops cooling at 9 km everywhere (Earth's: 8 to 17); notes/weather.md, "Heights"
 API void wxHeights(float* base, float* top) {
-    for (int j = 0; j < W.H; j++) for (int i = 0; i < W.W; i++) { const size_t c = (size_t)j * W.W + i; base[c] = W.base[c]; top[c] = wx::clamp(6800 + 147 * (W.warmth[j] + W.warm[c]), 5000, 11500); } }
+    for (int j = 0; j < W.H; j++) for (int i = 0; i < W.W; i++) { const size_t c = (size_t)j * W.W + i; base[c] = W.base[c]; top[c] = wx::clamp(6800 + 147 * (W.warmth[j] + W.warm[c]), 5000, 11500); }
+    // a deck of cloud does not climb every hill: mean over some 60 km, as running sums, twice each way
+    float *t = W.t1; for (float* p : {base, top}) for (int turn = 0; turn < 2; turn++) {
+        for (int j = 0; j < W.H; j++) { const int r = std::min((int)(30e3f / (2 * wx::PI / W.W * (float)wx::RADIUS * W.cosl[j]) + .5f), W.W / 8); const float *a = p + (size_t)j * W.W; float *b = t + (size_t)j * W.W; for (int i = 0; i < W.W; i++) { float s = 0; if (r < 9 || i == 0) { for (int k = -r; k <= r; k++) s += a[(i + k + W.W) % W.W]; } else s = b[i - 1] * (2 * r + 1) + a[(i + r) % W.W] - a[(i - r - 1 + W.W) % W.W]; b[i] = s / (2 * r + 1); } }
+        for (int j = 0; j < W.H; j++) for (int i = 0; i < W.W; i++) { float s = 0; for (int k = -2; k <= 2; k++) s += t[(size_t)std::min(std::max(j + k, 0), W.H - 1) * W.W + i]; p[(size_t)j * W.W + i] = s / 5; } } }
 extern "C" { int _fltused = 0;
 __attribute__((no_builtin)) void* memset(void* d, int c, size_t n) { void* r = d; __asm__ volatile("rep stosb" : "+D"(d), "+c"(n) : "a"(c) : "memory"); return r; }
 __attribute__((no_builtin)) void* memcpy(void* d, const void* s, size_t n) { void* r = d; __asm__ volatile("rep movsb" : "+D"(d), "+S"(s), "+c"(n) : : "memory"); return r; }

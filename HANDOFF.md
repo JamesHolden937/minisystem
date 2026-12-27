@@ -3,7 +3,7 @@
 Only the current state and what is open. Which doc covers what: `CLAUDE.md`. What was asked, done, checked and left out for each piece of work, with its undo: `notes/journal.md`.
 
 ## State (2026-12-27)
-Built, **not in the live game yet**: cloud heights, thicker fog, SPVE's storms out, a fix for weather that stands still after loading a save (`notes/weather.md`, "Heights, fog, SPVE's storms"). Install: `MiniSystemWeather.cfg`, `Plugins/MiniSystemWeather.dll`, `PluginData/Weather/weather.dll`; needs the user's OK, game closed. Otherwise live copy and repo are identical.
+Built, **not in the live game yet**: each cloud at its own height, rough storm walls, thicker fog, SPVE's storms out, a fix for weather that stands still after loading a save (`notes/weather.md`, "Heights, fog, SPVE's storms"). Install: `MiniSystemWeather.cfg`, `Plugins/MiniSystemWeather.dll`, `PluginData/Weather/weather.{dll,bundle}`; needs the user's OK, game closed. Otherwise live copy and repo are identical.
 
 | Area | State | Detail |
 |---|---|---|

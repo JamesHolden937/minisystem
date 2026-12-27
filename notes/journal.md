@@ -6,7 +6,8 @@ Up to 2026-12-20 (every earlier F, tilt and moon design, with its measurements):
 ## 2026-12-27 later: cloud heights, fog, SPVE's storms out -- built and seen on kscale1; not in the live game
 - **User:** "Remove spve storms, we have our own. Make sure mist is realistically thick. What about varying cloud heights, driven by temperature? Is that realistic?"; then "Isn't 17km a little high? That's well into the stratosphere on kerbin": right, Earth's numbers did not fit; now worked out from the game's own air.
 - **How, numbers, a bug found on the way (weather stood still after loading a later save):** `notes/weather.md`, "Heights, fog, SPVE's storms".
-- **Undo:** `levels = 0`; fog `density = 0.0022`, `skylightMultiplier = 0.6`; delete the four `!OBJECT` lines of SPVE's storms (all in `MiniSystemWeather.cfg`).
+- **Then:** "could you make distant clouds use how high they are? Also the bottom right image looks too smooth for a proper storm": both done, same section.
+- **Undo:** `levels = 0`; storm noise `baseNoiseTiling = 6000`; fog `density = 0.0022`, `skylightMultiplier = 0.6`; delete the four `!OBJECT` lines of SPVE's storms (all in `MiniSystemWeather.cfg`).
 - **Not checked:** snowfall, 4K, a long flight across climates.
 
 ## 2026-12-27: Kerbin's weather: storms, cover, cirrus -- installed in the live game; not looked at by the user there yet

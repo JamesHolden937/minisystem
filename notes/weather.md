@@ -34,7 +34,7 @@ The simulation and the plugin that shows it on EVE's clouds. Installed in the li
 - **Settings for the player** (`MiniSystemWeather.cfg`, each explained there): `enabled`, `mapWidth`, `cover`, `fairWeather`, `groups`, `highCloud`, `softness`, `mountains`, `height`, `levels`.
 - **Sizes** follow the land's rule: small things real, large ones Earth / 4.25 (section "Sizes").
 - **Clouds' resolution** is EVE's `temporalUpscaling`; the live game's own mod GpuSaver sets it, x12 since 2026-12-27.
-- **Heights** follow the air round the camera: base by dryness, tops by warmth (section "Heights, fog, SPVE's storms").
+- **Heights** follow the air at each cloud's own place: base by dryness, tops by warmth, m above the sea (section "Heights, fog, SPVE's storms").
 - **Not simulated:** a middle cloud layer, desert dust and lying snow in the game. SPVE's hurricanes, supercell, tornado and hail are taken out in `MiniSystemWeather.cfg`.
 - **Change something:** edit, `tools/weather/build.sh` (offline) and `game/build.sh` (game; `TUNE=1` for the farm only), boot kscale1, look at the globe beside the last version and at a flight view, then a release build (no `TUNE`) before anything goes to the live game.
 
@@ -196,15 +196,19 @@ Same rule as `procPlanets.md`, "Size of features". Kerbin's radius is 1500 km, E
 
 ### Heights, fog, SPVE's storms (user: "Remove spve storms, we have our own. Make sure mist is realistically thick. What about varying cloud heights, driven by temperature?"; "Isn't 17km a little high?")
 - **SPVE's storms** (two hurricanes, supercell, tornado, hail; notes before this called them StockVolumetricClouds') ran on a timetable, the supercell a quarter of the time. Deleted in `MiniSystemWeather.cfg`.
-- **Heights** (`Heights()`, `Place()` in `Weather.cs`; `wxHeights` in the library; cfg `levels`, 0 = fixed). EVE has one height for a layer all round the planet, but it can be moved while the game runs: inner and outer radius of the layer and four numbers of its materials.
-  So the layers stand where the simulation has them within some 60 km of the camera, 5 s behind. Clouds far off stand at the camera's heights, not their own.
-  - Base: 125 m for every K the air has to cool, + 250 m for mixing: 600 to 800 m over sea, 1100 to 2100 over land. EVE's was 1750 everywhere. Rain, snow and lightning start there.
+- **Heights** (`Heights()`, `Place()`, `Draw()` in `Weather.cs`; `wxHeights` in the library, mean over some 60 km; cfg `levels`, 0 = fixed). Every cloud has the heights of its own place ("could you make distant clouds use how high they are?"): one height for all was off by 390 m (base) and 260 m (tops) within 200 km.
+  EVE has one height for a layer all round the planet, and reads what stands at a height from a table (`DensityCurve`) by the kind map. So our kind maps (R16, `code()`) hold base, top and shape in one number, the table (pass "Table", 16384 wide) has a column for each, and the layer reaches from the lowest base to the highest top in view. The sums for shadows likewise (pass "Sums").
+  - The kind map **cannot be filtered** (a mean of two numbers is another cloud), so neighbours are 1.1 km squares: too few steps, or a shape with fine detail, are cliffs along the squares, seen when looking along them. Hence most steps for what shows (low clouds 70 m of base and 256 shapes, towers 100 m of top) and `tall()`, a mean over 4 texels.
+  - All kinds of a layer now share one noise (`MAIN_KIND`). Some 240 MB more graphics memory.
+  - Base: 125 m for every K the air has to cool, + 250 m for mixing: 600 to 800 m over sea, 1100 to 2100 over land, above the **sea**; at least the ground (its mean over the cell) + 400 m. EVE's was 1750 everywhere. Rain, snow and lightning start there.
   - Tops of storms: 6800 m + 147 m for every degree C, 5 to 11.5 km. **Kerbin's air is not Earth's:** it stops cooling at 9 km at every latitude (read from the game), so Earth's 17 km in the tropics is wrong here. Air rising in the game's own air, 5 to 10 % a km of outside air mixed in:
     11 km at the equator, 9 at 20 deg, less beyond; without mixing 9 at 40 deg, 5 to 6 at 52. EVE's 11.45 km was right for the tropics only. Cirrus moves with it; low clouds are shallower in cold air.
   - Lightning is made only inside the layer of rain: `Place()` moves its starting height, too.
+- **Storm walls** (user: "looks too smooth for a proper storm"): EVE's noise carves only where cover is between some .05 and .7. Cover and kind both changed at the same edge, and ripples in the 2D map became flutes from bottom to top. Now the kind changes at the foot of the wall, cover climbs behind it over some km, the ripples are weaker and the noise is 2500 m instead of 6000.
+- **Never build over a running game's plugin:** `csc` wrote into the open DLL and the game crashed; `game/build.sh` now puts a new file in its place.
 - **Fog:** the shader's density is extinction per metre, so sight = 3.9 / density where cover is full. It was .0022: 1.8 km, haze. Now .012: 330 m; thin mist a few km (valley fog on Earth: 100 to 500 m). Sky light 1.5 instead of .6, or thick fog is dark brown; steps of 100 m instead of 500. Black at night, as it should be.
 - **Weather stood still after loading a save up to 5.5 h later:** the plugin took the jump for time warp, sent the simulation 7 days ahead, and it cannot go back. In the live game since the first version. Now more than 600 s (or 4 x the warp) is a jump, and a gap of over 2 h between steps starts it again.
-- **Cost:** heights .1 ms a frame (4.92 against 4.83, storm ahead at 4.5 km), fog .15 ms inside it (6.96, 6.81); 1152 x 648, half textures. Pictures: `logs/weather/game/{heights,fog}.png`.
+- **Cost:** own heights against fixed ones: none measured (6.17 and 6.23 against 6.27 ms, at 7 km, 25 km from a storm), new walls neither (6.25, 6.31 before); `tall()` made one view over a full deck .3 dearer (5.38 against 5.05). Not measured: against the version before the table (the farm had no room). Fog .15 ms inside it (6.96, 6.81); 1152 x 648, half textures. Pictures: `logs/weather/game/{heights,fog}.png`.
 - A line of bright specks at the lower edge of the picture where trees cross it: there without any mist too, not from the weather.
 
 ### Measured (kscale1 alone on the farm, 1600 x 900, RTX 5070 Ti, no frame cap; mean ms a frame, live against painted maps)

@@ -198,6 +198,7 @@ namespace MiniSystem
                 small = RT("small", 1024, 512, GraphicsFormat.R8G8B8A8_UNorm); smallRain = RT("small rain", 1024, 512, GraphicsFormat.R8G8B8A8_UNorm);
                 Moment One(string n) => new Moment { Low = RT(n + " low", width, width / 2, GraphicsFormat.R8G8_UNorm), Towers = RT(n + " towers", 4096, 2048, GraphicsFormat.R8G8_UNorm), Air = RT(n + " air", 1024, 512, GraphicsFormat.R16G16B16A16_SFloat), Wind = RT(n + " wind", 1024, 512, GraphicsFormat.R16G16B16A16_SFloat) };
                 older = One("set 1"); newer = One("set 2"); coming = One("set 3"); map[0] = RT("low", width, width / 2, GraphicsFormat.R8G8_UNorm); map[1] = RT("towers", width, width / 2, GraphicsFormat.R8G8_UNorm); map[2] = RT("rain", 2048, 1024, GraphicsFormat.R8G8B8A8_UNorm); map[3] = RT("mist", 4096, 2048, GraphicsFormat.R8G8_UNorm); map[4] = RT("high", 4096, 2048, GraphicsFormat.R8G8_UNorm);
+                RenderTexture Kinds(int i, RenderTexture like) { var t = RT("kinds", like.width, like.height, GraphicsFormat.R16_UNorm); t.filterMode = FilterMode.Point; return t; } for (int i = 0; i < 3; i++) kind[i] = Kinds(i, map[i]); kind[5] = Kinds(5, map[4]); rise = Tex(sim.W, sim.H, TextureFormat.RGFloat, false);
                 far[0] = Far3("far low", width, GraphicsFormat.R8G8B8A8_UNorm); far[1] = Far3("far towers", 4096, GraphicsFormat.R8G8B8A8_UNorm); far[2] = Far3("tops", 4096, GraphicsFormat.R8_UNorm); far[3] = Far3("far high", 4096, GraphicsFormat.R8G8B8A8_UNorm); tracks = new Tracks(sim.W, sim.H);
                 mat.SetTexture("_Tiles", tiles); mat.SetTexture("_Ground", ground); cb = new CommandBuffer { name = "MiniSystem weather" }; Me = this; DontDestroyOnLoad(gameObject);
                 var h = new Harmony("MiniSystem.Weather"); HarmonyMethod M(string n) => new HarmonyMethod(typeof(Weather), n);
@@ -230,7 +231,7 @@ namespace MiniSystem
                 double lon = body.GetLongitude(Planetarium.fetch.Sun.position); shift = (((-lon / 360 * SOLAR - t) % SOLAR) + SOLAR) % SOLAR; begun = true; game = HighLogic.SaveFolder; foreach (var s in steps) sim.Return(s); steps.Clear(); at[0] = at[1] = null; if (work != null) { try { work.Wait(); } catch { } work = null; } tracks.Forget(); stage = -1;  ut = t; sim.Begin(t + shift, Folder);
             }
             warp = TimeWarp.CurrentRate; double dt = t - ut; ut = t; perFrame = dt == 0 || dt > perFrame * 3 || dt < perFrame / 3 ? dt : perFrame + (dt - perFrame) * .1; rate = perFrame / Math.Max(Time.deltaTime, .001f) * Math.Max(Time.timeScale, .01f);
-            Tr = Sphere(any).transform.worldToLocalMatrix; Axes(); Heights(); omega = Vector3d.Lerp(omega, Wanted(), 1 - Math.Exp(-Time.unscaledDeltaTime / 1.5)); turn = Spin(omega, dt) * turn;
+            Tr = Sphere(any).transform.worldToLocalMatrix; Axes(); omega = Vector3d.Lerp(omega, Wanted(), 1 - Math.Exp(-Time.unscaledDeltaTime / 1.5)); turn = Spin(omega, dt) * turn;
             for (WeatherThread.Step s; (s = sim.Next()) != null;) { steps.Add(s); while (steps.Count > 6) { var o = steps.FirstOrDefault(x => x != at[0] && x != at[1] && x != wa && x != wb); steps.Remove(o); sim.Return(o); } } Draw();
         }
         Matrix4x4 Tr; Vector3d ax, ay, az;                            // geographic axes (lat 0 lon 0, the north pole, lat 0 lon 90) in the planet's frame
@@ -249,36 +250,56 @@ namespace MiniSystem
             float V(int a, int b, int c) => Mathf.HalfToFloat(BitConverter.ToUInt16(s.Wind, ((b * sim.W + (a + sim.W) % sim.W) * 4 + c) * 2)); float L(int c) => Mathf.Lerp(Mathf.Lerp(V(i, j, c), V(i + 1, j, c), x), Mathf.Lerp(V(i, j + 1, c), V(i + 1, j + 1, c), x), y); return new Vector2(L(0), L(1));
         }
 
-        // ---- how high the clouds stand: EVE gives a layer one height for the whole planet, so its layers are moved to the heights that the simulation has round the camera (mean over some 60 km). What is farther off than one sees changes unseen
-        const float BASE = 1750, TOP = 11450;                         // of EVE's low clouds and towers, m above the sea; everything is moved from there
-        float baseNow = BASE, topNow = TOP; bool placed; readonly Dictionary<CloudsRaymarchedVolume, Vector2> asMade = new Dictionary<CloudsRaymarchedVolume, Vector2>();
-        void Heights()
+        // ---- how high the clouds stand. EVE gives a layer one height for the whole planet. Here every cloud has that of its own place: the kind map says which column of a table to use, the table (shader, "Table") holds
+        // clouds of every base, top and shape, and the layer reaches from the lowest to the highest cloud in view
+        const float BASE = 1750, TOP = 11450;                         // of EVE's low clouds and towers, m above the sea
+        static readonly int[] KINDS = { 64 * 256, 8 * 64 * 32, 64 * 64, 0, 0, 128 * 32 }, MAIN_KIND = { 1, 2, 1, 0, 0, 0 };      // columns of the table; the kind whose noise the layer takes
+        float baseNow = BASE, topNow = TOP, seenLow = BASE, seenHigh = BASE, seenTop = TOP; Texture2D rise; readonly RenderTexture[] kind = new RenderTexture[6];
+        class Table { public RenderTexture Curve, Sums; public Vector2 Shell; public Vector4[] Kinds; public float[] White; public Texture From; } readonly Dictionary<CloudsRaymarchedVolume, Table> tables = new Dictionary<CloudsRaymarchedVolume, Table>();
+        class Rises { public float[] Field; public float Base, Top, Low, High, Tops; } Rises rises;
+        // on a thread of the pool: heights at time t, 0 at levels = 0 the same everywhere; at the camera; the lowest and highest in view
+        Rises Heights(WeatherThread.Step a, WeatherThread.Step b, double t, Vector3 g, double height)
         {
-            if (steps.Count == 0 || high > 400000 || high < -5000) return; body.GetLatLonAlt(body.position + (Vector3d)Sphere3(eye), out double lat, out double lon, out _); lon = ((lon + 180) % 360 + 360) % 360; var s = Nearest();
-            double x = lon / 360 * sim.W - .5, y = (90 - lat) / 180 * sim.H - .5, thin = Math.Max(Math.Cos(lat * Math.PI / 180), .1), b = 0, t = 0, sum = 0; int wide = Math.Min((int)(6 / thin), 60), i0 = (int)Math.Round(x), j0 = (int)Math.Round(y);
-            for (int j = Math.Max(j0 - 6, 0); j <= Math.Min(j0 + 6, sim.H - 1); j++) for (int i = i0 - wide; i <= i0 + wide; i++) { double dx = (i - x) * thin, dy = j - y, w = Math.Exp(-(dx * dx + dy * dy) / 9); int c = j * sim.W + ((i % sim.W) + sim.W) % sim.W; b += w * s.Base[c]; t += w * s.Top[c]; sum += w; }
-            float k = placed ? 1 - Mathf.Exp(-Time.unscaledDeltaTime / 5) : 1; placed = true; baseNow += k * (Mathf.Lerp(BASE, (float)(b / sum), levels) - baseNow); topNow += k * (Mathf.Lerp(TOP, (float)(t / sum), levels) - topNow);
+            int W = sim.W, H = sim.H; var o = new Rises { Field = new float[W * H * 2], Low = 1e9f }; float s = Mathf.Clamp01((float)((t - a.T) / (b.T - a.T))); for (int c = 0; c < W * H; c++) { o.Field[2 * c] = Mathf.Lerp(BASE, Mathf.Lerp(a.Base[c], b.Base[c], s), levels); o.Field[2 * c + 1] = Mathf.Lerp(TOP, Mathf.Lerp(a.Top[c], b.Top[c], s), levels); }
+            double r = body.Radius, reach = Math.Min(Math.Acos(r / (r + Math.Max(height, 0))) + Math.Acos(r / (r + 13000)) + .1, Math.PI); float most = Mathf.Cos((float)reach), near = -2;
+            for (int j = 0; j < H; j++) { float la = Mathf.PI * (j + .5f) / H, y = Mathf.Cos(la), q = Mathf.Sin(la); for (int i = 0; i < W; i++) { float lo = 2 * Mathf.PI * ((i + .5f) / W - .5f), d = g.y * y + q * (g.x * Mathf.Cos(lo) + g.z * Mathf.Sin(lo)); if (d < most) continue; float x = o.Field[2 * (j * W + i)], z = o.Field[2 * (j * W + i) + 1]; if (x < o.Low) o.Low = x; if (x > o.High) o.High = x; if (z > o.Tops) o.Tops = z; if (d > near) { near = d; o.Base = x; o.Top = z; } } }
+            return o;
         }
-        Vector3 Sphere3(Vector3d g) => Tr.inverse.MultiplyVector((Vector3)(g * body.Radius));
-        static readonly int INNER = Shader.PropertyToID("innerSphereRadius"), OUTER = Shader.PropertyToID("outerSphereRadius"), THICK = Shader.PropertyToID("layerHeight"), THIN = Shader.PropertyToID("invLayerHeight");
-        static readonly AccessTools.FieldRef<CloudsRaymarchedVolume, Lightning> Bolts = AccessTools.FieldRefAccess<CloudsRaymarchedVolume, Lightning>("lightning"); static readonly AccessTools.FieldRef<Lightning, float> Strike = AccessTools.FieldRefAccess<Lightning, float>("spawnDistanceFromParent");
+        void Raise() { var o = rises; rises = null; if (o == null) return; rise.SetPixelData(o.Field, 0); rise.Apply(false); mat.SetTexture("_Rise", rise); baseNow = o.Base; topNow = o.Top; seenLow = o.Low; seenHigh = o.High; seenTop = o.Tops; }
+        // the heights as the shader has them (span()), of the layer at one place
+        static Vector2 Span(int r, float low, float top) => r == 0 ? new Vector2(low, low + 5700) : r == 1 ? new Vector2(low, Mathf.Max(top, low + 3000)) : r == 5 ? new Vector2(top - 1450, top + 50) : new Vector2(-20, low + 400);
+        static readonly int INNER = Shader.PropertyToID("innerSphereRadius"), OUTER = Shader.PropertyToID("outerSphereRadius"), THICK = Shader.PropertyToID("layerHeight"), THIN = Shader.PropertyToID("invLayerHeight"), CURVE = Shader.PropertyToID("DensityCurve"), SUMS = Shader.PropertyToID("AccumulatedVerticalCoverageTexture"), PROPS = Shader.PropertyToID("cloudTypeProperties0"), WHITE = Shader.PropertyToID("multipleScatteringBrightnessArray");
+        static readonly AccessTools.FieldRef<CloudsRaymarchedVolume, Lightning> Bolts = AccessTools.FieldRefAccess<CloudsRaymarchedVolume, Lightning>("lightning"); static readonly AccessTools.FieldRef<Lightning, float> Strike = AccessTools.FieldRefAccess<Lightning, float>("spawnDistanceFromParent"); static readonly AccessTools.FieldRef<CloudsRaymarchedVolume, Texture2D> SumsOf = AccessTools.FieldRefAccess<CloudsRaymarchedVolume, Texture2D>("accumulatedVerticalCoverageTexture");
         void Place(CloudsRaymarchedVolume v, int r, Material shadow)
         {
-            if (r == 3) return; float R = (float)body.Radius; if (!asMade.TryGetValue(v, out var a)) { if (asMade.Count > 100) asMade.Clear(); asMade[v] = a = new Vector2(Inner(v) - R, Outer(v) - R); }
-            float lift = baseNow - BASE, grow = topNow / TOP, lo = a.x, hi = a.y;
-            if (r == 0) { lo += lift; hi = lo + (a.y - a.x) * Mathf.Clamp(grow, .5f, 1); }        // low clouds: shallower in cold air
-            else if (r == 1) { lo += lift; hi = Mathf.Max(a.y * grow, lo + 3000); }               // towers reach up to where the air stops rising
-            else if (r == 5) { lo += topNow - TOP; hi += topNow - TOP; }                          // high cloud lies right under that
-            else { hi += lift; var bolts = Bolts(v); if (bolts != null) Strike(bolts) = R + hi - 150; }        // rain and snow fall from the base; lightning starts there, inside the layer or EVE makes none
-            lo += R; hi += R; Inner(v) = lo; Outer(v) = hi;
-            foreach (var m in new[] { v.RaymarchedCloudMaterial, v.ReflectionProbeRaymarchedCloudMaterial, shadow }) if (m != null) { m.SetFloat(INNER, lo); m.SetFloat(OUTER, hi); m.SetFloat(THICK, hi - lo); m.SetFloat(THIN, 1 / (hi - lo)); }
+            if (r == 3) return; float R = (float)body.Radius; Vector2 z = Span(r, baseNow, topNow); if (r != 4) { z.x = Span(r, seenLow - (r == 1 ? 280 : 70), topNow).x; if (r == 5) z.x = 3400; z.y = Span(r, seenHigh + (r == 1 ? 280 : 70), seenTop + 210).y; z.x = Mathf.Floor(z.x / 200) * 200; z.y = Mathf.Ceil(z.y / 200) * 200; }
+            var bolts = Bolts(v); if (bolts != null) Strike(bolts) = R + baseNow + 250;           // inside the layer of rain, or EVE makes none
+            Inner(v) = R + z.x; Outer(v) = R + z.y; Table t = null; if (r != 4) t = Draw(v, r, z);
+            foreach (var m in new[] { v.RaymarchedCloudMaterial, v.ReflectionProbeRaymarchedCloudMaterial, shadow }) if (m != null)
+            {
+                m.SetFloat(INNER, R + z.x); m.SetFloat(OUTER, R + z.y); m.SetFloat(THICK, z.y - z.x); m.SetFloat(THIN, 1 / (z.y - z.x)); if (t == null) continue;
+                m.SetTexture(KIND, kind[r]); m.SetVector(M2, new Vector4(1, 0, 0, 0)); m.SetFloat(U2, 1); m.SetTexture(CURVE, t.Curve); m.SetTexture(SUMS, t.Sums); m.SetVectorArray(PROPS, t.Kinds); m.SetFloatArray(WHITE, t.White);
+            }
+        }
+        Table Draw(CloudsRaymarchedVolume v, int r, Vector2 z)
+        {
+            if (!tables.TryGetValue(v, out var t))
+            {
+                if (tables.Count > 20) { foreach (var x in tables.Values) { x.Curve.Release(); x.Sums.Release(); } tables.Clear(); }
+                tables[v] = t = new Table { Curve = RT("table", KINDS[r], 512, GraphicsFormat.R16G16_SFloat), Sums = RT("sums", KINDS[r], 128, GraphicsFormat.R16_SFloat) }; t.Curve.wrapModeU = t.Sums.wrapModeU = TextureWrapMode.Clamp;
+            }
+            if (t.From == Curves(v) && t.Shell == z) return t; var old = RenderTexture.active; var c = v.CloudTypes; float most = c.Max(x => x.Density); var one = c[Math.Min(MAIN_KIND[r], c.Count - 1)]; var dense = new float[12]; for (int i = 0; i < 12; i++) dense[i] = c[Math.Min(i, c.Count - 1)].Density;
+            t.Kinds = Enumerable.Repeat(new Vector4(most, 1 / one.BaseNoiseTiling, Mathf.Clamp(1 - one.NoiseEdgeHardness, 1e-10f, 1), one.CurlNoiseStrength), c.Count).ToArray(); t.White = Enumerable.Repeat(one.MultipleScatteringBrightness, c.Count).ToArray();
+            mat.SetTexture("_Curve", Curves(v)); mat.SetFloatArray("_Dense", dense); mat.SetInt("_Layer", r); mat.SetVector("_Shell", new Vector4(z.x, z.y, c.Count, most)); Pass(14, t.Curve);
+            if (t.From != Curves(v)) { mat.SetTexture("_Sums", SumsOf(v)); mat.SetVector("_Shell", new Vector4(0, 0, c.Max(x => x.MaxAltitude) - c.Min(x => x.MinAltitude), 1)); Pass(15, t.Sums); }
+            t.From = Curves(v); t.Shell = z; RenderTexture.active = old; return t;
         }
 
         // ---- drawing: one set of maps for a moment a little ahead, a slice each frame, shown when that moment has come ----------------------------------------------------------------------------------
         int stage = -1, slices; double goal, drawn = double.NaN, began, cycle; public int Sets;
         void Pass(int p, RenderTexture to, params Rect[] parts)                                     // parts in texels
         {
-            mat.SetVector("_Size", new Vector4(1f / to.width, 1f / to.height, (float)(2 * Math.PI * body.Radius / to.width))); cb.Clear(); cb.SetRenderTarget(to);
+            mat.SetVector("_Size", new Vector4(1f / to.width, 1f / to.height, (float)(2 * Math.PI * body.Radius / to.width))); cb.Clear(); int two = Array.IndexOf(map, to); two = two < 0 ? -1 : two == 4 ? 5 : two; if (two >= 0 && kind[two] != null) cb.SetRenderTarget(new RenderTargetIdentifier[] { to, kind[two] }, to.depthBuffer); else cb.SetRenderTarget(to);
             if (parts.Length == 0) cb.DrawProcedural(Matrix4x4.identity, mat, p, MeshTopology.Triangles, 3); foreach (var r in parts) { cb.EnableScissorRect(r); cb.DrawProcedural(Matrix4x4.identity, mat, p, MeshTopology.Triangles, 3); } if (parts.Length > 0) cb.DisableScissorRect(); Graphics.ExecuteCommandBuffer(cb);
         }
         static Rect Slice(RenderTexture t, int i, int of) { int a = t.height * i / of; return new Rect(0, a, t.width, t.height * (i + 1) / of - a); }
@@ -295,11 +316,11 @@ namespace MiniSystem
                 WeatherThread.Step a = null, b = null; foreach (var s in steps.OrderBy(x => x.T)) if (s.T <= goal) a = s; else { b = s; break; }
                 if (b == null && a != null && rate > 500) { b = a; a = steps.Where(x => x.T < b.T).OrderByDescending(x => x.T).FirstOrDefault(); goal = Math.Min(goal, b.T); }                                      // the simulation is behind in time warp: show the newest it has
                 if (a != null && b != null && rate < 500 && b.T - a.T > 7200) { begun = false; Debug.LogWarning(TAG + "the simulation is " + ((b.T - T) / 3600).ToString("F0") + " h ahead: started again"); goto present; }
-                if (a == null || b == null) goto present; slices = low; wa = a; wb = b; double t = goal; work = Task.Run(() => tracks.Go(a, b, t)); began = Time.realtimeSinceStartup;
+                if (a == null || b == null) goto present; slices = low; wa = a; wb = b; double t = goal, up = high; var g = new Vector3((float)Vector3d.Dot(eye, ax), (float)Vector3d.Dot(eye, ay), (float)Vector3d.Dot(eye, az)); work = Task.Run(() => { tracks.Go(a, b, t); rises = Heights(a, b, t, g, up); }); began = Time.realtimeSinceStartup;
             }
             else if (stage < 0 && work.IsCompleted)
             {
-                if (work.IsFaulted) { Debug.LogError(TAG + work.Exception); work = null; return; } work = null; Load(0, wa); Load(1, wb); stage = 0;
+                if (work.IsFaulted) { Debug.LogError(TAG + work.Exception); work = null; return; } work = null; Raise(); Load(0, wa); Load(1, wb); stage = 0;
                 Buffer(0, "_Patches", tracks.Patches, tracks.Patches.Length, 52); Buffer(1, "_Towers", tracks.Towers, tracks.TowerCount, 48); Buffer(2, "_PatchCells", tracks.PatchCells, tracks.PatchCells.Length / 2, 8); Buffer(3, "_TowerCells", tracks.TowerCells, tracks.TowerCells.Length / 2, 8); Buffer(4, "_PatchList", tracks.PatchList, tracks.PatchN, 4); Buffer(5, "_TowerList", tracks.TowerList, tracks.TowerN, 4);
                 Axis(Spin(omega, goal - T) * turn, coming.Turn); coming.T = goal; mat.SetVector("_Step", new Vector4((float)(goal - wa.T), (float)(wb.T - goal), (float)((goal - wa.T) / (wb.T - wa.T)))); mat.SetVector("_Shape", shape); mat.SetVector("_Sky", sky); mat.SetFloat("_Mood", mood); mat.SetFloat("_Shield", shield); mat.SetVector("_Look", new Vector4(cover, soft, mountains, tallness));
             }
@@ -395,12 +416,12 @@ namespace MiniSystem
         static bool Sample(CloudsRaymarchedVolume __instance, Vector3 worldPosition, ref float cloudType, bool planetRadiusCheck, ref float __result)
         {
             var me = Me; if (me == null || !me.Ready || !me.volumes.TryGetValue(__instance, out int r)) return true; var a = r < 2 ? me.clouds : me.rains; cloudType = 0; __result = 0; if (a == null || r == 3 || r == 5) return false;
-            Vector3 d = __instance.CloudRotationMatrix.MultiplyPoint(worldPosition); float m = d.magnitude; if (planetRadiusCheck && m < me.body.Radius) return false; float h = (m - Inner(__instance)) / (Outer(__instance) - Inner(__instance)); if (h > 1 || h < 0) return false;
+            Vector3 d = __instance.CloudRotationMatrix.MultiplyPoint(worldPosition); float m = d.magnitude; if (planetRadiusCheck && m < me.body.Radius) return false; var z = Span(r, me.baseNow, me.topNow); float h = (m - (float)me.body.Radius - z.x) / (z.y - z.x); if (h > 1 || h < 0) return false;
             var c = Look(a, d / m); float cov = r == 0 || r == 2 ? c.x : c.z; cloudType = r == 0 || r == 2 ? c.y : r == 1 ? c.w : 0; __result = cov * Curves(__instance).GetPixelBilinear(cloudType, h).r * __instance.CurrentTimeFadeCoverage * __instance.CurrentTimeFadeDensity; return false;
         }
 #if TUNE
         readonly Dictionary<Material, Material> painted = new Dictionary<Material, Material>();        // the painted maps, for comparison: Weather.set on=0
-        string State() { var s = steps.Count > 0 ? steps[steps.Count - 1] : null; return $"ready={Ready} sets={Sets} cycle={cycle:F2}s steps={sim.Count} stepMs={sim.StepMs:F1} broken={sim.Broken} ut={ut:F0} T={ut + shift:F0} drawn={drawn:F0} newest={s?.T:F0} rate={rate:F1} omega={omega.magnitude * body.Radius:F1}m/s layers={layers.Count(x => x.Value >= 0)} base={baseNow:F0} top={topNow:F0} bolts={AccessTools.Field(typeof(Lightning), "currentCount").GetValue(volumes.Where(x => x.Value == 2).Select(x => Bolts(x.Key)).FirstOrDefault())} bias={far[0].mipMapBias:F2} said={sim.Said} saved={sim.Saved}"; }
+        string State() { var s = steps.Count > 0 ? steps[steps.Count - 1] : null; return $"ready={Ready} sets={Sets} cycle={cycle:F2}s steps={sim.Count} stepMs={sim.StepMs:F1} broken={sim.Broken} ut={ut:F0} T={ut + shift:F0} drawn={drawn:F0} newest={s?.T:F0} rate={rate:F1} omega={omega.magnitude * body.Radius:F1}m/s layers={layers.Count(x => x.Value >= 0)} base={baseNow:F0} top={topNow:F0} seen={seenLow:F0}..{seenHigh:F0},{seenTop:F0} bolts={AccessTools.Field(typeof(Lightning), "currentCount").GetValue(volumes.Where(x => x.Value == 2).Select(x => Bolts(x.Key)).FirstOrDefault())} bias={far[0].mipMapBias:F2} said={sim.Said} saved={sim.Saved}"; }
         string Set(Dictionary<string, string> a) { float N(string k, float v) => a.TryGetValue(k, out string s) ? float.Parse(s, System.Globalization.CultureInfo.InvariantCulture) : v; cover = N("cover", cover); soft = N("softness", soft); mountains = N("mountains", mountains); tallness = N("height", tallness); levels = N("levels", levels); on = N("on", on ? 1 : 0) > 0; steady = N("steady", steady ? 1 : 0) > 0; light = new Vector4(N("shadow", light.x), N("relief", light.y), N("tall", light.z), N("veil", light.w)); white = N("white", white); shape = new Vector4(N("anvil", shape.x), N("column", shape.y), N("most", shape.z), N("wide", shape.w)); sky = new Vector4(N("fair", sky.x), N("full", sky.y), N("thin", sky.z), N("clumps", sky.w)); mood = N("groups", mood); shield = N("high", shield); drawn = double.NaN; return $"cover={cover} softness={soft} mountains={mountains} height={tallness} on={on}"; }
         // changes one of the towers' kinds of cloud while the game runs: Weather.kind of=core density=.003 baseNoiseTiling=4000 noiseEdgeHardness=.9 curve=height:value:in:out;...   what is found goes into MiniSystemWeather.cfg
         string Kind(Dictionary<string, string> a)
@@ -409,7 +430,7 @@ namespace MiniSystem
             foreach (string k in new[] { "density", "baseNoiseTiling", "noiseEdgeHardness" }) if (a.TryGetValue(k, out string s)) AccessTools.Field(typeof(CloudType), k).SetValue(t, float.Parse(s, c));
             if (a.TryGetValue("curve", out string q)) { var f = new FloatCurve(); foreach (string k in q.Split(';')) { var n = k.Split(':').Select(x => float.Parse(x, c)).ToArray(); f.Add(n[0], n[1], n[2], n[3]); } AccessTools.Field(typeof(CloudType), "coverageCurve").SetValue(t, f); }
             if (a.TryGetValue("step", out string e)) { v.RaymarchedCloudMaterial.SetFloat("baseStepSize", float.Parse(e, c)); } if (a.TryGetValue("most", out e)) v.RaymarchedCloudMaterial.SetFloat("maxStepSize", float.Parse(e, c)); if (a.TryGetValue("sky", out e)) v.RaymarchedCloudMaterial.SetFloat("skylightMultiplier", float.Parse(e, c));
-            AccessTools.Method(typeof(CloudsRaymarchedVolume), "ProcessCloudTypes").Invoke(v, null); var put = AccessTools.Method(typeof(CloudsRaymarchedVolume), "SetCloudTypesShaderParams"); foreach (var m in new[] { v.RaymarchedCloudMaterial, v.ReflectionProbeRaymarchedCloudMaterial }) if (m != null) put.Invoke(v, new object[] { m, false });
+            AccessTools.Method(typeof(CloudsRaymarchedVolume), "ProcessCloudTypes").Invoke(v, null); foreach (var x in tables.Values) x.From = null; var put = AccessTools.Method(typeof(CloudsRaymarchedVolume), "SetCloudTypesShaderParams"); foreach (var m in new[] { v.RaymarchedCloudMaterial, v.ReflectionProbeRaymarchedCloudMaterial }) if (m != null) put.Invoke(v, new object[] { m, false });
             return $"{t.TypeName} density={t.Density} tiling={t.BaseNoiseTiling}";
         }
         int timing; string timed; System.Collections.IEnumerator Timing(float seconds)         // frame times without a cap
