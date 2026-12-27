@@ -3,7 +3,13 @@
 Design, commands and traps: `CLAUDE.md`. Visual layers: `notes/visuals.md`. Our own planets: `notes/procPlanets.md`. The long history up to 2026-12-20 (every
 earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
-**Next step: the user's look at Kerbin in the live game (sea ice, woods and ice from orbit; before that: tall cliffs, woods in rain).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun; smoother canopy for woods beyond 2 to 3 km.
+**Next step: the user's look at Kerbin in the live game (dark night side, sea ice, woods and ice from orbit; before that: tall cliffs, woods in rain).** Also offered, no answer: climate features within biomes; smaller craters (5-40 m) on the Mun; a flight with and without our Parallax additions to measure their cost; smoother canopy for woods beyond 2 to 3 km.
+
+## 2026-12-26 later: Kerbin's night side glowed grey -- installed in the live game; not looked at by the user yet
+- User, with a picture: "right now the night side of kerbin looks like this in tracking station". Came with the orbit map of the section below: Parallax's shader for it adds an ore-scan picture it never declares, grey when there is no scan. Our plugin now supplies a clear one.
+- The grey also lay over the day side, so the orbit map's colours were matched anew. Cause and numbers: `notes/kerbin.md`, "From space". Pictures: `logs/kerbinGame/final3/`. Undo: copy `backups/kerbin-before-night/` over the live folder.
+- **Checked** on kscale1: tracking station and 900 km, day and night; ground after orbit; a made-up ore scan shows and goes away; colours at 158 / 176 km; `testDll.py`; no exception of ours.
+- **Not checked:** map view in flight (same material); a real ore scan.
 
 ## 2026-12-26: sea ice of our own, woods and ice from orbit -- installed in the live game; not looked at by the user yet
 - User: "can you use the canopy system for ice? also is our current ice placement even realistic? implement both, if possible. also is the canopy system currently visible from space? you could use a parallax texture for trees from space, and blend with canopy once it makes sense"
@@ -11,7 +17,7 @@ earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDO
 - **From space:** the canopy ended at 50 km. Terrain, woods and ice now last to 160 km, then a repainted orbit map in the same colours. No Parallax texture for woods from space: that was the fault there (its grass, kilometres wide).
 - How, numbers, places to look, traps: `notes/kerbin.md`, "Sea ice of our own", "From space", "Traps". Undo: copy `backups/kerbin-before-space/` over the live folder.
 - **Checked** on kscale1: near, far and from orbit; frame times; no holes at 700 m/s; ground after a trip to orbit; a landed craft through 4 reloads; no exception; `testDll.py`.
-- **Not checked:** 4K; the climb through 160 to 172 km as one motion; map view and tracking station; a craft or Kerbal in the ice (it has no colliders); the orbit map's ice under a high Sun.
+- **Not checked:** 4K; the climb through 160 to 172 km as one motion; a craft or Kerbal in the ice (it has no colliders); the orbit map's ice under a high Sun.
 
 ## 2026-12-25 last: cliffs, trees against canopy, white trees, sea ice -- installed in the live game; not looked at by the user yet
 - User: "the cliffs look unnaturally sharp ... if this is actually realistic, feel free to keep it like this"; "places where trees from the canopy and parallax still disagree"; "up north, around 60 degrees Lat, sometimes the canopy draws trees white"; "is the sea ice a parallax scatter? could we make it visible from further?"

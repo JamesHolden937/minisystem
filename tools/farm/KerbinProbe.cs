@@ -15,7 +15,8 @@
 //   KerbinProbe.wet level=1                soaks (or dries) all ground, trees and craft, as after long rain (EVE's wet surfaces); it dries slowly from there. set=scenerySmoothness value=.2 instead turns a number of its shader (terrain-, scenery-, craftSmoothness and -Diffuse)
 //   KerbinProbe.shader file=/..bundle      takes canopy and ice shaders from another build of canopy.bundle, without a restart
 //   KerbinProbe.sheets                     canopy and ice sheets drawn
-//   KerbinProbe.scaled set=_X value=1 on= off=      the numbers of the orbit map's material; sets one, or switches a keyword
+//   KerbinProbe.scaled set=_X value=1 on= off= scan=1|0 map=/path/Color.dds      the numbers of the orbit map's material; sets one, or switches a keyword
+//   KerbinProbe.map from=120 pitch=0 distance=1200 ambient=    map view or tracking station: Kerbin seen from that angle off the Sun (180 = all night)
 //   KerbinProbe.layers hide= show=         what is drawn now, by shader, with the state of terrain and ocean; hides or shows all whose name or shader contains that
 //   KerbinProbe.tilt ny=.9                 leans the normals of Kerbin's simple and flat trees that point straighter up than that
 // Built into the instance's GameData/FarmAgent/Plugins (kerbinWest.py build).
@@ -37,7 +38,7 @@ public class KerbinProbe : MonoBehaviour
         DontDestroyOnLoad(gameObject);
         var all = AppDomain.CurrentDomain.GetData("FarmAgent.commands") as Dictionary<string, Func<Dictionary<string, string>, string>>;
         if (all == null) AppDomain.CurrentDomain.SetData("FarmAgent.commands", all = new Dictionary<string, Func<Dictionary<string, string>, string>>());
-        all["KerbinProbe.aa"] = AA; all["KerbinProbe.motion"] = a => { canopy = Text(a, "canopy"); return "canopy=" + canopy; }; all["KerbinProbe.colour"] = Colour; all["KerbinProbe.trees"] = Trees; all["KerbinProbe.hop"] = Hop; all["KerbinProbe.world"] = World; all["KerbinProbe.grab"] = Grab; all["KerbinProbe.cover"] = Cover; all["KerbinProbe.regrow"] = Regrow; all["KerbinProbe.stand"] = Stand; all["KerbinProbe.far"] = Far; all["KerbinProbe.differ"] = Differ; all["KerbinProbe.wet"] = Wet; all["KerbinProbe.tilt"] = Tilt; all["KerbinProbe.shader"] = Shade; all["KerbinProbe.layers"] = Layers; all["KerbinProbe.scaled"] = Scaled; all["KerbinProbe.sheets"] = a => "canopy=" + MiniSystem.Canopy.Drawn + " ice=" + MiniSystem.IceSheets.Drawn;
+        all["KerbinProbe.aa"] = AA; all["KerbinProbe.motion"] = a => { canopy = Text(a, "canopy"); return "canopy=" + canopy; }; all["KerbinProbe.colour"] = Colour; all["KerbinProbe.trees"] = Trees; all["KerbinProbe.hop"] = Hop; all["KerbinProbe.world"] = World; all["KerbinProbe.grab"] = Grab; all["KerbinProbe.cover"] = Cover; all["KerbinProbe.regrow"] = Regrow; all["KerbinProbe.stand"] = Stand; all["KerbinProbe.far"] = Far; all["KerbinProbe.differ"] = Differ; all["KerbinProbe.wet"] = Wet; all["KerbinProbe.tilt"] = Tilt; all["KerbinProbe.shader"] = Shade; all["KerbinProbe.layers"] = Layers; all["KerbinProbe.scaled"] = Scaled; all["KerbinProbe.map"] = Map; all["KerbinProbe.sheets"] = a => "canopy=" + MiniSystem.Canopy.Drawn + " ice=" + MiniSystem.IceSheets.Drawn;
         all["KerbinProbe.planet"] = a => { var t = AppDomain.CurrentDomain.GetAssemblies().Select(x => x.GetType("MiniSystem.PlanetMotion")).First(x => x != null); t.GetField("On").SetValue(null, Num(a, "on", 1) > 0); t.GetField("Debug_").SetValue(null, Num(a, "debug", 0) > 0); return "on=" + t.GetField("On").GetValue(null); };
     }
     double height, speed, heading; bool moving; Vector3d spot;       // spot: direction from the planet's middle, in the planet's own frame
@@ -189,15 +190,25 @@ public class KerbinProbe : MonoBehaviour
         }
         return said;
     }
+    static string Map(Dictionary<string, string> a)
+    {
+        var c = PlanetariumCamera.fetch; var b = a.ContainsKey("body") ? FlightGlobals.GetBodyByName(a["body"]) : FlightGlobals.GetHomeBody(); c.SetTarget(b); var sun = (Planetarium.fetch.Sun.position - b.position);
+        // heading of the camera from the Sun: 0 = full day side, 180 = full night side
+        c.camPitch = (float)(Num(a, "pitch", 0) * Math.PI / 180); c.SetDistance((float)Num(a, "distance", 1200)); Vector3 to = ((Vector3)sun).normalized; float best = 9; double want = Math.Cos(Num(a, "from", 120) * Math.PI / 180);
+        for (int i = 0; i < 360; i++) { Vector3 d = (c.GetPivot().parent ? c.GetPivot().parent.rotation : Quaternion.identity) * (Quaternion.AngleAxis(i, Vector3.up) * Vector3.back); float e = Mathf.Abs(Vector3.Dot(d, to) - (float)want); if (e < best) { best = e; c.camHdg = i * Mathf.Deg2Rad; } }
+        if (a.ContainsKey("ambient")) { float g = (float)Num(a, "ambient", 0); RenderSettings.ambientLight = new Color(g, g, g); }
+        return "hdg=" + c.camHdg.ToString(C) + " off=" + best.ToString(C) + " ambient=" + RenderSettings.ambientLight + " " + RenderSettings.ambientMode + " " + RenderSettings.ambientIntensity.ToString(C) + " " + RenderSettings.defaultReflectionMode + " " + RenderSettings.reflectionIntensity.ToString(C) + " lights: " + string.Join(", ", UnityEngine.Object.FindObjectsOfType<Light>().Where(l => l.enabled).Select(l => l.name + " " + l.type + " " + l.intensity.ToString(C) + " mask " + l.cullingMask.ToString("X") + " " + l.color));
+    }
     static string Scaled(Dictionary<string, string> a)
     {
-        var m = FlightGlobals.currentMainBody.scaledBody.GetComponent<Renderer>().material; if (a.ContainsKey("set")) m.SetFloat(a["set"], Num(a, "value", 0)); if (a.ContainsKey("off")) m.DisableKeyword(a["off"]); if (a.ContainsKey("on")) m.EnableKeyword(a["on"]);
+        var m = (FlightGlobals.currentMainBody ?? FlightGlobals.GetHomeBody()).scaledBody.GetComponent<Renderer>().material; if (a.ContainsKey("set")) m.SetFloat(a["set"], Num(a, "value", 0)); if (a.ContainsKey("map")) { var raw = System.IO.File.ReadAllBytes(a["map"]); int hh = BitConverter.ToInt32(raw, 12), ww = BitConverter.ToInt32(raw, 16), mips = Math.Max(1, BitConverter.ToInt32(raw, 28)); var was = (Texture2D)m.GetTexture("_ColorMap"); var body2 = new byte[raw.Length - 128]; Buffer.BlockCopy(raw, 128, body2, 0, body2.Length); var t = new Texture2D(ww, hh, was.format, mips > 1) { name = a["map"], wrapMode = was.wrapMode, filterMode = was.filterMode, anisoLevel = was.anisoLevel }; t.LoadRawTextureData(body2); t.Apply(false, true); m.SetTexture("_ColorMap", t); }
+        if (a.ContainsKey("scan")) { var b = FlightGlobals.GetHomeBody(); if (Num(a, "scan", 0) > 0) { var t = new Texture2D(2, 2); for (int i = 0; i < 4; i++) t.SetPixel(i % 2, i / 2, i % 2 == 0 ? Color.clear : new Color(1, 0, 1, .8f)); t.Apply(); b.SetResourceMap(t); } else b.HideSurfaceResource(); } if (a.ContainsKey("off")) m.DisableKeyword(a["off"]); if (a.ContainsKey("on")) m.EnableKeyword(a["on"]);
         string said = m.shader.name + " [" + string.Join(" ", m.shaderKeywords) + "]"; for (int i = 0; i < m.shader.GetPropertyCount(); i++) { string n = m.shader.GetPropertyName(i); var t = m.shader.GetPropertyType(i); said += " ; " + n + "=" + (t == UnityEngine.Rendering.ShaderPropertyType.Texture ? (m.GetTexture(n) ? m.GetTexture(n).name : "none") : t == UnityEngine.Rendering.ShaderPropertyType.Color || t == UnityEngine.Rendering.ShaderPropertyType.Vector ? m.GetVector(n).ToString() : m.GetFloat(n).ToString(C)); }
         return said;
     }
     static string Layers(Dictionary<string, string> a)
     {
-        var body = FlightGlobals.currentMainBody; PQS q = body.pqsController; string hide = a.ContainsKey("hide") ? a["hide"] : "", show = a.ContainsKey("show") ? a["show"] : ""; int n = 0; var said = new List<string>();
+        var body = FlightGlobals.currentMainBody ?? FlightGlobals.GetHomeBody(); string hide = a.ContainsKey("hide") ? a["hide"] : "", show = a.ContainsKey("show") ? a["show"] : ""; int n = 0; var said = new List<string>();
         foreach (var r in Resources.FindObjectsOfTypeAll<Renderer>()) { string of = r.name + "|" + (r.sharedMaterial ? r.sharedMaterial.shader.name : ""); if (hide != "" && of.Contains(hide)) { r.forceRenderingOff = true; n++; } if (show != "" && of.Contains(show)) { r.forceRenderingOff = false; n++; } }
         foreach (var x in body.GetComponentsInChildren<PQS>(true)) said.Add(x.name + " active " + x.isActive + " alt " + x.visibleAltitude.ToString("0", C) + " opacity " + (x.surfaceMaterial && x.surfaceMaterial.HasProperty("_PlanetOpacity") ? x.surfaceMaterial.GetFloat("_PlanetOpacity").ToString(C) : "-") + " shader " + (x.surfaceMaterial ? x.surfaceMaterial.shader.name : "-"));
         foreach (var g in Resources.FindObjectsOfTypeAll<Renderer>().Where(r => r.enabled && r.isVisible && !r.forceRenderingOff).GroupBy(r => (r.sharedMaterial ? r.sharedMaterial.shader.name : "none") + " layer " + r.gameObject.layer).OrderByDescending(g => g.Count()).Take(40)) said.Add(g.Count() + " x " + g.Key + " e.g. " + g.First().name);

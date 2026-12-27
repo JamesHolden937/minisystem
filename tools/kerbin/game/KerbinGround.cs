@@ -165,12 +165,17 @@ namespace MiniSystem
         static readonly List<Vector3> verts = new List<Vector3>(); static readonly List<Vector3> normals = new List<Vector3>();
         static readonly Vector2[] uv = new Vector2[KerbinPlants.Count]; static readonly Vector3[] ups = new Vector3[KerbinPlants.Count]; static readonly float[] flip = new float[KerbinPlants.Count];
 
-        /// The map from orbit shone all over, a grey veil in which woods and grass were alike. Parallax's configs cannot set this number; it makes the material anew when it loads the map again, hence each second
+        /// Two faults of the shader that draws our map from orbit, both out of reach of Parallax's configs. It shone all over, a grey veil in which woods and grass were alike. And it adds the picture of the ore scan to every
+        /// pixel but does not declare it: without a scan it gets Unity's stand-in, grey, and the night side glowed. Each second, because Parallax makes the material anew when it loads the map again, and the game takes its scan away when it is switched off
+        static Texture2D noScan;
         void Matt()
         {
             CelestialBody b = FlightGlobals.fetch == null ? null : FlightGlobals.Bodies.Find(x => x.bodyName == "Kerbin"); Renderer r = b == null || b.scaledBody == null ? null : b.scaledBody.GetComponent<Renderer>(); Material m = r == null ? null : r.sharedMaterial;
-            if (m != null && m.shader.name == "Custom/ParallaxScaledBaked" && m.GetFloat("_SpecularIntensity") != 0) m.SetFloat("_SpecularIntensity", 0);
+            if (m == null || m.shader.name != "Custom/ParallaxScaledBaked") return; if (m.GetFloat("_SpecularIntensity") != 0) m.SetFloat("_SpecularIntensity", 0);
+            if (noScan == null) { noScan = new Texture2D(1, 1, TextureFormat.RGBA32, false) { name = "no ore scan" }; noScan.SetPixel(0, 0, Color.clear); noScan.Apply(); }
+            if (b.ResourceMap == null) m.SetTexture("_ResourceMap", noScan);
         }
+
         void Start()
         {
             DontDestroyOnLoad(this); InvokeRepeating("Matt", 1, 1);
