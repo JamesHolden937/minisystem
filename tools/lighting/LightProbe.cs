@@ -1,0 +1,85 @@
+// Test only: changes the game's lighting while it runs (lightLab.py). Commands of FarmAgent.
+// Build: M=~/kspfarm/stockref/KSP_x64_Data/Managed; csc -nologo -target:library -langversion:8 -out:$HOME/minisystem/logs/lighting/bin/LightProbe.dll -r:$M/Assembly-CSharp.dll -r:$M/UnityEngine.dll -r:$M/UnityEngine.CoreModule.dll LightProbe.cs
+//   LightProbe.profile file=/abs/x.cfg [fixed=1]   applies a TUFX profile from a file (or name=Vision, an installed one); fixed=1: exposure without adapting over time, so a paused game shows the final picture
+//   LightProbe.ambient brightness= tint=           Deferred's ambient light
+//   LightProbe.shadows on=1 distance=50000 resolution=8192 splits=.0015,.015,.15 bias= normal=     Scatterer's long-distance terrain shadows, as its own settings would at a scene's start
+//   LightProbe.hold lat= lon= height=              craft upright, that high above the ground, until height=0
+//   LightProbe.sun elevation=10 morning=1          moves time forward to when the Sun stands that high over the craft; without elevation: where it stands
+//   LightProbe.cam pitch= heading= distance= fov=  degrees, metres; heading as a compass
+//   LightProbe.state                               craft, place, Sun, cameras' HDR, shadows, profile
+using System; using System.Collections.Generic; using System.Globalization; using System.Linq; using System.Reflection; using UnityEngine;
+
+[KSPAddon(KSPAddon.Startup.Instantly, true)]
+public class LightProbe : MonoBehaviour
+{
+    const BindingFlags BF = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.FlattenHierarchy;
+    static readonly CultureInfo C = CultureInfo.InvariantCulture;
+    static string T(Dictionary<string, string> a, string k, string d = "") { string v; return a.TryGetValue(k, out v) ? v : d; }
+    static float N(Dictionary<string, string> a, string k, float d) { string v; return a.TryGetValue(k, out v) && v != "" ? float.Parse(v, C) : d; }
+    static Type Find(string n) { foreach (var x in AppDomain.CurrentDomain.GetAssemblies()) { Type t = null; try { t = x.GetType(n); } catch { } if (t != null) return t; } throw new Exception("no type " + n); }
+    static object Get(object o, Type t, string n) { for (; t != null; t = t.BaseType) { var f = t.GetField(n, BF); if (f != null) return f.GetValue(o); var p = t.GetProperty(n, BF); if (p != null) return p.GetValue(o, null); } throw new Exception("no " + n); }
+    static object Loader { get { return Get(null, Find("TUFX.TexturesUnlimitedFXLoader"), "INSTANCE"); } }
+    double lat, lon, height;
+
+    void Awake()
+    {
+        DontDestroyOnLoad(gameObject); const string key = "FarmAgent.commands";
+        var all = AppDomain.CurrentDomain.GetData(key) as Dictionary<string, Func<Dictionary<string, string>, string>>;
+        if (all == null) AppDomain.CurrentDomain.SetData(key, all = new Dictionary<string, Func<Dictionary<string, string>, string>>());
+        all["LightProbe.profile"] = Profile; all["LightProbe.shadows"] = Shadows; all["LightProbe.sun"] = Sun; all["LightProbe.state"] = a => State();
+        all["LightProbe.ambient"] = a => { Shader.SetGlobalFloat("deferredAmbientBrightness", N(a, "brightness", .9f)); Shader.SetGlobalFloat("deferredAmbientTint", N(a, "tint", .7f)); return "ambient " + Shader.GetGlobalFloat("deferredAmbientBrightness") + " " + Shader.GetGlobalFloat("deferredAmbientTint"); };
+        all["LightProbe.hold"] = a => { height = N(a, "height", 0); if (a.ContainsKey("lat")) { lat = N(a, "lat", 0); lon = N(a, "lon", 0); } return "hold " + height; };
+        all["LightProbe.cam"] = a => { var f = FlightCamera.fetch; f.setMode(FlightCamera.Modes.FREE); f.camPitch = N(a, "pitch", 5) * Mathf.Deg2Rad; f.camHdg = N(a, "heading", 0) * Mathf.Deg2Rad; f.SetDistanceImmediate(N(a, "distance", 60)); if (a.ContainsKey("fov")) f.SetFoV(N(a, "fov", 60)); return "cam"; };
+    }
+
+    void FixedUpdate()
+    {
+        if (height <= 0 || !HighLogic.LoadedSceneIsFlight) return; var v = FlightGlobals.ActiveVessel; if (v == null || v.packed) return; var b = v.mainBody;
+        double ground = Math.Max(0, b.pqsController.GetSurfaceHeight(b.GetRelSurfaceNVector(lat, lon)) - b.Radius); Vector3d at = b.GetWorldSurfacePosition(lat, lon, ground + height);
+        v.SetRotation(Quaternion.FromToRotation(v.ReferenceTransform.up, (at - b.position).normalized) * v.vesselTransform.rotation, false);
+        v.SetPosition(at, true); v.SetWorldVelocity((b.inverseRotation ? Vector3d.zero : b.getRFrmVel(at)) - Krakensbane.GetFrameVelocity());
+    }
+
+    static string Profile(Dictionary<string, string> a)
+    {
+        var o = Loader; var t = o.GetType(); object p; var kind = Find("TUFX.TUFXProfile");
+        if (a.ContainsKey("file")) { var n = ConfigNode.Load("Z:" + a["file"]).GetNode("TUFX_PROFILE"); p = Activator.CreateInstance(kind, new object[] { new UrlDir.UrlConfig(null, n) }); }
+        else { p = ((System.Collections.IDictionary)Get(o, t, "Profiles"))[T(a, "name", "Vision")]; kind.GetMethod("ReloadFromNode").Invoke(p, null); }
+        if (N(a, "fixed", 0) > 0) foreach (var s in (System.Collections.IEnumerable)Get(p, kind, "Settings")) if (s.GetType().Name == "AutoExposure") { var e = Get(s, s.GetType(), "eyeAdaptation"); var f = e.GetType().GetField("value", BF); f.SetValue(e, Enum.Parse(f.FieldType, "Fixed")); }
+        var scene = Find("TUFX.Utils").GetMethod("GetCurrentScene", BF).Invoke(null, null); t.GetMethod("ApplyProfile", BF).Invoke(o, new[] { p, scene }); return Get(p, kind, "ProfileName") + " in " + scene;
+    }
+
+    static string Shadows(Dictionary<string, string> a)
+    {
+        var t = Find("Scatterer.Scatterer"); var o = Get(null, t, "Instance"); var s = Get(o, t, "mainSettings"); var k = s.GetType(); bool on = N(a, "on", 1) > 0; var sp = T(a, "splits", ".0015,.015,.15").Split(',').Select(x => float.Parse(x, C)).ToArray(); var split = new Vector3(sp[0], sp[1], sp[2]);
+        k.GetField("terrainShadows", BF).SetValue(s, on); k.GetField("unifiedCamShadowsDistance", BF).SetValue(s, N(a, "distance", 50000)); k.GetField("unifiedCamShadowResolutionOverride", BF).SetValue(s, (int)N(a, "resolution", 8192)); k.GetField("unifiedCamShadowCascadeSplitsOverride", BF).SetValue(s, split);
+        k.GetField("unifiedCamShadowBiasOverride", BF).SetValue(s, N(a, "bias", 0)); k.GetField("unifiedCamShadowNormalBiasOverride", BF).SetValue(s, N(a, "normal", 0));
+        var tw = Find("Scatterer.TweakShadowCascades"); var cam = ((Camera)Get(o, t, "nearCamera")).gameObject; var old = cam.GetComponent(tw); if (old != null) DestroyImmediate(old);
+        t.GetMethod("SetShadows", BF).Invoke(o, null);
+        if (on) tw.GetMethod("Init").Invoke(cam.AddComponent(tw), new object[] { split });
+        else foreach (var b in FlightGlobals.Bodies) if (b.pqsController != null) b.pqsController.meshCastShadows = false;
+        return "shadows " + on + " " + QualitySettings.shadowDistance + " m, " + QualitySettings.shadowCascades + " cascades";
+    }
+
+    static double Elevation(double dt, out bool rising)
+    {
+        var v = FlightGlobals.ActiveVessel; var b = v.mainBody; Vector3d sun = (FlightGlobals.Bodies[0].position - b.position).normalized, up = (v.GetWorldPos3D() - b.position).normalized, axis = b.angularVelocity.normalized;
+        Func<double, double> at = s => { double w = b.angularVelocity.magnitude * s, c = Math.Cos(w), n = Math.Sin(w); Vector3d u = up * c + Vector3d.Cross(axis, up) * n + axis * (Vector3d.Dot(axis, up) * (1 - c)); return 90 - Math.Acos(Math.Max(-1, Math.Min(1, Vector3d.Dot(u, sun)))) * 180 / Math.PI; };
+        double e = at(dt); rising = at(dt + 20) > e; return e;
+    }
+
+    static string Sun(Dictionary<string, string> a)
+    {
+        bool r; if (!a.ContainsKey("elevation")) return "sun " + Elevation(0, out r).ToString("F1", C) + (r ? " rising" : " setting");
+        double want = N(a, "elevation", 10); bool morning = N(a, "morning", 1) > 0; double best = 1e9, when = 0, day = FlightGlobals.ActiveVessel.mainBody.rotationPeriod;
+        for (double s = 0; s < day; s += 20) { double e = Math.Abs(Elevation(s, out r) - want); if (r == morning && e < best) { best = e; when = s; } }
+        Planetarium.fetch.time = Planetarium.GetUniversalTime() + when; return "moved " + when.ToString("F0", C) + " s, off by " + best.ToString("F1", C) + " deg";
+    }
+
+    static string State()
+    {
+        var o = new List<string>(); var v = FlightGlobals.ActiveVessel; if (v != null) { bool r; o.Add(string.Format(C, "{0} {1:F4} {2:F4} alt {3:F0} radar {4:F0} {5} sun {6:F1} {7}", v.vesselName, v.latitude, v.longitude, v.altitude, v.radarAltitude, v.mainBody.bodyName, Elevation(0, out r), r ? "rising" : "setting")); }
+        o.Add("ut " + Planetarium.GetUniversalTime().ToString("F0", C)); o.Add("profile " + Get(Get(Loader, Loader.GetType(), "currentProfile"), Find("TUFX.TUFXProfile"), "ProfileName"));
+        o.Add(string.Join(", ", Camera.allCameras.OrderBy(c => c.depth).Select(c => c.name + (c.allowHDR ? " hdr " : " ldr ") + c.pixelWidth + "x" + c.pixelHeight + " " + c.actualRenderingPath).ToArray())); o.Add("shadows " + QualitySettings.shadowDistance + " x" + QualitySettings.shadowCascades); o.Add("ambient " + Shader.GetGlobalFloat("deferredAmbientBrightness")); return string.Join(" | ", o.ToArray());
+    }
+}

@@ -11,6 +11,7 @@ it and this file lean: detail goes into `notes/`, finished work into `notes/jour
 | Sizes, orbits, tilts, the user's limits, facts about TPR and Kopernicus | `notes/design.md` |
 | Clouds of other bodies, atmosphere, terrain, Parallax, effects | `notes/visuals.md` |
 | Kerbin's weather and clouds | `notes/weather.md`, "How it works now" |
+| Grading, exposure, shadows, bounce light, waves to come | `notes/lighting.md` |
 | Our own planets | `notes/procPlanets.md` (rules, which file covers what), `notes/kerbin.md`, `notes/mun.md`, `notes/worlds.md` |
 | Test copies of the game | `notes/farm.md`, skill `kspfarm` |
 | KSP in general | `~/.claude/docs/ksp.md` |

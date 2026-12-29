@@ -2,7 +2,7 @@
 
 Only the current state and what is open. Which doc covers what: `CLAUDE.md`. What was asked, done, checked and left out for each piece of work, with its undo: `notes/journal.md`.
 
-## State (2026-12-27)
+## State (2026-12-29)
 Built, **not in the live game yet**: each cloud at its own height, rough storm walls, thicker fog, SPVE's storms out, a fix for weather that stands still after loading a save (`notes/weather.md`, "Heights, fog, SPVE's storms"). Install: `MiniSystemWeather.cfg`, `Plugins/MiniSystemWeather.dll`, `PluginData/Weather/weather.{dll,bundle}`; needs the user's OK, game closed. Otherwise live copy and repo are identical.
 
 | Area | State | Detail |
@@ -11,13 +11,14 @@ Built, **not in the live game yet**: each cloud at its own height, rough storm w
 | Kerbin's ground, woods, sea ice, orbit map, space center | installed | `notes/kerbin.md` |
 | The Mun, fourth version, mesh level 12 | installed; rocks at level 12 not seen yet | `notes/mun.md` |
 | Clouds and dust of the other bodies, horizon clouds | installed | `notes/visuals.md` |
+| Lighting: three TUFX looks (Natural, Filmic, Cinematic) | tested in the live game 2026-12-29, **not installed: the user picks** | `notes/lighting.md` |
 | Orbits, sizes, delta-v page | installed, `verify.py` clean on 2026-12-22 | `notes/design.md` |
 | What each world should be | under discussion, nothing built | `notes/worlds.md` |
 
 **Undo the last install:** `backups/before-weather-shapes/{MiniSystem,saves,GpuSaver}` over the live folders. Earlier ones: named in the journal.
 
 ## Next
-The user's look at the new weather in the live game. The first start makes 8 days of weather (4 s).
+The user's pick of a look (pictures `logs/lighting/pairs.jpg`, `looks.jpg`), install as in `notes/lighting.md`; then bounce light, then waves. Also: The user's look at the new weather in the live game. The first start makes 8 days of weather (4 s).
 
 ## Open, in order
 1. **Weather, not checked:** 4K; snow against the new cover. Earth's satellite pictures to compare with (the user's idea): wvs.earthdata.nasa.gov needs the user's OK in the app's browser.

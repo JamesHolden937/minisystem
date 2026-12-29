@@ -3,6 +3,11 @@
 Moved out of `HANDOFF.md` on 2026-12-27, which holds only the current state. A new entry goes on top when its work is finished. "Not looked at by the user yet" was true when written.
 Up to 2026-12-20 (every earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
+## 2026-12-29: lighting: why it looks washed out, three looks -- tested in the live game, nothing installed
+- **Asked:** what separates the game from AAA titles, how close without overloading the card; "get started on this", alone.
+- **Done:** test tools, profiles Natural, Filmic, Cinematic. Findings, checks and what was not checked: `notes/lighting.md`.
+- **Undo:** nothing to undo; settings and save compared with `backups/before-lighting/`, identical.
+
 ## 2026-12-27 later: cloud heights, fog, SPVE's storms out -- built and seen on kscale1; not in the live game
 - **User:** "Remove spve storms, we have our own. Make sure mist is realistically thick. What about varying cloud heights, driven by temperature? Is that realistic?"; then "Isn't 17km a little high? That's well into the stratosphere on kerbin": right, Earth's numbers did not fit; now worked out from the game's own air.
 - **How, numbers, a bug found on the way (weather stood still after loading a later save):** `notes/weather.md`, "Heights, fog, SPVE's storms".
