@@ -1,7 +1,7 @@
 """Labelled comparison pictures from logs/lighting/ab: pairs.jpg (now against natural), looks.jpg (all four)."""
 import os; from PIL import Image, ImageDraw, ImageFont
 D=os.path.expanduser("~/minisystem/logs/lighting/"); F=ImageFont.truetype(next(f for f in ("/usr/share/fonts/noto/NotoSans-Bold.ttf","/usr/share/fonts/TTF/DejaVuSans-Bold.ttf","/usr/share/fonts/liberation/LiberationSans-Bold.ttf") if os.path.exists(f)),30)
-R=[("bE47","Beach under bright cloud"),("peak50","Snow"),("side12","Mountains, low Sun"),("storm","Midday storm at the pad"),("needle45","Forest"),("launch","Launch"),("space140","Orbit"),("nightpad","After sunset")]; N={"vision":"Now (Vision)","natural":"Natural","filmic":"Filmic","cinematic":"Cinematic"}
+R=[("bE47","Beach under bright cloud"),("peak50","Snow"),("side12","Mountains, low Sun"),("storm","Morning storm at the pad"),("needle45","Forest"),("launch","Launch"),("space140","Orbit"),("nightpad","After sunset")]; N={"vision":"Now (Vision)","natural":"Natural","filmic":"Filmic","cinematic":"Cinematic"}
 def make(rows,looks,w,out):
     h=w*9//16; im=Image.new("RGB",(w*len(looks)+6*(len(looks)-1),(h+6)*len(rows)))
     d=ImageDraw.Draw(im)

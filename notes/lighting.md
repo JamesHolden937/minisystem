@@ -4,7 +4,7 @@ Asked 2026-12-29: how close to a modern AAA title without overloading the card. 
 
 ## What was found
 - **The washed-out look is the grading of the TUFX profile Vision** (`JSIE-Vision/TUFX`), not missing HDR: `hdr = True` alone changes nothing at the beach. Scatterer has already pressed the scene into 0..1 (`scatteringTonemapper = 2`), Vision's ACES curve on top stops white at 222 of 255; without a curve clouds reach 251.
-- **Vision's automatic exposure never adapts:** limits 2^1 to 2^4.5 lie above every brightness this game has, so it is a fixed 0.7. Midday storm at the pad: 26 to 58 % of the picture black; after sunset all of it.
+- **Vision's automatic exposure never adapts:** limits 2^1 to 2^4.5 lie above every brightness this game has, so it is a fixed 0.7. Daytime storm (Sun about 28 degrees at the pad, 40 on the shore): 26 to 58 % of the picture black; after sunset all of it.
 - **Distant hill shadows are there already** (Kopernicus: `ShadowRangeCap` 50000, 4 cascades). Scatterer's `terrainShadows` changed under 1 % of the ground's pixels, 0.1 to 0.3 ms: left off.
 - **Deferred's `ambientBrightness`** stays at 0.9: raising it whitens beaches (`kerbin.md`), and exposure lifts shade without it.
 - Cost of Natural against Vision: +0.2 ms at the pad (13.2 and 13.1, three pairs, noise as large), 0.1 in orbit; +90 MB. No depth of field in ours.
@@ -25,6 +25,6 @@ Asked 2026-12-29: how close to a modern AAA title without overloading the card. 
 - DistantObject deletes its empty folder `AddOns/DistantObject` in saves when the game loads: harmless.
 
 ## Next
-**First: ambient light by weather** (tried by hand 2026-12-29, midday storm at the pad, Deferred's `deferredAmbientBrightness` 0.9 / 1.5 / 2.2: median 39 / 50 / 53, grass and craft readable and coloured, sky unchanged). It is one global shader number, so it costs no GPU time; a small plugin raises it under thick cloud only and leaves 0.9 in sunshine, so beaches stay as they are. Not built. To settle: level by cloud cover, beach under bright cloud, night.
+**First: ambient light by weather** (tried by hand 2026-12-29, morning storm at the pad, Sun 20 degrees, Deferred's `deferredAmbientBrightness` 0.9 / 1.5 / 2.2: median 39 / 50 / 53, grass and craft readable and coloured, sky unchanged). It is one global shader number, so it costs no GPU time; a small plugin raises it under thick cloud only and leaves 0.9 in sunshine, so beaches stay as they are. Not built. To settle: level by cloud cover, beach under bright cloud, night.
 Bounce light plugin (screen space, from Deferred's G-buffer; after the Sun's light, before haze and clouds), then waves: wind-driven sea, lasting foam, breaking surf on one beach first. Ground variation. Models: the user, later.
 - Seen on the way: it rained at the space center in every shot over some 23 days of game time. Perhaps the standing-still weather whose fix is built and not installed; not looked into.
