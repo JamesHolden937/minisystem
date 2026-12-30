@@ -8,6 +8,8 @@
 //   LightProbe.hold lat= lon= height=              craft upright, that high above the ground, until height=0
 //   LightProbe.sun elevation=10 morning=1          moves time forward to when the Sun stands that high over the craft; without elevation: where it stands
 //   LightProbe.cam pitch= heading= distance= fov=  degrees, metres; heading as a compass
+//   LightProbe.watch [on=1]                        copies the picture before any image effect and the surfaces' own colour, for:
+//   LightProbe.measure                             light in numbers (KSP's own, gamma): sky and ground of the picture, ground's own colour, the reflection probe by side (Deferred's ambient light), the Sun
 //   LightProbe.state                               craft, place, Sun, cameras' HDR, shadows, profile
 using System; using System.Collections.Generic; using System.Globalization; using System.Linq; using System.Reflection; using UnityEngine;
 
@@ -33,6 +35,7 @@ public class LightProbe : MonoBehaviour
         all["LightProbe.grab"] = a => { var n = T(a, "image", "DLSS result"); var r = Resources.FindObjectsOfTypeAll<RenderTexture>().Where(x => x.name == n && x.IsCreated()).OrderByDescending(x => x.width).FirstOrDefault(); if (r == null) throw new Exception("no " + n);
             var old = RenderTexture.active; var t = new Texture2D(r.width, r.height, TextureFormat.RGB24, false); RenderTexture.active = r; t.ReadPixels(new Rect(0, 0, r.width, r.height), 0, 0); RenderTexture.active = old; System.IO.File.WriteAllBytes("Z:" + a["file"], t.EncodeToPNG()); Destroy(t); return n + " " + r.width + "x" + r.height; };
         all["LightProbe.iva"] = a => T(a, "on", "1") == "1" ? "iva " + CameraManager.Instance.SetCameraIVA() : Out();
+        all["LightProbe.watch"] = a => Watch(N(a, "on", 1) == 1); all["LightProbe.measure"] = a => Measure();
         all["LightProbe.hold"] = a => { height = N(a, "height", 0); if (a.ContainsKey("lat")) { lat = N(a, "lat", 0); lon = N(a, "lon", 0); } return "hold " + height; };
         all["LightProbe.cam"] = a => { var f = FlightCamera.fetch; f.setMode(FlightCamera.Modes.FREE); f.camPitch = N(a, "pitch", 5) * Mathf.Deg2Rad; f.camHdg = N(a, "heading", 0) * Mathf.Deg2Rad; f.SetDistanceImmediate(N(a, "distance", 60)); if (a.ContainsKey("fov")) f.SetFoV(N(a, "fov", 60)); return "cam"; };
     }
@@ -82,6 +85,30 @@ public class LightProbe : MonoBehaviour
     }
 
     static string Out() { CameraManager.Instance.SetCameraFlight(); return "outside"; }
+    static RenderTexture seen, own; static UnityEngine.Rendering.CommandBuffer cbSeen, cbOwn; static Camera watched;
+    static string Watch(bool on)
+    {
+        if (watched != null) { watched.RemoveCommandBuffer(UnityEngine.Rendering.CameraEvent.BeforeImageEffects, cbSeen); watched.RemoveCommandBuffer(UnityEngine.Rendering.CameraEvent.AfterGBuffer, cbOwn); watched = null; }
+        if (!on) return "off"; watched = Camera.allCameras.First(c => c.name == "Camera 00");
+        seen = new RenderTexture(320, 180, 0, RenderTextureFormat.ARGBFloat); own = new RenderTexture(320, 180, 0, RenderTextureFormat.ARGBFloat); seen.Create(); own.Create();
+        cbSeen = new UnityEngine.Rendering.CommandBuffer { name = "LightProbe seen" }; cbSeen.Blit(UnityEngine.Rendering.BuiltinRenderTextureType.CameraTarget, seen);
+        cbOwn = new UnityEngine.Rendering.CommandBuffer { name = "LightProbe own" }; cbOwn.Blit(UnityEngine.Rendering.BuiltinRenderTextureType.GBuffer0, own);
+        watched.AddCommandBuffer(UnityEngine.Rendering.CameraEvent.BeforeImageEffects, cbSeen); watched.AddCommandBuffer(UnityEngine.Rendering.CameraEvent.AfterGBuffer, cbOwn); return "on";
+    }
+    static Color[] Read(RenderTexture r, int face, int mip)
+    {
+        var old = RenderTexture.active; int w = Math.Max(1, r.width >> mip), h = Math.Max(1, r.height >> mip); if (face < 0) RenderTexture.active = r; else Graphics.SetRenderTarget(r, mip, (CubemapFace)face);
+        var t = new Texture2D(w, h, TextureFormat.RGBAFloat, false, true); t.ReadPixels(new Rect(0, 0, w, h), 0, 0); t.Apply(); var c = t.GetPixels(); UnityEngine.Object.Destroy(t); RenderTexture.active = old; return c;
+    }
+    static string Mean(IEnumerable<Color> c) { var l = c.ToArray(); if (l.Length == 0) return "-"; var m = l.Select(x => .2126f * x.r + .7152f * x.g + .0722f * x.b).OrderBy(x => x).ToArray(); return string.Format(C, "{0:F3},{1:F3},{2:F3} (mid {3:F3}, 95% {4:F3})", l.Average(x => x.r), l.Average(x => x.g), l.Average(x => x.b), m[m.Length / 2], m[m.Length * 95 / 100]); }
+    static string Measure()
+    {
+        var s = new System.Text.StringBuilder(); var a = Read(seen, -1, 0); var b = Read(own, -1, 0); int n = a.Length;
+        var ground = Enumerable.Range(0, n).Where(i => b[i].r + b[i].g + b[i].b > .02f && (i % 320 < 130 || i % 320 > 190)).ToArray(); var sky = Enumerable.Range(0, n).Where(i => b[i].r + b[i].g + b[i].b <= .02f && (i % 320 < 130 || i % 320 > 190)).ToArray();
+        s.Append("sky " + Mean(sky.Select(i => a[i])) + "\nground " + Mean(ground.Select(i => a[i])) + "\nown colour " + Mean(ground.Select(i => b[i])));
+        foreach (var p in Resources.FindObjectsOfTypeAll<ReflectionProbe>().Where(x => x.isActiveAndEnabled)) { var r = p.texture as RenderTexture; if (r == null) { s.Append("\nprobe " + p.name + " no picture"); continue; } s.Append("\nprobe " + p.name + " " + r.width + " " + r.format + " hdr " + p.hdr + " intensity " + p.intensity + " mask " + p.cullingMask + " at " + p.transform.position); foreach (int f in new[] { 0, 1, 2, 3, 4, 5 }) s.Append("\n   " + (CubemapFace)f + " " + Mean(Read(r, f, 0))); }
+        var up = FlightGlobals.upAxis; s.Append("\nup " + (Vector3)up + "\nambientLight " + RenderSettings.ambientLight + " mode " + RenderSettings.ambientMode + "\nsun " + global::Sun.Instance.sunLight.intensity + " " + global::Sun.Instance.sunLight.color); return s.ToString();
+    }
     static string State()
     {
         var o = new List<string>(); var v = FlightGlobals.ActiveVessel; if (v != null) { bool r; o.Add(string.Format(C, "{0} {1:F4} {2:F4} alt {3:F0} radar {4:F0} {5} sun {6:F1} {7}", v.vesselName, v.latitude, v.longitude, v.altitude, v.radarAltitude, v.mainBody.bodyName, Elevation(0, out r), r ? "rising" : "setting")); }

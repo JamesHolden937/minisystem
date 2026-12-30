@@ -12,7 +12,7 @@ import math as m_
 def exposure(key, most, a=60, b=97): return dict(AutoExposure=dict(Filtering=f"{a},{b}", MinLuminance=round(m_.log2(key / most), 3), MaxLuminance=round(m_.log2(key), 3), KeyValue=key, EyeAdaption="Progressive", SpeedUp=2, SpeedDown=1))     # 1x in daylight, up to `most` in the dark
 CV = lambda toe, ss, sl, **k: dict(ColorGrading=dict(G, Tonemapper="Custom", ToneCurveToeStrength=toe, ToneCurveToeLength=.4, ToneCurveShoulderStrength=ss, ToneCurveShoulderLength=sl, ToneCurveShoulderAngle=.3, ToneCurveGamma=1, **k))
 LOOKS.update(
- natural=(True, dict(CV(.08, 1.0, .6, Tint=6, Saturation=8, Contrast=5, PostExposure=.32), AmbientOcclusion=dict(Intensity=.7, ThicknessModifier=1.3), **B(.35, 1.25), **exposure(.3, 3.2, 65, 97))),
+ natural=(True, dict(CV(.08, 1.0, .6, Tint=6, Saturation=8, Contrast=5, PostExposure=.32), AmbientOcclusion=dict(Intensity=.7, ThicknessModifier=1.3), **B(.35, 1.25), **exposure(.6, 3.2, 85, 98))),
  filmic=(True, dict(ColorGrading=dict(G, Tonemapper="ACES", PostExposure=.8, Tint=6, Saturation=2, Contrast=-6), AmbientOcclusion=dict(Intensity=.7, ThicknessModifier=1.3), **B(.5, 1.25), **exposure(.3, 3.2, 65, 97))),
  cinematic=(True, dict(CV(.18, 1.0, .6, Temperature=5, Tint=7, Saturation=12, Contrast=11, PostExposure=.32), AmbientOcclusion=dict(Intensity=.9, ThicknessModifier=1.4), **B(1.0, 1.15), **exposure(.3, 2.8, 65, 97), Vignette=dict(Mode="Classic", Intensity=.2, Smoothness=.45))))
 def apply(n):
