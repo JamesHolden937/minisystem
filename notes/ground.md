@@ -26,7 +26,23 @@ Asked 2026-12-30: "finish kerbin first, throughly, as a proof of concept"; bette
 ## Not in the test, open
 - In the game: its own mesh and floating origin (noise needs coordinates near the camera), D3D11, Deferred, wet ground (EVE), DLSS motion, wind, craft standing on bent ground (feet sink in or float: flatten the bumps round craft). Who draws: our material on Parallax's quads.
 - Small dark specks where bare spots are meant (30 m up); pinholes in the bent rock; rock's bumps are stretched on steep faces.
-- The other grounds: forest floor, soil, beach sand, desert sand, scree, second rock, tundra, snow. Then stones, twigs, ferns.
+- The other grounds, next section. Then stones, twigs, ferns.
+
+## Grounds Kerbin needs: 16, two made (checked against `kerbinMap.h`, `look()`, 2026-12-30) [P]
+| Ground | Where | Recipe |
+|---|---|---|
+| **meadow**, **grey rock** | grassland, highlands; steep ground | made |
+| dry grass | savanna, desert edges | meadow, more straw and soil |
+| moss and lichen | tundra, moor, near the tree line | meadow's stems and lichen |
+| leaves; needles | under oaks; under pines | meadow's pieces in other shapes |
+| soil and mud | river banks, deltas, bare spots | meadow's base, cracks |
+| red banded rock; pale limestone | badlands; chalk and shore cliffs | rock, other colours and beds |
+| scree; pebbles; stony desert | under cliffs; cold shores, river beds; flat desert | new, one for all three: heaped stones |
+| beach sand; desert sand | shores and shallow sea bed; dunes | new, one for both: ripples |
+| snow; ice | above the snow line; polar caps | new |
+
+16 are about 180 MB at 2048. The map knows dryness, wetness, snow, chalk, banks, woods; **it has no scree, pebbles or stony desert yet**. The space center's lawns have a Parallax shader of their own (`ParallaxKSCTerrain`): they must match our meadow.
+Later, with mountains of different origin (not built): dark volcanic rock.
 
 ## The test scene
 `pack.py` (pictures) and `grass.py` (Parallax's grass models), the patches by `../kerbin/game/canopy/lab/patch.py hill 2.5 -78.3` and `side 28.24 -48.95`, Parallax's grass pictures by `LAB_DO=Pics.Run PICS="BUNDLE|name.dds,.." lab.sh`.
