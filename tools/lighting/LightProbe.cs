@@ -10,6 +10,7 @@
 //   LightProbe.cam pitch= heading= distance= fov=  degrees, metres; heading as a compass
 //   LightProbe.watch [on=1]                        copies the picture before any image effect and the surfaces' own colour, for:
 //   LightProbe.measure                             light in numbers (KSP's own, gamma): sky and ground of the picture, ground's own colour, the reflection probe by side (Deferred's ambient light), the Sun
+//   LightProbe.wet [on=0|1] [file=/abs/x.png]    EVE's wet ground: its drawing off or on (disabling its component does nothing), and how wet: rain mask of each layer and the wetness map at the craft (texel by longitude + 180, latitude + 90; also mirrored)
 //   LightProbe.state                               craft, place, Sun, cameras' HDR, shadows, profile
 using System; using System.Collections.Generic; using System.Globalization; using System.Linq; using System.Reflection; using UnityEngine;
 
@@ -36,6 +37,7 @@ public class LightProbe : MonoBehaviour
             var old = RenderTexture.active; var t = new Texture2D(r.width, r.height, TextureFormat.RGB24, false); RenderTexture.active = r; t.ReadPixels(new Rect(0, 0, r.width, r.height), 0, 0); RenderTexture.active = old; System.IO.File.WriteAllBytes("Z:" + a["file"], t.EncodeToPNG()); Destroy(t); return n + " " + r.width + "x" + r.height; };
         all["LightProbe.iva"] = a => T(a, "on", "1") == "1" ? "iva " + CameraManager.Instance.SetCameraIVA() : Out();
         all["LightProbe.watch"] = a => Watch(N(a, "on", 1) == 1); all["LightProbe.measure"] = a => Measure();
+        all["LightProbe.wet"] = Wet;
         all["LightProbe.hold"] = a => { height = N(a, "height", 0); if (a.ContainsKey("lat")) { lat = N(a, "lat", 0); lon = N(a, "lon", 0); } return "hold " + height; };
         all["LightProbe.cam"] = a => { var f = FlightCamera.fetch; f.setMode(FlightCamera.Modes.FREE); f.camPitch = N(a, "pitch", 5) * Mathf.Deg2Rad; f.camHdg = N(a, "heading", 0) * Mathf.Deg2Rad; f.SetDistanceImmediate(N(a, "distance", 60)); if (a.ContainsKey("fov")) f.SetFoV(N(a, "fov", 60)); return "cam"; };
     }
@@ -94,6 +96,22 @@ public class LightProbe : MonoBehaviour
         cbSeen = new UnityEngine.Rendering.CommandBuffer { name = "LightProbe seen" }; cbSeen.Blit(UnityEngine.Rendering.BuiltinRenderTextureType.CameraTarget, seen);
         cbOwn = new UnityEngine.Rendering.CommandBuffer { name = "LightProbe own" }; cbOwn.Blit(UnityEngine.Rendering.BuiltinRenderTextureType.GBuffer0, own);
         watched.AddCommandBuffer(UnityEngine.Rendering.CameraEvent.BeforeImageEffects, cbSeen); watched.AddCommandBuffer(UnityEngine.Rendering.CameraEvent.AfterGBuffer, cbOwn); return "on";
+    }
+    static UnityEngine.Rendering.CommandBuffer cbWet; static Camera wetCam;
+    static string At(Texture t, string n, string file = "")
+    {
+        var r = t as RenderTexture; if (r == null) return "\n" + n + " none"; var c = Read(r, -1, 0); var v = FlightGlobals.ActiveVessel; int w = r.width, h = r.height, y = Mathf.Clamp((int)((v.latitude + 90) / 180 * h), 0, h - 1); var s = "\n" + n + " " + w + "x" + h + " " + r.format + " most " + c.Max(x => x.r).ToString("F3", C) + "," + c.Max(x => x.g).ToString("F3", C) + "," + c.Max(x => x.b).ToString("F3", C) + "," + c.Max(x => x.a).ToString("F3", C);
+        foreach (double u in new[] { v.longitude + 180, 180 - v.longitude, v.longitude + 90, 90 - v.longitude, v.longitude, -v.longitude, v.longitude - 90, 270 - v.longitude }) { int x = (int)((u % 360 + 360) % 360 / 360 * w) % w; var p = c[y * w + x]; s += string.Format(C, " | {0:F0}: {1:F3},{2:F3},{3:F3},{4:F3}", (u % 360 + 360) % 360, p.r, p.g, p.b, p.a); }
+        if (file != "") { var o = new Texture2D(w, h, TextureFormat.RGB24, false); o.SetPixels(c); System.IO.File.WriteAllBytes("Z:" + file, o.EncodeToPNG()); UnityEngine.Object.Destroy(o); } return s;
+    }
+    static string Wet(Dictionary<string, string> a)
+    {
+        const UnityEngine.Rendering.CameraEvent E = (UnityEngine.Rendering.CameraEvent)21; var s = "";
+        if (T(a, "on") == "0" && cbWet == null) foreach (var k in Camera.allCameras) foreach (var b in k.GetCommandBuffers(E)) if (b.name.StartsWith("EVE Wet")) { cbWet = b; wetCam = k; k.RemoveCommandBuffer(E, b); s += "off "; }
+        if (T(a, "on") == "1" && cbWet != null) { wetCam.AddCommandBuffer(E, cbWet); cbWet = null; s += "on "; }
+        var m = Get(null, Find("Atmosphere.WetSurfacesManager"), "wetSurfacesRenderingManager"); var mat = (Material)Get(m, m.GetType(), "wetEffectMaterial"); s += "craft " + Get(m, m.GetType(), "currentCraftWetLevel"); int i = 0;
+        foreach (var e in (System.Collections.IEnumerable)Get(m, m.GetType(), "registeredSurfaces")) { var val = Get(e, e.GetType(), "Value"); foreach (var x in (System.Collections.IEnumerable)Get(val, val.GetType(), "surfaces")) s += At((Texture)Get(x, x.GetType(), "accumulationTexture"), "rain " + i++, T(a, "file") == "" ? "" : T(a, "file").Replace(".png", "_rain" + i + ".png")); }
+        var h = Get(m, m.GetType(), "trackingRT"); var get = h.GetType().GetMethod("get_Item", new[] { typeof(bool), typeof(bool), typeof(int) }); s += At((Texture)get.Invoke(h, new object[] { true, false, 0 }), "wetness", T(a, "file")); return s;
     }
     static Color[] Read(RenderTexture r, int face, int mip)
     {

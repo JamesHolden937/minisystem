@@ -11,7 +11,7 @@ Asked 2026-12-29: how close to a modern AAA title without overloading the card. 
 
 ## The looks (`tools/lighting/ab.py`, `LOOKS`)
 - **Natural**: custom curve with a soft shoulder, exposure 1x in daylight up to 3.2x in the dark, light bloom. Recommended. **Filmic**: ACES, flatter. **Cinematic**: warmer, more contrast, vignette, up to 2.8x.
-- Exposure is measured on the brightest 35 to 3 % (`Filtering 65,97`): with 30 to 90 a planet against black space burns out.
+- Exposure: see "The eye" (installed still: brightest 35 to 3 %, `Filtering 65,97`; with 30 to 90 a planet against black space burns out).
 - Checked: beach under bright cloud (sand not clipped: 0.5 % of the picture white, cloud), snow, mountains, forest, storm, launch, orbit, craft against space, night, map view; live exposure gives the same picture as the paused shots.
 - Also with Natural installed: main menu, space center scene, tracking station, flight.
 - **Not checked:** inside view, other planets, docking lights, long flights. The sand's darkening (`Shown()`) was made for no tone curve; it could be given back in part.
@@ -36,9 +36,21 @@ Same views off and on; pictures in `logs/lighting/tour/` (not in git), numbers i
 - Pause and use `fixed=1`: a paused game never adapts its exposure. After a teleport set `FlightCamera.fetch.FoRlerp` to 1, or the camera looks elsewhere.
 - DistantObject deletes its empty folder `AddOns/DistantObject` in saves when the game loads: harmless.
 
-- In a copy of the game: `LIGHTLAB_KSP=~/KSP-RT LIGHTLAB_API=d3d11|d3d12`, `dx12try.sh LABEL` (start, menu, flight, driver faults), `kspCopy.sh`, `dx12bisect.sh` (without parts of the game). Views `tour_views.py`; comparisons `nl*.py` (Natural Light), `rt*.py` (KSP Ray Tracer), `tour.py`.
+- In a copy of the game: `LIGHTLAB_KSP=~/KSP-RT LIGHTLAB_API=d3d11|d3d12`, `dx12try.sh LABEL` (start, menu, flight, driver faults), `kspCopy.sh`, `dx12bisect.sh` (without parts of the game). Views `tour_views.py`; comparisons `nl*.py` (Natural Light), `rt*.py` (KSP Ray Tracer), `tour.py`; `beforeafter.py OLD.cfg NEW.cfg` (`VIEWS=".."`), `eyelive.py`, `wet.py`. A new `LightProbe.dll` reaches the copy only by `lightLab.py on` or by hand.
+
+## The eye: why storms were dark (2026-12-29, built, not installed)
+- **Cause: our own Natural profile, not missing light.** Its automatic exposure opened too late and to 3.2x at most (key .3, `Filtering 65,97`). The storm's light itself is right: the ground gets about 1/6 of sunlit ground's. Soaked ground (EVE, below) darkens it once more. The ambient-by-weather plugin planned before is dropped: it would have painted over this.
+- **Cure:** key .6, `Filtering 85,98`, and up to **6x in air, 3.2x in space**. One profile has one limit, and at 6x a lit craft on black space burns out, so `Plugins/MiniSystemLight.dll` (`tools/light/`) sets the limit by air pressure twice a second (full 6x from 0.2 atm). It recognises our look by key .6 and 85,98: change these in both places. Other looks are left alone.
+- **Measured**, exposure live, median of 255, old and new: storm 64 / 83, dusk storm 29 / 36, night pad 25 / 33, beach 179 / 179, mountains 59 / 60, orbit 120 / 127; craft on black not burnt (0.0 % white). No GPU cost.
+- Not checked: other planets, cockpit, a whole flight through the change of limit.
+
+## Tried and dropped: contact shadows, bounce light (commit 6e3212c)
+Own screen-space plugin on Deferred's G-buffer. Together they change the picture by under 1 of 255 (mountains 0.64 and 0.75, the same picture twice 0.26) for up to 1.3 ms. Deferred's reflection probe already carries the first bounce from the ground, and its occlusion darkens the corners. Seen at the pad, beach, mountains, wood in rain, orbit, night.
+
+## Wet ground: there already
+EVE's (`EVE_WET_SURFACES_CONFIG`, wet-surfaces-Kerbin): fed by our rain, fully soaked at the pad in the storm, clearly darker ground, puddles at low angles. Nothing to build. If soaked grass looks too dark: `terrain { wetDiffuse = 0.4 }` (nearer 1 = lighter).
+Disabling `WetSurfacesPerCameraRenderer` does **not** switch it off (its command buffer stays on the camera): use `LightProbe.wet on=0`.
 
 ## Next
-**First: ambient light by weather** (tried by hand 2026-12-29, morning storm at the pad, Sun 20 degrees, Deferred's `deferredAmbientBrightness` 0.9 / 1.5 / 2.2: median 39 / 50 / 53, grass and craft readable and coloured, sky unchanged). It is one global shader number, so it costs no GPU time; a small plugin raises it under thick cloud only and leaves 0.9 in sunshine, so beaches stay as they are. Not built. To settle: level by cloud cover, beach under bright cloud, night.
-Bounce light plugin (screen space, from Deferred's G-buffer; after the Sun's light, before haze and clouds), then waves: wind-driven sea, lasting foam, breaking surf on one beach first. Ground variation. Models: the user, later.
+Waves: wind-driven sea, lasting foam, breaking surf on one beach first. Ground variation. Models: the user, later.
 - Seen on the way: it rained at the space center in every shot over some 23 days of game time. Perhaps the standing-still weather whose fix is built and not installed; not looked into.

@@ -3,7 +3,8 @@
 Only the current state and what is open. Which doc covers what: `CLAUDE.md`. What was asked, done, checked and left out for each piece of work, with its undo: `notes/journal.md`.
 
 ## State (2026-12-29)
-Built, **not in the live game yet**: each cloud at its own height, rough storm walls, thicker fog, SPVE's storms out, a fix for weather that stands still after loading a save (`notes/weather.md`, "Heights, fog, SPVE's storms"). Install: `MiniSystemWeather.cfg`, `Plugins/MiniSystemWeather.dll`, `PluginData/Weather/weather.{dll,bundle}`; needs the user's OK, game closed. Otherwise live copy and repo are identical.
+Built, **not in the live game yet**: each cloud at its own height, rough storm walls, thicker fog, SPVE's storms out, a fix for weather that stands still after loading a save (`notes/weather.md`, "Heights, fog, SPVE's storms"). Install: `MiniSystemWeather.cfg`, `Plugins/MiniSystemWeather.dll`, `PluginData/Weather/weather.{dll,bundle}`; needs the user's OK, game closed. 
+Also built, **not in the live game yet** (asked the user 2026-12-29): the eye that opens in storms and at night: `MiniSystem-Natural.cfg` and `Plugins/MiniSystemLight.dll` (`notes/lighting.md`, "The eye"). Independent of the weather build: install only what the user agreed to. Otherwise live copy and repo are identical.
 
 | Area | State | Detail |
 |---|---|---|
@@ -20,7 +21,7 @@ Built, **not in the live game yet**: each cloud at its own height, rough storm w
 
 ## Next
 **To ask:** may `~/KSP-RT` and `~/.local/share/ksp-prefix-rt` (test copy) be deleted. The user's look at Natural Light in the live game.
-Lighting, offered: ambient light by weather (`notes/lighting.md`, Next), then bounce light, then waves. Also: The user's look at the new weather in the live game. The first start makes 8 days of weather (4 s).
+Lighting: install the eye if the user agrees; then waves. Contact shadows and bounce light are tried and dropped. Also: the user's look at the new weather in the live game. The first start makes 8 days of weather (4 s).
 
 ## Open, in order
 1. **Weather, not checked:** 4K; snow against the new cover. Earth's satellite pictures to compare with (the user's idea): wvs.earthdata.nasa.gov needs the user's OK in the app's browser.

@@ -3,6 +3,12 @@
 Moved out of `HANDOFF.md` on 2026-12-27, which holds only the current state. A new entry goes on top when its work is finished. "Not looked at by the user yet" was true when written.
 Up to 2026-12-20 (every earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
+## 2026-12-29 evening: more lighting: the eye in storms; contact shadows and bounce light dropped
+- **Asked:** "Do what you can, but solve the problem at the source when possible" (storm light, bounce light, contact shadows, wet ground).
+- **Done:** dark storms traced to our own exposure limits and cured there; the other three tested. Numbers, what was not checked: `notes/lighting.md`, "The eye" and the two sections after it.
+- **Not installed:** waits for the user's yes.
+- **Wrong on the way:** a missing ambient light, then an eye that never adapts, were blamed first; wet ground looked dead because the test did not really switch it off; `eye.py` imported with arguments runs itself and leaves the craft in orbit.
+
 ## 2026-12-29 later: three lighting mods tried in a copy of the game; Natural Light installed
 - **Asked:** look up Natural Light; test the ray tracing mods.
 - **Found:** Natural Light works and lights the nights, nearly free; KSP Ray Tracer runs but looks worse and costs fps; KSPRaytracing cannot run on Retooled. Table, conditions, what was not checked: `notes/lighting.md`, "Lighting mods tried".
