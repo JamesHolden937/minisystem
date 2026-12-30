@@ -1,6 +1,6 @@
 # Lighting: the picture's grading (TUFX), shadows, ambient light
 
-Asked 2026-12-29: how close to a modern AAA title without overloading the card. Three finished looks in `tools/lighting/profiles/`; **none installed, the user picks**. Tested in the live game at 4K (Heavy Shuttle), then everything taken out again.
+Asked 2026-12-29: how close to a modern AAA title without overloading the card. Three finished looks in `tools/lighting/profiles/`; **Natural picked by the user and installed 2026-12-29**. Tested in the live game at 4K (Heavy Shuttle).
 
 ## What was found
 - **The washed-out look is the grading of the TUFX profile Vision** (`JSIE-Vision/TUFX`), not missing HDR: `hdr = True` alone changes nothing at the beach. Scatterer has already pressed the scene into 0..1 (`scatteringTonemapper = 2`), Vision's ACES curve on top stops white at 222 of 255; without a curve clouds reach 251.
@@ -13,10 +13,11 @@ Asked 2026-12-29: how close to a modern AAA title without overloading the card. 
 - **Natural**: custom curve with a soft shoulder, exposure 1x in daylight up to 3.2x in the dark, light bloom. Recommended. **Filmic**: ACES, flatter. **Cinematic**: warmer, more contrast, vignette, up to 2.8x.
 - Exposure is measured on the brightest 35 to 3 % (`Filtering 65,97`): with 30 to 90 a planet against black space burns out.
 - Checked: beach under bright cloud (sand not clipped: 0.5 % of the picture white, cloud), snow, mountains, forest, storm, launch, orbit, craft against space, night, map view; live exposure gives the same picture as the paused shots.
-- **Not checked:** inside view, space center scene, tracking station, other planets, docking lights, long flights. The sand's darkening (`Shown()`) was made for no tone curve; it could be given back in part.
+- Also with Natural installed: main menu, space center scene, tracking station, flight.
+- **Not checked:** inside view, other planets, docking lights, long flights. The sand's darkening (`Shown()`) was made for no tone curve; it could be given back in part.
 
-## Install (user's OK, game closed)
-Copy the chosen cfg into `GameData/MiniSystem/`, then put its name (`MiniSystem-Natural`) into `GameData/TUFX/TUFX.cfg` and into the `TUFXGameSettings` of the save's `persistent.sfs` and `quicksave.sfs`; the editor keeps its own. Undo: `backups/before-lighting/`.
+## Installed
+`GameData/MiniSystem/MiniSystem-Natural.cfg` (copy of the profile), named in `GameData/TUFX/TUFX.cfg` and in `TUFXGameSettings` of `saves/default` (persistent and quicksave; these files have CRLF line ends, keep them). The editor keeps `Default-Editor`. Undo: `backups/before-natural/` (`saves-default` only if not played since; else set the names back to `Vision`).
 
 ## Test tools (`tools/lighting/`)
 `lightLab.py on`, `boot`, `start.py` (throwaway save, shuttle on the pad), `run.sh OUT "VIEW:SUN[:pitch=..]" LOOK..`, `padScenes.py`, `report.py`, `lightLab.py off` (stops the game, compares GameData with the backup). `LightProbe.cs`: build line in `LightProbe.cs`'s head.
@@ -24,5 +25,6 @@ Copy the chosen cfg into `GameData/MiniSystem/`, then put its name (`MiniSystem-
 - DistantObject deletes its empty folder `AddOns/DistantObject` in saves when the game loads: harmless.
 
 ## Next
+**First: ambient light by weather** (tried by hand 2026-12-29, midday storm at the pad, Deferred's `deferredAmbientBrightness` 0.9 / 1.5 / 2.2: median 39 / 50 / 53, grass and craft readable and coloured, sky unchanged). It is one global shader number, so it costs no GPU time; a small plugin raises it under thick cloud only and leaves 0.9 in sunshine, so beaches stay as they are. Not built. To settle: level by cloud cover, beach under bright cloud, night.
 Bounce light plugin (screen space, from Deferred's G-buffer; after the Sun's light, before haze and clouds), then waves: wind-driven sea, lasting foam, breaking surf on one beach first. Ground variation. Models: the user, later.
 - Seen on the way: it rained at the space center in every shot over some 23 days of game time. Perhaps the standing-still weather whose fix is built and not installed; not looked into.

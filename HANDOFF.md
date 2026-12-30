@@ -11,14 +11,14 @@ Built, **not in the live game yet**: each cloud at its own height, rough storm w
 | Kerbin's ground, woods, sea ice, orbit map, space center | installed | `notes/kerbin.md` |
 | The Mun, fourth version, mesh level 12 | installed; rocks at level 12 not seen yet | `notes/mun.md` |
 | Clouds and dust of the other bodies, horizon clouds | installed | `notes/visuals.md` |
-| Lighting: three TUFX looks (Natural, Filmic, Cinematic) | tested in the live game 2026-12-29, **not installed: the user picks** | `notes/lighting.md` |
+| Lighting: TUFX look Natural | installed 2026-12-29, the user's pick | `notes/lighting.md` |
 | Orbits, sizes, delta-v page | installed, `verify.py` clean on 2026-12-22 | `notes/design.md` |
 | What each world should be | under discussion, nothing built | `notes/worlds.md` |
 
-**Undo the last install:** `backups/before-weather-shapes/{MiniSystem,saves,GpuSaver}` over the live folders. Earlier ones: named in the journal.
+**Undo the last install (Natural):** `notes/lighting.md`, Installed. **The one before:** `backups/before-weather-shapes/{MiniSystem,saves,GpuSaver}` over the live folders. Earlier ones: named in the journal.
 
 ## Next
-The user's pick of a look (pictures `logs/lighting/pairs.jpg`, `looks.jpg`), install as in `notes/lighting.md`; then bounce light, then waves. Also: The user's look at the new weather in the live game. The first start makes 8 days of weather (4 s).
+Lighting, offered: ambient light by weather (`notes/lighting.md`, Next), then bounce light, then waves. Also: The user's look at the new weather in the live game. The first start makes 8 days of weather (4 s).
 
 ## Open, in order
 1. **Weather, not checked:** 4K; snow against the new cover. Earth's satellite pictures to compare with (the user's idea): wvs.earthdata.nasa.gov needs the user's OK in the app's browser.
