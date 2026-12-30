@@ -1,6 +1,8 @@
 // Test only: changes the game's lighting while it runs (lightLab.py). Commands of FarmAgent.
-// Build: M=~/kspfarm/stockref/KSP_x64_Data/Managed; csc -nologo -target:library -langversion:8 -out:$HOME/minisystem/logs/lighting/bin/LightProbe.dll -r:$M/Assembly-CSharp.dll -r:$M/UnityEngine.dll -r:$M/UnityEngine.CoreModule.dll LightProbe.cs
+// Build: M=~/kspfarm/stockref/KSP_x64_Data/Managed; csc -nologo -target:library -langversion:8 -out:$HOME/minisystem/logs/lighting/bin/LightProbe.dll -r:$M/Assembly-CSharp.dll -r:$M/UnityEngine.dll -r:$M/UnityEngine.CoreModule.dll -r:$M/UnityEngine.ImageConversionModule.dll LightProbe.cs
 //   LightProbe.profile file=/abs/x.cfg [fixed=1]   applies a TUFX profile from a file (or name=Vision, an installed one); fixed=1: exposure without adapting over time, so a paused game shows the final picture
+//   LightProbe.grab file= [image=DLSS result]       saves an internal image as PNG (screenshots are black on DirectX 12)
+//   LightProbe.iva [on=1]                         cockpit view, or back out
 //   LightProbe.ambient brightness= tint=           Deferred's ambient light
 //   LightProbe.shadows on=1 distance=50000 resolution=8192 splits=.0015,.015,.15 bias= normal=     Scatterer's long-distance terrain shadows, as its own settings would at a scene's start
 //   LightProbe.hold lat= lon= height=              craft upright, that high above the ground, until height=0
@@ -28,6 +30,9 @@ public class LightProbe : MonoBehaviour
         if (all == null) AppDomain.CurrentDomain.SetData(key, all = new Dictionary<string, Func<Dictionary<string, string>, string>>());
         all["LightProbe.profile"] = Profile; all["LightProbe.shadows"] = Shadows; all["LightProbe.sun"] = Sun; all["LightProbe.state"] = a => State();
         all["LightProbe.ambient"] = a => { Shader.SetGlobalFloat("deferredAmbientBrightness", N(a, "brightness", .9f)); Shader.SetGlobalFloat("deferredAmbientTint", N(a, "tint", .7f)); return "ambient " + Shader.GetGlobalFloat("deferredAmbientBrightness") + " " + Shader.GetGlobalFloat("deferredAmbientTint"); };
+        all["LightProbe.grab"] = a => { var n = T(a, "image", "DLSS result"); var r = Resources.FindObjectsOfTypeAll<RenderTexture>().Where(x => x.name == n && x.IsCreated()).OrderByDescending(x => x.width).FirstOrDefault(); if (r == null) throw new Exception("no " + n);
+            var old = RenderTexture.active; var t = new Texture2D(r.width, r.height, TextureFormat.RGB24, false); RenderTexture.active = r; t.ReadPixels(new Rect(0, 0, r.width, r.height), 0, 0); RenderTexture.active = old; System.IO.File.WriteAllBytes("Z:" + a["file"], t.EncodeToPNG()); Destroy(t); return n + " " + r.width + "x" + r.height; };
+        all["LightProbe.iva"] = a => T(a, "on", "1") == "1" ? "iva " + CameraManager.Instance.SetCameraIVA() : Out();
         all["LightProbe.hold"] = a => { height = N(a, "height", 0); if (a.ContainsKey("lat")) { lat = N(a, "lat", 0); lon = N(a, "lon", 0); } return "hold " + height; };
         all["LightProbe.cam"] = a => { var f = FlightCamera.fetch; f.setMode(FlightCamera.Modes.FREE); f.camPitch = N(a, "pitch", 5) * Mathf.Deg2Rad; f.camHdg = N(a, "heading", 0) * Mathf.Deg2Rad; f.SetDistanceImmediate(N(a, "distance", 60)); if (a.ContainsKey("fov")) f.SetFoV(N(a, "fov", 60)); return "cam"; };
     }
@@ -76,6 +81,7 @@ public class LightProbe : MonoBehaviour
         Planetarium.fetch.time = Planetarium.GetUniversalTime() + when; return "moved " + when.ToString("F0", C) + " s, off by " + best.ToString("F1", C) + " deg";
     }
 
+    static string Out() { CameraManager.Instance.SetCameraFlight(); return "outside"; }
     static string State()
     {
         var o = new List<string>(); var v = FlightGlobals.ActiveVessel; if (v != null) { bool r; o.Add(string.Format(C, "{0} {1:F4} {2:F4} alt {3:F0} radar {4:F0} {5} sun {6:F1} {7}", v.vesselName, v.latitude, v.longitude, v.altitude, v.radarAltitude, v.mainBody.bodyName, Elevation(0, out r), r ? "rising" : "setting")); }

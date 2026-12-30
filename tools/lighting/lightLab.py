@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Lighting tests in the LIVE game (4K does not fit the farm). Only with the user's OK; everything it puts in comes out again with `off`.
+With LIGHTLAB_KSP=DIR it works on that copy of the game instead (started by kspCopy.sh; LIGHTLAB_API=d3d11|d3d12).
   lightLab.py on | off            test plugins and the throwaway save LightLab into the live game, or out again (off also stops the game and compares GameData with backups/before-lighting)
   lightLab.py boot | stop         start the game as the job `lightlab` (killed after 4 h at the latest), wait for the main menu
   lightLab.py do VERB k=v ..      a FarmAgent command: do call name=LightProbe.state
   lightLab.py shot OUT.png        4K picture, without the interface
   lightLab.py cost LABEL          fps, GPU ms a frame, graphics memory over 4 s; appended to logs/lighting/cost.txt"""
 import os, re, shutil, signal, subprocess, sys, time
-H = os.path.expanduser("~"); K, LAB = H + "/KSP-Retooled", H + "/minisystem/logs/lighting"; F = K + "/FarmAgent"; GD = K + "/GameData"; SAVE = K + "/saves/LightLab"; n = 0
+H = os.path.expanduser("~"); K, LAB = os.environ.get("LIGHTLAB_KSP", H + "/KSP-Retooled"), H + "/minisystem/logs/lighting"; COPY = "LIGHTLAB_KSP" in os.environ; F = K + "/FarmAgent"; GD = K + "/GameData"; SAVE = K + "/saves/LightLab"; n = 0
 
 
 def do(verb, to=150, **a):
@@ -26,7 +27,7 @@ def do(verb, to=150, **a):
 call = lambda name, **a: do("call", name=name, **a)
 light = lambda name, **a: call("LightProbe." + name, **a)
 put = lambda path, value: call("GpuProbe.set", path=path, value=value)
-def procs(): return subprocess.run(["pgrepf", "KSP-Retooled.KSP_x64"], capture_output=True, text=True).stdout.split()
+def procs(): return subprocess.run(["pgrepf", os.path.basename(K) + ".KSP_x64"], capture_output=True, text=True).stdout.split()
 def status(): return open(F + "/status").read() if os.path.exists(F + "/status") else ""
 
 
@@ -44,20 +45,22 @@ def stop():
 def off():
     stop()
     for d in (GD + "/FarmAgent", GD + "/GpuProbe", F, SAVE): shutil.rmtree(d, ignore_errors=True)
-    print(subprocess.run(["md5sum", "-c", "--quiet", H + "/minisystem/backups/before-lighting/gamedata.md5"], cwd=K, capture_output=True, text=True).stdout or "GameData as before")
+    if not COPY: print(subprocess.run(["md5sum", "-c", "--quiet", H + "/minisystem/backups/before-lighting/gamedata.md5"], cwd=K, capture_output=True, text=True).stdout or "GameData as before")
 
 
 def boot():
     if procs(): raise SystemExit("the game is running")
     shutil.rmtree(F, ignore_errors=True); os.makedirs(F); t = time.time()
-    print(subprocess.run(["detachjob", "start", "lightlab", "--", "env", "KSP_NO_UPDATE=1", "timeout", "4h", H + "/.local/bin/ksp"], capture_output=True, text=True, cwd=K).stdout.splitlines()[:1])
+    print(subprocess.run(["detachjob", "start", "lightlab", "--", "env", "KSP_NO_UPDATE=1", "timeout", "4h", (H + "/minisystem/tools/lighting/kspCopy.sh") if COPY else H + "/.local/bin/ksp"], capture_output=True, text=True, cwd=K).stdout.splitlines()[:1])
     while "scene=MAINMENU" not in status():
         if time.time() - t > 300: stop(); raise SystemExit("no main menu after 300 s")
         time.sleep(.5)
     print(f"main menu after {time.time() - t:.0f} s")
 
 
-def shot(out): f = os.path.basename(out); do("screenshot", name=f); os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True); shutil.move(f"{F}/shots/{f}", out)
+def shot(out):
+    if os.environ.get("LIGHTLAB_API") == "d3d12": light("grab", file=os.path.abspath(out)); return
+    f = os.path.basename(out); do("screenshot", name=f); os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True); shutil.move(f"{F}/shots/{f}", out)
 
 
 def cost(label, secs=4):

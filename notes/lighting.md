@@ -19,10 +19,23 @@ Asked 2026-12-29: how close to a modern AAA title without overloading the card. 
 ## Installed
 `GameData/MiniSystem/MiniSystem-Natural.cfg` (copy of the profile), named in `GameData/TUFX/TUFX.cfg` and in `TUFXGameSettings` of `saves/default` (persistent and quicksave; these files have CRLF line ends, keep them). The editor keeps `Default-Editor`. Undo: `backups/before-natural/` (`saves-default` only if not played since; else set the names back to `Vision`).
 
+## Lighting mods tried (2026-12-29, copy `~/KSP-RT`, not the live game)
+Same views off and on; pictures in `logs/lighting/tour/` (not in git), numbers in `logs/lighting/cost.txt`.
+| Mod | Result | Cost |
+|---|---|---|
+| **Natural Light 0.15.0 + Keystone 0.15.0** (IshiakiZ, CC BY 4.0), DX11 | **Works, worth having.** Night: floodlights on the pad, runway lamps, light from windows, red lamps, engines light the rain. Day, orbit, VAB: hardly any change; does not lift the dark storm. | 0 to 0.4 ms, no memory to speak of |
+| KSP Ray Tracer 0.90 (matanegros446, MIT), DX12 | Runs, **looks worse here**: day flat and washed out, night nearly black, coloured specks and a yellow craft in the rainy wood. In the storm the craft's shaded side does get better light. Its settings (reflections, range, planet, shadows, sky strength) and its own camera look don't cure it. | fps down about 12 to 28 %, +0.1 to 0.4 GB |
+| KSPRaytracing 0.1.0 (qkuenlin), DX11 | **Cannot run on Retooled**: needs Unity 2019's `Experimental.Rendering.RayTracingShader`; the TypeLoadException also breaks MechJeb and kRPC. | - |
+
+- **Natural Light, if installed:** PlanetShine out (both set the ambient light); film look off (`NaturalLight.Daylight.Filmed`), or it grades on top of our Natural (whitish storm, strong glow). Keystone asks GitHub for new versions daily; reports only on consent: leave them off. Its storm dimming needs a weather provider (`Keystone.Weather.Provider`); ours is none. Not checked: kerbals outside, other bodies, the runway close up, a long session, DistantObject and TextureReplacer beside it.
+- **DirectX 12 under Proton:** hangs at random in the main menu (Xid 13) without any new mod; none seen since `VKD3D_DISABLE_EXTENSIONS=VK_EXT_descriptor_buffer` (`kspCopy.sh` sets it). Same GPU time as DX11, fewer fps (CPU). Screenshots are black there: `LightProbe.grab` saves DLSS's image. Whether the screen itself shows the picture was not seen.
+
 ## Test tools (`tools/lighting/`)
 `lightLab.py on`, `boot`, `start.py` (throwaway save, shuttle on the pad), `run.sh OUT "VIEW:SUN[:pitch=..]" LOOK..`, `padScenes.py`, `report.py`, `lightLab.py off` (stops the game, compares GameData with the backup). `LightProbe.cs`: build line in `LightProbe.cs`'s head.
 - Pause and use `fixed=1`: a paused game never adapts its exposure. After a teleport set `FlightCamera.fetch.FoRlerp` to 1, or the camera looks elsewhere.
 - DistantObject deletes its empty folder `AddOns/DistantObject` in saves when the game loads: harmless.
+
+- In a copy of the game: `LIGHTLAB_KSP=~/KSP-RT LIGHTLAB_API=d3d11|d3d12`, `dx12try.sh LABEL` (start, menu, flight, driver faults), `kspCopy.sh`, `dx12bisect.sh` (without parts of the game). Views `tour_views.py`; comparisons `nl*.py` (Natural Light), `rt*.py` (KSP Ray Tracer), `tour.py`.
 
 ## Next
 **First: ambient light by weather** (tried by hand 2026-12-29, morning storm at the pad, Sun 20 degrees, Deferred's `deferredAmbientBrightness` 0.9 / 1.5 / 2.2: median 39 / 50 / 53, grass and craft readable and coloured, sky unchanged). It is one global shader number, so it costs no GPU time; a small plugin raises it under thick cloud only and leaves 0.9 in sunshine, so beaches stay as they are. Not built. To settle: level by cloud cover, beach under bright cloud, night.

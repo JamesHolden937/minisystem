@@ -3,6 +3,12 @@
 Moved out of `HANDOFF.md` on 2026-12-27, which holds only the current state. A new entry goes on top when its work is finished. "Not looked at by the user yet" was true when written.
 Up to 2026-12-20 (every earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
+## 2026-12-29 later: three lighting mods tried in a copy of the game -- nothing installed
+- **Asked:** look up Natural Light; test the ray tracing mods.
+- **Found:** Natural Light works and lights the nights, nearly free; KSP Ray Tracer runs but looks worse and costs fps; KSPRaytracing cannot run on Retooled. Table, conditions, what was not checked: `notes/lighting.md`, "Lighting mods tried".
+- **Wrong on the way:** GpuSaver with DLSS was blamed for the DirectX 12 hangs; it is the driver extension named there.
+- **Left behind:** `~/KSP-RT`, `~/.local/share/ksp-prefix-rt` (test copy; delete when the user says so).
+
 ## 2026-12-29: lighting: why it looks washed out, three looks, Natural installed
 - **Asked:** what separates the game from AAA titles, how close without overloading the card; "get started on this", alone.
 - **Done:** test tools, profiles Natural, Filmic, Cinematic. Findings, checks and what was not checked: `notes/lighting.md`.

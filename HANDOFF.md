@@ -18,6 +18,7 @@ Built, **not in the live game yet**: each cloud at its own height, rough storm w
 **Undo the last install (Natural):** `notes/lighting.md`, Installed. **The one before:** `backups/before-weather-shapes/{MiniSystem,saves,GpuSaver}` over the live folders. Earlier ones: named in the journal.
 
 ## Next
+**Asked, waiting for the answer:** Natural Light + Keystone into the live game (PlanetShine out, film look off, reports off; conditions in `notes/lighting.md`, "Lighting mods tried"); after that, may `~/KSP-RT` and `~/.local/share/ksp-prefix-rt` be deleted.
 Lighting, offered: ambient light by weather (`notes/lighting.md`, Next), then bounce light, then waves. Also: The user's look at the new weather in the live game. The first start makes 8 days of weather (4 s).
 
 ## Open, in order
