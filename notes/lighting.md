@@ -19,7 +19,7 @@ Asked 2026-12-29: how close to a modern AAA title without overloading the card. 
 ## Installed
 `GameData/MiniSystem/MiniSystem-Natural.cfg` (copy of the profile), named in `GameData/TUFX/TUFX.cfg` and in `TUFXGameSettings` of `saves/default` (persistent and quicksave; these files have CRLF line ends, keep them). The editor keeps `Default-Editor`. Undo: `backups/before-natural/` (`saves-default` only if not played since; else set the names back to `Vision`).
 
-## Lighting mods tried (2026-12-29, copy `~/KSP-RT`, not the live game)
+## Lighting mods tried (2026-12-29, copy `~/KSP-RT`)
 Same views off and on; pictures in `logs/lighting/tour/` (not in git), numbers in `logs/lighting/cost.txt`.
 | Mod | Result | Cost |
 |---|---|---|
@@ -27,7 +27,8 @@ Same views off and on; pictures in `logs/lighting/tour/` (not in git), numbers i
 | KSP Ray Tracer 0.90 (matanegros446, MIT), DX12 | Runs, **looks worse here**: day flat and washed out, night nearly black, coloured specks and a yellow craft in the rainy wood. In the storm the craft's shaded side does get better light. Its settings (reflections, range, planet, shadows, sky strength) and its own camera look don't cure it. | fps down about 12 to 28 %, +0.1 to 0.4 GB |
 | KSPRaytracing 0.1.0 (qkuenlin), DX11 | **Cannot run on Retooled**: needs Unity 2019's `Experimental.Rendering.RayTracingShader`; the TypeLoadException also breaks MechJeb and kRPC. | - |
 
-- **Natural Light, if installed:** PlanetShine out (both set the ambient light); film look off (`NaturalLight.Daylight.Filmed`), or it grades on top of our Natural (whitish storm, strong glow). Keystone asks GitHub for new versions daily; reports only on consent: leave them off. Its storm dimming needs a weather provider (`Keystone.Weather.Provider`); ours is none. Not checked: kerbals outside, other bodies, the runway close up, a long session, DistantObject and TextureReplacer beside it.
+- **Installed 2026-12-29** (the user's yes): `NaturalLight` and `Keystone` 0.15.0 in the live GameData, PlanetShine out. Settings in `Keystone/PluginData/{NaturalLight,Keystone}.cfg`: `film = False`, `reports = no`; the rest as shipped. The same files were started in the copy first; the live game itself has not been started since. CKAN still lists PlanetShine as installed and may put it back. **Undo:** delete both folders, copy `backups/before-natural-light/PlanetShine` back to GameData (`saves-default` beside it).
+- **Why so:** PlanetShine out (both set the ambient light); film look off (`NaturalLight.Daylight.Filmed`), or it grades on top of our Natural (whitish storm, strong glow). Keystone asks GitHub for new versions about once a day while its window (Alt+K) is open (`online`); reports only on consent. Its storm dimming needs a weather provider (`Keystone.Weather.Provider`); ours is none. Not checked: kerbals outside, other bodies, the runway close up, a long session, DistantObject and TextureReplacer beside it.
 - **DirectX 12 under Proton:** hangs at random in the main menu (Xid 13) without any new mod; none seen since `VKD3D_DISABLE_EXTENSIONS=VK_EXT_descriptor_buffer` (`kspCopy.sh` sets it). Same GPU time as DX11, fewer fps (CPU). Screenshots are black there: `LightProbe.grab` saves DLSS's image. Whether the screen itself shows the picture was not seen.
 
 ## Test tools (`tools/lighting/`)

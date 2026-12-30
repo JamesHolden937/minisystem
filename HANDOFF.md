@@ -12,13 +12,14 @@ Built, **not in the live game yet**: each cloud at its own height, rough storm w
 | The Mun, fourth version, mesh level 12 | installed; rocks at level 12 not seen yet | `notes/mun.md` |
 | Clouds and dust of the other bodies, horizon clouds | installed | `notes/visuals.md` |
 | Lighting: TUFX look Natural | installed 2026-12-29, the user's pick | `notes/lighting.md` |
+| Natural Light + Keystone, PlanetShine out | installed 2026-12-29, live game not started since | `notes/lighting.md` |
 | Orbits, sizes, delta-v page | installed, `verify.py` clean on 2026-12-22 | `notes/design.md` |
 | What each world should be | under discussion, nothing built | `notes/worlds.md` |
 
-**Undo the last install (Natural):** `notes/lighting.md`, Installed. **The one before:** `backups/before-weather-shapes/{MiniSystem,saves,GpuSaver}` over the live folders. Earlier ones: named in the journal.
+**Undo the last install (Natural Light):** `notes/lighting.md`, Lighting mods tried. **The one before (Natural):** same file, Installed. **Before that:** `backups/before-weather-shapes/{MiniSystem,saves,GpuSaver}` over the live folders. Earlier ones: named in the journal.
 
 ## Next
-**Asked, waiting for the answer:** Natural Light + Keystone into the live game (PlanetShine out, film look off, reports off; conditions in `notes/lighting.md`, "Lighting mods tried"); after that, may `~/KSP-RT` and `~/.local/share/ksp-prefix-rt` be deleted.
+**To ask:** may `~/KSP-RT` and `~/.local/share/ksp-prefix-rt` (test copy) be deleted. The user's look at Natural Light in the live game.
 Lighting, offered: ambient light by weather (`notes/lighting.md`, Next), then bounce light, then waves. Also: The user's look at the new weather in the live game. The first start makes 8 days of weather (4 s).
 
 ## Open, in order
