@@ -112,11 +112,18 @@ Shader "MiniSystem/Weather"
     // Cover has the tones of the painted maps (theirs and ours have the same): half the sky under .23, a tenth over .8, and those where the simulation has the middle of a storm or front. The simulation gives a rank; rank and pattern
     // are both turned into normal numbers, added so that the sum is one again, and read off the painted maps' own distribution. In thick cloud the simulation draws the shape. In fair weather the pattern does, with more contrast: small dense heaps and nothing between them, not an even haze
     float bell(float rank) { rank = clamp(rank, .012, .988); return log(rank / (1 - rank)) / 1.7; }
+    // the pattern's heights are bunched in the middle: this draws out the tall end only, to about where the painted maps have it (towering cumulus: 97 and 99 % of cloud). The rest stays: EVE's low kinds are thin, and clouds
+    // made lower here (tried: the painted maps' whole spread) let the Sun through and lost their shadows
+    float lift(float s)
+    {
+        const float2 p[7] = { float2(0, 0), float2(.11, .11), float2(.2, .27), float2(.337, .48), float2(.443, .65), float2(.494, .74), float2(1, 1) };
+        int i = 0; [unroll] for (int k = 1; k < 6; k++) if (s > p[k].x) i = k; return lerp(p[i].y, p[i + 1].y, saturate((s - p[i].x) / (p[i + 1].x - p[i].x)));
+    }
     float2 low(float3 g, Here h)
     {
         float s = bell(h.air.x) + (_Look.x - 1) * 2 + 1.6 * hills(g, h.wind); s = s < -.35 ? -.35 + (s + .35) * (1 - _Sky.x * lerp(.5, 1, ramp(h.wind.z, -.2, .1))) : s;        // fair weather: scattered cloud, not an empty sky; empty where air sinks round a storm
         const float storm = ramp(s, -.3, .6), k = lerp(.5, _Sky.z, storm), much = lerp(_Sky.y, sqrt(1 - _Sky.z * _Sky.z), storm), z = (k * s + much * bell(h.pattern.x) - .27 * (1 - storm) * _Sky.y) * _Look.y, cov = 1 - exp(-.45 * pow(max(z + .75, 0), 1.7));
-        return float2(cov * _Shape.z, saturate(tall(g) * _Look.w + .3 * h.air.y * ramp(h.air.x, .3, .7)));
+        return float2(cov * _Shape.z, lift(saturate(tall(g) * _Look.w + .3 * h.air.y * ramp(h.air.x, .3, .7))));
     }
     // EVE's kinds: 1 a column from the low clouds to the top, 1/2 an anvil only, 0 thin trails. So a column has to be wide itself, or an anvil stands on a stalk; solid inside. EVE's noise carves only where cover is between some .05 and .7: so the kind changes at the foot of the wall and cover climbs slowly behind it, over some km. Ripples in the map itself would be flutes from bottom to top. The anvil frays into trails
     float2 high(Here h)
@@ -147,18 +154,26 @@ Shader "MiniSystem/Weather"
     // table (pass "Table") has a column for each. Neighbouring numbers mean different clouds: the kind map is never filtered. Layers: 0 low clouds, 1 towers, 2 rain, 5 high cloud
     sampler2D _Rise;                                       // base of the clouds, tops of storms, m above the sea, 512 x 256
     sampler2D _Curve, _Sums; float4 _Shell; float _Dense[12]; int _Layer;      // EVE's own table; its sums; the layer from, to (m), kinds, densest; density of each kind
-    int3 counts(int l) { return l == 0 ? int3(64, 1, 256) : l == 1 ? int3(8, 64, 32) : l == 2 ? int3(64, 1, 64) : int3(1, 128, 32); }       // steps of base, top, shape: 16384 at most. Neighbours a step apart stand like a cliff, so many steps for what is seen
+    int3 counts(int l) { return l == 0 ? int3(32, 64, 8) : l == 1 ? int3(8, 64, 32) : l == 2 ? int3(64, 1, 64) : int3(1, 128, 32); }       // steps of base, top, shape: 16384 at most. Neighbours a step apart stand like a cliff, so many steps for what is seen
     float2 span(int l, float a, float b)                   // from the steps to m above the sea
     {
-        const float low = 200 + a * (l == 1 ? 560 : 70), high = 5000 + b * (6500. / max(counts(l).y - 1, 1));
+        const float low = 200 + a * (l == 1 ? 560 : l == 0 ? 90 : 70), high = 5000 + b * (6500. / max(counts(l).y - 1, 1));
         return l == 0 ? float2(low, low + 5700) : l == 1 ? float2(low, max(high, low + 3000)) : l == 2 ? float2(-20, low + 400) : float2(high - 1450, high + 50);
     }
     float code(int l, float shape, float3 g)
     {
-        const int3 n = counts(l); const float2 z = tex2Dlod(_Rise, float4(uvOf(g), 0, 0)).xy; const float a = clamp(round((z.x - 200) / (l == 1 ? 560 : 70)), 0, n.x - 1), b = clamp(round((z.y - 5000) * ((n.y - 1) / 6500.)), 0, n.y - 1), s = round(saturate(l == 0 ? shape * clamp(z.y / 11450, .5, 1) : shape) * (n.z - 1));       // low clouds: shallower in cold air, by their kind
+        const int3 n = counts(l); const float2 z = tex2Dlod(_Rise, float4(uvOf(g), 0, 0)).xy; const float a = clamp(round((z.x - 200) / (l == 1 ? 560 : l == 0 ? 90 : 70)), 0, n.x - 1), b = clamp(round((z.y - 5000) * ((n.y - 1) / 6500.)), 0, n.y - 1), s = round(saturate(shape) * (n.z - 1));
+        // low clouds: base, shape (finer steps where most are: its square root), and the most significant digit is how fast the noise rolls here, by the wind. EVE's shader takes the kind's number as the share of the second of its two
+        // noises (Weather.cs, Roll): the one rolling slowly or the one rolling fast
+        if (l == 0)
+        {
+            const float4 q = float4(uvOf(g), 0, 0); const float v = round(ramp(length(lerp(tex2Dlod(_WindA, q).xy, tex2Dlod(_WindB, q).xy, _Slide.z)), 4, 11) * (n.z - 1));
+            const float c = round(sqrt(saturate(shape * clamp(z.y / 11450, .7, 1))) * (n.y - 1));       // shallower in cold air
+            return (a + n.x * (c + n.y * v) + .5) / (n.x * n.y * n.z);
+        }
         return (a + n.x * (b + n.y * s) + .5) / (n.x * n.y * n.z);
     }
-    float3 decode(int l, float x) { const int3 n = counts(l); const int k = min((int)(x * (n.x * n.y * n.z)), n.x * n.y * n.z - 1); return float3(k % n.x, (k / n.x) % n.y, (float)(k / (n.x * n.y)) / (n.z - 1)); }
+    float3 decode(int l, float x) { const int3 n = counts(l); const int k = min((int)(x * (n.x * n.y * n.z)), n.x * n.y * n.z - 1); if (l == 0) { const float c = (float)((k / n.x) % n.y) / (n.y - 1); return float3(k % n.x, 0, c * c); } return float3(k % n.x, (k / n.x) % n.y, (float)(k / (n.x * n.y)) / (n.z - 1)); }
     struct Map { float4 a : SV_Target0; float4 b : SV_Target1; };
     Map both(float4 a, int l, float3 g) { Map o; o.a = a; o.b = code(l, a.y, g); return o; }
     ENDCG

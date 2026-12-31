@@ -7,6 +7,8 @@
 - `live0` is an old copy at TPR `Scale = Stock`, and `kscale0` a 2x Kerbin test: neither matches the live game.
 
 ## Traps
+- **`kspfarm start` runs `farmSync.sh`, which updates the user's live Retooled.** With `/tmp` full (2026-12-31) the update failed and left the live game at stock 1.12.5 and the farm copied from it. Start test games with `KSP_NO_UPDATE=1`.
+  Repair: `retooled-patch apply` with the patch in `~/.local/share/ksp-retooled/` and `TMPDIR` on disk, then `KSP_NO_UPDATE=1 farmSync.sh`.
 - `kspfarm start` first syncs with the live game and may **rebuild** instances: only what the recipe holds survives (old folder once in `~/kspfarm/.prev/`).
 - Wait for `[EVE CloudsManager]: Loading body Kerbin` in `KSP.log` before loading a save, or the game shows no clouds. `kspfarm wait` never
   reports ready on kscale1: poll `kspfarm do kscale1 status`.

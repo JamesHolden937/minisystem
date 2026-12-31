@@ -170,7 +170,7 @@ namespace MiniSystem
     {
         const double SOLAR = 32324.138; const string TAG = "[MiniSystem weather] ";
         public static Weather Me; WeatherThread sim; Material mat; CelestialBody body; readonly Dictionary<string, int> role = new Dictionary<string, int>();    // layer -> 0 low clouds, 1 towers, 2 rain, 3 mist, 4 falling snow, 5 high cloud
-        int width = 8192; float cover = 1, soft = 1, mountains = 1, tallness = 1; Vector4 shape = new Vector4(.6f, .95f, .95f, .75f), sky = new Vector4(.85f, 1.6f, .92f, .7f); float mood = .6f, shield = .8f, levels = 1;
+        int width = 8192; float cover = 1, soft = 1, mountains = 1, tallness = 1; Vector4 shape = new Vector4(.6f, .95f, .95f, .75f), sky = new Vector4(.85f, 1.6f, .92f, .7f); float mood = .6f, shield = .8f, levels = 1; Vector2 roll = new Vector2(2, 12);
         Texture2DArray tiles; Texture2D ground; readonly Texture2D[] air = new Texture2D[2], wind = new Texture2D[2]; readonly WeatherThread.Step[] at = new WeatherThread.Step[2]; readonly List<WeatherThread.Step> steps = new List<WeatherThread.Step>();
         class Moment { public RenderTexture Low, Towers, Air, Wind; public double T; public readonly Vector4[] Turn = new Vector4[3]; } Moment older, newer, coming;      // patterns and weather of one moment
         readonly RenderTexture[] map = new RenderTexture[5], far = new RenderTexture[4]; Tracks tracks; Task work; WeatherThread.Step wa, wb; readonly ComputeBuffer[] buf = new ComputeBuffer[6]; RenderTexture small, smallRain; bool shown; CommandBuffer cb; static readonly int[] LAYER = { 0, 1 };
@@ -188,7 +188,7 @@ namespace MiniSystem
             try
             {
                 var c = GameDatabase.Instance.GetConfigNodes("MINISYSTEM_WEATHER").FirstOrDefault(); if (c == null || c.GetValue("enabled") == "false") { Destroy(this); return; }
-                void Num(string k, ref float v) { if (c.HasValue(k)) v = float.Parse(c.GetValue(k), System.Globalization.CultureInfo.InvariantCulture); } float w = width; Num("mapWidth", ref w); width = Mathf.Clamp((int)w, 2048, 16384); Num("cover", ref cover); Num("softness", ref soft); Num("fairWeather", ref sky.x); Num("groups", ref mood); Num("highCloud", ref shield); Num("mountains", ref mountains); Num("height", ref tallness); Num("levels", ref levels);
+                void Num(string k, ref float v) { if (c.HasValue(k)) v = float.Parse(c.GetValue(k), System.Globalization.CultureInfo.InvariantCulture); } float w = width; Num("mapWidth", ref w); width = Mathf.Clamp((int)w, 2048, 16384); Num("cover", ref cover); Num("softness", ref soft); Num("fairWeather", ref sky.x); Num("groups", ref mood); Num("highCloud", ref shield); Num("mountains", ref mountains); Num("height", ref tallness); Num("levels", ref levels); Num("rollCalm", ref roll.x); Num("rollGale", ref roll.y);
                 string[] names = { "low", "towers", "rain", "mist", "snow", "high" }; for (int i = 0; i < 6; i++) foreach (string v in c.GetValues(names[i])) role["EVE Clouds: " + v] = i;
                 body = FlightGlobals.Bodies.First(b => b.name == (c.GetValue("body") ?? "Kerbin")); string dir = Path.Combine(KSPUtil.ApplicationRootPath, "GameData/MiniSystem/PluginData/Weather");
                 var bundle = AssetBundle.LoadFromFile(Path.Combine(dir, "weather.bundle")); var shader = bundle.LoadAllAssets<Shader>().First(); bundle.Unload(false); if (!shader.isSupported) throw new Exception("the shader does not run here"); mat = new Material(shader);
@@ -203,7 +203,7 @@ namespace MiniSystem
                 mat.SetTexture("_Tiles", tiles); mat.SetTexture("_Ground", ground); cb = new CommandBuffer { name = "MiniSystem weather" }; Me = this; DontDestroyOnLoad(gameObject);
                 var h = new Harmony("MiniSystem.Weather"); HarmonyMethod M(string n) => new HarmonyMethod(typeof(Weather), n);
                 h.Patch(AccessTools.Method(typeof(CloudsPQS), "Update"), M(nameof(BeforeUpdate)), M(nameof(AfterUpdate))); h.Patch(AccessTools.Method(typeof(CloudsPQS), "GetMainRotationAtUT"), M(nameof(Rotation)));
-                h.Patch(AccessTools.Method(typeof(CloudsRaymarchedVolume), "SampleCoverage"), M(nameof(Sample))); var sharp = AccessTools.PropertyGetter("KSP.Retooled.Rendering.AA.UpscaleMipBias:Current"); if (sharp != null) Bias = (Func<float>)Delegate.CreateDelegate(typeof(Func<float>), sharp); var origin = AccessTools.Method("KSP.Retooled.Rendering.AA.TemporalInputs:WorldOrigin"); if (origin != null) h.Patch(origin, M(nameof(Origin))); GameEvents.onGameStateSave.Add(OnSave); Debug.Log(TAG + "ready, map " + width + ", layers " + string.Join(", ", role.Keys));
+                h.Patch(AccessTools.Method(typeof(CloudsRaymarchedVolume), "SampleCoverage"), M(nameof(Sample))); h.Patch(AccessTools.Method(typeof(CloudsRaymarchedVolume), "UpdateShaderParams"), M(nameof(BeforeRoll)), M(nameof(AfterRoll))); var sharp = AccessTools.PropertyGetter("KSP.Retooled.Rendering.AA.UpscaleMipBias:Current"); if (sharp != null) Bias = (Func<float>)Delegate.CreateDelegate(typeof(Func<float>), sharp); var origin = AccessTools.Method("KSP.Retooled.Rendering.AA.TemporalInputs:WorldOrigin"); if (origin != null) h.Patch(origin, M(nameof(Origin))); GameEvents.onGameStateSave.Add(OnSave); Debug.Log(TAG + "ready, map " + width + ", layers " + string.Join(", ", role.Keys));
 #if TUNE
                 var all = AppDomain.CurrentDomain.GetData("FarmAgent.commands") as Dictionary<string, Func<Dictionary<string, string>, string>>; if (all == null) AppDomain.CurrentDomain.SetData("FarmAgent.commands", all = new Dictionary<string, Func<Dictionary<string, string>, string>>()); all["Weather.state"] = a => State(); all["Weather.set"] = Set; all["Weather.shader"] = a => { var b = AssetBundle.LoadFromFile("Z:" + a["file"]); mat.shader = b.LoadAllAssets<Shader>().First(); b.Unload(false); drawn = double.NaN; return "shader=" + mat.shader.isSupported; }; all["Weather.kind"] = Kind; all["Weather.dump"] = Dump; all["Weather.time"] = a => { if (timing == 0) { timing = 1; StartCoroutine(Timing(float.Parse(a["seconds"]))); return null; } if (timing == 1) return null; timing = 0; return timed; }; all["Weather.film"] = a => { if (filming == 0) { filming = 1; StartCoroutine(Filming(a["file"], int.Parse(a["frames"]))); return null; } if (filming == 1) return null; filming = 0; return "done"; }; all["Weather.trace"] = a => string.Join("\n", trace);
 #endif
@@ -280,6 +280,30 @@ namespace MiniSystem
                 m.SetFloat(INNER, R + z.x); m.SetFloat(OUTER, R + z.y); m.SetFloat(THICK, z.y - z.x); m.SetFloat(THIN, 1 / (z.y - z.x)); if (t == null) continue;
                 m.SetTexture(KIND, kind[r]); m.SetVector(M2, new Vector4(1, 0, 0, 0)); m.SetFloat(U2, 1); m.SetTexture(CURVE, t.Curve); m.SetTexture(SUMS, t.Sums); m.SetVectorArray(PROPS, t.Kinds); m.SetFloatArray(WHITE, t.White);
             }
+        }
+        // ---- rolling: EVE moves a layer's noise upwards at one speed. The towers get that of the wind at the camera. The low clouds get two noises, one rolling slowly and one fast, and the shader of the kind map shares them out
+        // by the wind at each place (code()). EVE's shader mixes the noise of two neighbouring kinds, each at its own offset, so the layer is given two kinds, all else alike
+        static readonly AccessTools.FieldRef<CloudsRaymarchedVolume, float> Up = AccessTools.FieldRefAccess<CloudsRaymarchedVolume, float>("upwardsCloudSpeed"); static readonly AccessTools.FieldRef<CloudsRaymarchedVolume, Transform> Holder = AccessTools.FieldRefAccess<CloudsRaymarchedVolume, Transform>("parentTransform");
+        static readonly int OFFSETS = Shader.PropertyToID("baseNoiseOffsets"), KINDCOUNT = Shader.PropertyToID("numberOfCloudTypes");
+        Vector3d slow, fast; int rolled = -1; float blow;
+        static void BeforeRoll(CloudsRaymarchedVolume __instance)
+        {
+            var me = Me; if (me == null || !me.Ready || !Live || !me.volumes.TryGetValue(__instance, out int r) || r > 1) return;
+            if (me.rolled != Time.frameCount) me.blow = Mathf.SmoothStep(0, 1, ((float)(me.omega.magnitude * me.body.Radius) - 4) / 7);      // omega: the wind at the camera, already smoothed
+            Up(__instance) = Mathf.Lerp(me.roll.x, me.roll.y, me.blow);
+        }
+        static void AfterRoll(CloudsRaymarchedVolume __instance)
+        {
+            var me = Me; if (me == null || !me.Ready || !Live || !me.volumes.TryGetValue(__instance, out int r) || r != 0 || Holder(__instance) == null) return;
+            Vector3d dir = (Vector3)__instance.CloudRotationMatrix.MultiplyVector(Holder(__instance).position.normalized); double dt = Utils.Tools.GetDeltaTime();
+            if (me.rolled != Time.frameCount) { me.rolled = Time.frameCount; me.slow += dir * (dt * me.roll.x); me.fast += dir * (dt * me.roll.y); }
+            var c = __instance.CloudTypes; double tiling = c[Math.Min(MAIN_KIND[0], c.Count - 1)].BaseNoiseTiling; Vector4 Wrap(Vector3d v) { v /= tiling; return new Vector4((float)(v.x - Math.Truncate(v.x)), (float)(v.y - Math.Truncate(v.y)), (float)(v.z - Math.Truncate(v.z))); }
+            var a = Enumerable.Repeat(Wrap(me.fast), c.Count).ToArray(); a[0] = Wrap(me.slow);
+            foreach (var m in new[] { __instance.RaymarchedCloudMaterial, __instance.ReflectionProbeRaymarchedCloudMaterial }) if (m != null) { m.SetVectorArray(OFFSETS, a); TwoNoises(m); }        // not the shadows' material: with two noises its shadows all but vanished
+        }
+        static void TwoNoises(Material m)
+        {
+            m.SetInt(KINDCOUNT, 2); foreach (string k in m.shaderKeywords) if (k.EndsWith("_SINGLE_NOISE_SCALE_ON")) { m.DisableKeyword(k); m.EnableKeyword(k.Substring(0, k.Length - 2) + "OFF"); }
         }
         Table Draw(CloudsRaymarchedVolume v, int r, Vector2 z)
         {
@@ -422,7 +446,7 @@ namespace MiniSystem
 #if TUNE
         readonly Dictionary<Material, Material> painted = new Dictionary<Material, Material>();        // the painted maps, for comparison: Weather.set on=0
         string State() { var s = steps.Count > 0 ? steps[steps.Count - 1] : null; return $"ready={Ready} sets={Sets} cycle={cycle:F2}s steps={sim.Count} stepMs={sim.StepMs:F1} broken={sim.Broken} ut={ut:F0} T={ut + shift:F0} drawn={drawn:F0} newest={s?.T:F0} rate={rate:F1} omega={omega.magnitude * body.Radius:F1}m/s layers={layers.Count(x => x.Value >= 0)} base={baseNow:F0} top={topNow:F0} seen={seenLow:F0}..{seenHigh:F0},{seenTop:F0} bolts={AccessTools.Field(typeof(Lightning), "currentCount").GetValue(volumes.Where(x => x.Value == 2).Select(x => Bolts(x.Key)).FirstOrDefault())} bias={far[0].mipMapBias:F2} said={sim.Said} saved={sim.Saved}"; }
-        string Set(Dictionary<string, string> a) { float N(string k, float v) => a.TryGetValue(k, out string s) ? float.Parse(s, System.Globalization.CultureInfo.InvariantCulture) : v; cover = N("cover", cover); soft = N("softness", soft); mountains = N("mountains", mountains); tallness = N("height", tallness); levels = N("levels", levels); on = N("on", on ? 1 : 0) > 0; steady = N("steady", steady ? 1 : 0) > 0; light = new Vector4(N("shadow", light.x), N("relief", light.y), N("tall", light.z), N("veil", light.w)); white = N("white", white); shape = new Vector4(N("anvil", shape.x), N("column", shape.y), N("most", shape.z), N("wide", shape.w)); sky = new Vector4(N("fair", sky.x), N("full", sky.y), N("thin", sky.z), N("clumps", sky.w)); mood = N("groups", mood); shield = N("high", shield); drawn = double.NaN; return $"cover={cover} softness={soft} mountains={mountains} height={tallness} on={on}"; }
+        string Set(Dictionary<string, string> a) { float N(string k, float v) => a.TryGetValue(k, out string s) ? float.Parse(s, System.Globalization.CultureInfo.InvariantCulture) : v; cover = N("cover", cover); soft = N("softness", soft); mountains = N("mountains", mountains); tallness = N("height", tallness); levels = N("levels", levels); roll = new Vector2(N("rollCalm", roll.x), N("rollGale", roll.y)); on = N("on", on ? 1 : 0) > 0; steady = N("steady", steady ? 1 : 0) > 0; light = new Vector4(N("shadow", light.x), N("relief", light.y), N("tall", light.z), N("veil", light.w)); white = N("white", white); shape = new Vector4(N("anvil", shape.x), N("column", shape.y), N("most", shape.z), N("wide", shape.w)); sky = new Vector4(N("fair", sky.x), N("full", sky.y), N("thin", sky.z), N("clumps", sky.w)); mood = N("groups", mood); shield = N("high", shield); drawn = double.NaN; return $"cover={cover} softness={soft} mountains={mountains} height={tallness} on={on}"; }
         // changes one of the towers' kinds of cloud while the game runs: Weather.kind of=core density=.003 baseNoiseTiling=4000 noiseEdgeHardness=.9 curve=height:value:in:out;...   what is found goes into MiniSystemWeather.cfg
         string Kind(Dictionary<string, string> a)
         {

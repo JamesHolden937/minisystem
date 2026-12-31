@@ -35,10 +35,20 @@ Another mod's weather (Natural Weather) tried and read 2026-12-31, with what to 
 
 - **Settings for the player** (`MiniSystemWeather.cfg`, each explained there): `enabled`, `mapWidth`, `cover`, `fairWeather`, `groups`, `highCloud`, `softness`, `mountains`, `height`, `levels`.
 - **Sizes** follow the land's rule: small things real, large ones Earth / 4.25 (section "Sizes").
+- **Rolling and tall cumulus** (2026-12-31, section "Rolling by the wind"): billows rise at 2 to 12 m/s by the wind; the tall end of low cloud is drawn out (`lift()`).
 - **Clouds' resolution** is EVE's `temporalUpscaling`; the live game's own mod GpuSaver sets it, x12 since 2026-12-27.
 - **Heights** follow the air at each cloud's own place: base by dryness, tops by warmth, m above the sea (section "Heights, fog, SPVE's storms").
 - **Not simulated:** a middle cloud layer, desert dust and lying snow in the game. SPVE's hurricanes, supercell, tornado and hail are taken out in `MiniSystemWeather.cfg`.
 - **Change something:** edit, `tools/weather/build.sh` (offline) and `game/build.sh` (game; `TUNE=1` for the farm only), boot kscale1, look at the globe beside the last version and at a flight view, then a release build (no `TUNE`) before anything goes to the live game.
+
+## Rolling by the wind, taller cumulus (2026-12-31; user: "make clouds roll faster where the wind is higher", "clouds seem to look a bit flat")
+- **EVE's shader** (decompiled: `uv run --offline --with unitypy --with lz4`, DXBC, Wine's `D3DDisassemble`) takes the kind's number x (types - 1), samples the noise of both neighbouring types, **each at its own `baseNoiseOffsets`**, and mixes them.
+- **Low clouds** (`Roll` in `Weather.cs`): two types, offsets rising at `rollCalm` and `rollGale`; the kind map's most significant digit (8 steps of wind, 4 to 11 m/s) is the share of the fast one. So the table is now base 32 (90 m) x shape 64
+  (stored as its square root) x wind 8. Needs the keyword `_SINGLE_NOISE_SCALE_OFF`. In between, two noises are mixed: not a true middle speed, somewhat softer billows. Shadows keep EVE's own material: they do not know the two speeds.
+- **Towers:** one speed, by the wind at the camera. Rain and mist as before.
+- **Seen** (frames 1 frame apart with 300 m/s): a calm place churns only with `rollCalm` raised (14 % of pixels against 2 % with `rollGale`), a windy one only with `rollGale` (16 % against 4 %). Frame 4.97 ms against 4.92.
+- **Flat:** the pattern's clouds reached 3.3 to 3.8 km at the 99th percentile (painted 4.4 to 4.7). `lift()` draws out the tall end only; 97 % of cloud at .48 of the kinds (painted .46), 99 % .65 (.57). Cover untouched, so storms are as before.
+- **Traps:** remapping all heights to the painted spread made most clouds EVE's thin low kind: **the cloud shadows vanished**. Judge shadows in any change of kinds. The Sun-facing look changed little; the user has not judged it.
 
 ## Commands
 ```

@@ -9,6 +9,8 @@ The user's plan: **finish Kerbin first, as proof of concept, then the other bodi
 
 **Snow line wanders** (2026-12-31, test copy only; `notes/ground.md`, "The snow line wanders"): pictures sent, the user's verdict open. They asked whether large white areas vanish from orbit: no, orbit and above 30 km draw the map unchanged.
 **Installed 2026-12-31, not looked at by the user yet** (live game identical to the repo, `diff -r` empty): weather heights, fog and the fix for weather standing still (`notes/weather.md`, "Heights, fog, SPVE's storms"); the eye that opens in storms and at night (`notes/lighting.md`, "The eye").
+**Installed 2026-12-31 (later), not looked at by the user yet:** billows roll by the wind, taller cumulus (`notes/weather.md`, "Rolling by the wind"). Pictures: `logs/weather/game/roll/compare2.png`. Undo: `backups/before-roll/MiniSystem`.
+**Live Retooled:** was stripped to stock by a failed auto-update and put back at 1.13.1-alpha.10 (`notes/farm.md`, Traps). `/tmp` near full; the updater script still uses it. Old farm copies (with in-game saves): `~/kspfarm/.prev-before-stock-20261231`.
 **Install without asking** once built and tested (the user, 2026-12-31; CLAUDE.md).
 
 **Undo the last installs:** `backups/before-heights-eye/{MiniSystem,saves}`; before those, `notes/lighting.md`, "Lighting mods tried" (Natural Light), then "Installed" (Natural); `backups/before-weather-shapes/{MiniSystem,saves,GpuSaver}`.
