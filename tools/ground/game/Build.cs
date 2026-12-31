@@ -8,7 +8,7 @@ public static class Build
     public static void Run()
     {
         var o = BuildAssetBundleOptions.ForceRebuildAssetBundle; string what = System.Environment.GetEnvironmentVariable("WHAT");
-        var b = what == "pictures" ? new AssetBundleBuild { assetBundleName = "pictures.bundle", assetNames = new[] { "Assets/rock_a.png", "Assets/rock_b.png", "Assets/meadow_a.png", "Assets/meadow_b.png", "Assets/meta.txt" } } : new AssetBundleBuild { assetBundleName = "ground.bundle", assetNames = new[] { "Assets/Ground.shader", "Assets/Grass.shader", "Assets/Tiles.compute" } };
+        var b = what == "pictures" ? new AssetBundleBuild { assetBundleName = "pictures.bundle", assetNames = new[] { "Assets/rock_a.png", "Assets/rock_b.png", "Assets/meadow_a.png", "Assets/meadow_b.png", "Assets/cliff_a.png", "Assets/cliff_b.png", "Assets/meta.txt" } } : new AssetBundleBuild { assetBundleName = "ground.bundle", assetNames = new[] { "Assets/Ground.shader", "Assets/Grass.shader", "Assets/Tiles.compute" } };
         BuildPipeline.BuildAssetBundles("Out", new[] { b }, o, BuildTarget.StandaloneWindows64);
     }
 }

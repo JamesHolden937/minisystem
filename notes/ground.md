@@ -30,7 +30,19 @@ Rock, meadow and thick grass in `~/KSP-RT`, real light, 4K with DLSS 50 %. **Wor
 - **Checked by eye:** near, 30 m, 300 m, 28 km (no visible change-over), storm, edge of the space center, camera at 8 m/s (no smearing), a small craft standing on meadow and lying on rock, a kerbal lying on the meadow (none sinks or floats: ground stays flat under the 16 lowest parts).
 - **Brightness** within about 10 % of today's (meadow close up 15 to 20 % darker: brown between the blades), so orbit map and canopy still fit.
 - **Not checked:** a rover driving, a kerbal walking, wind (grass stands still), sunrise and sunset, the reflection probe, a long flight, other mods' cameras, boot on the live game's settings.
-- **Looks unfinished:** everywhere but rock and meadow the ground is plain map colour (desert, sand, snow): the other 14 kinds. Meadow beyond 200 m is smooth. Rock bumps from 30 m look like cobbles in places.
+- **Looks unfinished:** everywhere but rock and meadow the ground is plain map colour (desert, sand, snow): the other 14 kinds. Meadow beyond 200 m is smooth. Pictures are drawn out into hairs in places on steep rock close up.
+
+### Large structure of the rock (2026-12-30, asked: "Our rock seems to lack large scale structure")
+Before: the 4 m picture enlarged 11 and 121 times, so every size showed the same lumps, and beds of at most 5 m. Now:
+- **A picture of its own for cliffs** (`make.cpp`, `cliff()`): 64 m wide, 3 cm a point; buttresses, chimneys (at most 2 m deep, deeper ones were black holes), beds broken by faults, joints, slabs in three leaning sets, rubble on ledges, stains below them. Drawn at twice the size and averaged, or its edges are stair steps. Far off it lies on itself 6 times as large; within 3 m the rock's grain comes once more at a 7th of its size.
+- **Channels by live sums** (`Gully`): waves across the slope, 204, 68 and 19 m apart, smaller ones run into larger; stains 3 m apart. Each size goes before it gets narrower than some 11 pixels, or mountains look combed. Great beds 27 and 8 m thick, here and there.
+- **Only drawn, hardly raised:** mesh bent by a 5th of the picture's height at most, and only its forms over 2.5 m (`Least`): steeper steps gave saw teeth and hairs, and feet and wheels stand on the game's flat ground anyway. So outlines are still smooth: that needs real rocks with collision (offered, 3 to 20 m, not built).
+- **Snow lies on rock** on ledges and in channels where the map is white (before, our rock had melted it).
+- **A fault cured:** `pack.py` gave the up-down slope of all our pictures the wrong sign (row 0 of a picture is the top, v = 0 the bottom), so ledges were lit upside down.
+- **GPU ms a frame, today / ours, three turns:** eye level 9.6 / 10.5; 7 m up 10.0 / 11.0; 30 m 10.3 / 10.6; wall at 300 m 11.3 / 11.2; at 1.2 km 11.1 / 10.4; valley 12.9 / 12.6. So about .9 ms close to rock, nothing further off. Pictures on disk 19 -> 28 MB.
+- **Brightness** (green) against today's: within 13 % in eight of nine views, a little warmer; 7 m up a slope in slanting light 40 % darker.
+- **Checked by eye:** nine views (`rock_{close,medium,mountain}.jpg`: today, before, new), camera at 30 m/s along a wall (no smearing), small craft lying on rock. Not checked again: storm, 28 km, a kerbal's feet on rock (camera stood below the slope).
+- Finding walls to look at: `find.py LAT LON KM`; three versions side by side: `sheet3.sh`.
 
 Traps:
 - `Graphics.DrawMeshInstancedIndirect` took **9 ms** for 6,000 tufts, whatever was in them (about 1.4 us each, even with every vertex thrown away); the same through `DrawProceduralIndirect` and a buffer of corners .9 ms, in one draw or many. Cause not known.
@@ -40,7 +52,7 @@ Traps:
 - Pictures of today's ground taken just after the switch, or with the camera far from the craft, can show coarse blocks: sharp textures come back seconds later. Not a fault of the live game.
 - The test craft must be let go about 2.7 m up (`kerbal.py`); crashes kill the test save's pilots, and then nothing can be launched.
 
-Use: `OUT=~/KSP-RT/GameData/MiniSystem TUNE=1 ./build.sh`, `try.py boot`, `try.py start`, `try.py shoot m2 r30 -- now ours`, `try.py time ..`, `kerbal.py start`, `kerbal.py [pod] m|r`, `move.py m2 8`. At most four views a command. Without `TUNE=1` the plugin has no test commands.
+Use: `OUT=~/KSP-RT/GameData/MiniSystem TUNE=1 ./build.sh`, `try.py boot`, `try.py start`, `try.py shoot m2 r30 -- now ours`, `try.py time ..`, `find.py`, `kerbal.py start`, `kerbal.py [pod] m|r`, `move.py m2 8`. At most four views a command. Without `TUNE=1` the plugin has no test commands.
 
 ## Grounds Kerbin needs: 16, two made (checked against `kerbinMap.h`, `look()`, 2026-12-30) [P]
 | Ground | Where | Recipe |

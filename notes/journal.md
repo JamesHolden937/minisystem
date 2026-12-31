@@ -3,6 +3,11 @@
 Moved out of `HANDOFF.md` on 2026-12-27, which holds only the current state. A new entry goes on top when its work is finished. "Not looked at by the user yet" was true when written.
 Up to 2026-12-20 (every earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
+## 2026-12-30 evening: large structure for our rock, in the test copy -- nothing installed live
+- **Asked:** "Our rock seems to lack large scale structure"; "Do 1 and 2" (cliff picture, channels), with close, medium and whole-mountain views to compare.
+- **Done:** both, snow on rock, and the wrong sign in the pictures' slopes. How, frame times, what was not checked: `notes/ground.md`, "Large structure of the rock". Pictures: `logs/ground/game/rock_{close,medium,mountain}.jpg`.
+- **Wrong on the way:** raising the cliff's steps by the mesh gave saw teeth, folds and hairs in four tries; now they are nearly only drawn. The first picture looked like masonry: too many closed blocks.
+
 ## 2026-12-30 later: our ground in the test copy of the game -- nothing installed live
 - **Asked:** "Yes, test it." (rock, meadow, thick grass). **Built:** `tools/ground/game/`.
 - **Result:** looks right in real light and storms, craft stand on it, no measurable cost. Numbers, what was not checked, traps: `notes/ground.md`, "In the game".
