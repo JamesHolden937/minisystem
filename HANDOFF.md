@@ -15,14 +15,14 @@ Also built, **not in the live game yet** (asked the user 2026-12-29): the eye th
 | Lighting: TUFX look Natural | installed 2026-12-29, the user's pick | `notes/lighting.md` |
 | Natural Light + Keystone, PlanetShine out | installed 2026-12-29, live game not started since | `notes/lighting.md` |
 | Orbits, sizes, delta-v page | installed, `verify.py` clean on 2026-12-22 | `notes/design.md` |
-| Ground close up: own shader, own pictures | test scene only (`tools/ground/`), pictures sent to the user 2026-12-30 | `notes/ground.md` |
+| Ground close up: own shader, own pictures, thick grass | rock and meadow work in the test copy `~/KSP-RT` (`tools/ground/game/`), not in the live game; 14 kinds missing | `notes/ground.md` |
 | What each world should be | under discussion, nothing built | `notes/worlds.md` |
 
 **Undo the last install (Natural Light):** `notes/lighting.md`, Lighting mods tried. **The one before (Natural):** same file, Installed. **Before that:** `backups/before-weather-shapes/{MiniSystem,saves,GpuSaver}` over the live folders. Earlier ones: named in the journal.
 
 ## Next
-**The user's plan (2026-12-30): finish Kerbin first, as proof of concept, then the other bodies.** Ground first: with the user's yes, the shader into the test copy of the game with rock and meadow, then the other grounds (`notes/ground.md`). Then waves.
-**To ask:** may `~/KSP-RT` and `~/.local/share/ksp-prefix-rt` (test copy) be deleted. The user's look at Natural Light in the live game.
+**The user's plan (2026-12-30): finish Kerbin first, as proof of concept, then the other bodies.** Ground first: rock and meadow passed the test in the copy; next, asked 2026-12-30, the other 14 grounds (`notes/ground.md`), then what was not checked there, then installing. Then waves.
+**To ask:** may `~/KSP-RT` and `~/.local/share/ksp-prefix-rt` (test copy) be deleted; needed until the ground is done. The user's look at Natural Light in the live game.
 Lighting: install the eye if the user agrees; then waves. Contact shadows and bounce light are tried and dropped. Also: the user's look at the new weather in the live game. The first start makes 8 days of weather (4 s).
 
 ## Open, in order

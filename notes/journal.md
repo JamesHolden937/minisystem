@@ -3,6 +3,11 @@
 Moved out of `HANDOFF.md` on 2026-12-27, which holds only the current state. A new entry goes on top when its work is finished. "Not looked at by the user yet" was true when written.
 Up to 2026-12-20 (every earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
+## 2026-12-30 later: our ground in the test copy of the game -- nothing installed live
+- **Asked:** "Yes, test it." (rock, meadow, thick grass). **Built:** `tools/ground/game/`.
+- **Result:** looks right in real light and storms, craft stand on it, no measurable cost. Numbers, what was not checked, traps: `notes/ground.md`, "In the game".
+- **Wrong on the way:** the grass first cost 9 ms, by the way it was drawn, not by its amount.
+
 ## 2026-12-30: our own ground, tested outside the game -- nothing installed
 - Asked: ground that looks better close up, all procedural if possible, brown under the grass. Built: `tools/ground/` (pictures made by sums, shader in a live and a picture version, thick grass, Parallax's own shader beside it).
 - Result: pictures for what is small, live noise for what is large; brown only under thick grass. Numbers and what is open: `notes/ground.md`. Pictures: `logs/ground/{rock,meadow}_test.jpg`.

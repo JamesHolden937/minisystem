@@ -1,0 +1,16 @@
+// Which grass stands where: every tile (about 1 m) of a terrain quad near the camera, sorted by distance into three kinds of tuft (MiniSystemGround.cs, Tuft)
+#pragma kernel Sow
+#include "Common.cginc"
+struct V { float3 p; float3 n; float4 c; };
+StructuredBuffer<V> _Quad; AppendStructuredBuffer<Tile> _Near, _Mid, _Wide; float4x4 _ToWorld; float4 _Planes[6]; float3 _Tint; int _Sub, _Diagonal; uint _Seed; float _Range;
+[numthreads(8, 8, 1)] void Sow(uint3 id : SV_DispatchThreadID)
+{
+    uint side = 14 * _Sub; if (id.x >= side || id.y >= side) return; float4 r = R4(H1(uint3(id.xy, _Seed))), q = R4(H1(uint3(id.xy, _Seed + 7))); uint2 cell = id.xy / _Sub; float2 f = (id.xy % _Sub + .35 + .3 * r.xy) / _Sub; uint i = cell.y * 15 + cell.x;
+    V a = _Quad[i], b = _Quad[i + 1], c = _Quad[i + 15], d = _Quad[i + 16]; float4 k = _Diagonal ? (f.x > f.y ? float4(1 - f.x, f.x - f.y, 0, f.y) : float4(1 - f.y, 0, f.y - f.x, f.x)) : (f.x + f.y < 1 ? float4(1 - f.x - f.y, f.x, f.y, 0) : float4(0, 1 - f.y, 1 - f.x, f.x + f.y - 1));          // the triangle the game draws
+    float3 p = mul(_ToWorld, float4(a.p * k.x + b.p * k.y + c.p * k.z + d.p * k.w, 1)).xyz; float away = distance(p, _GrEye.xyz), dist = away * (.92 + .16 * q.x); if (dist > _Range) return;
+    uint kind = dist < 12 ? 0 : dist < 60 ? 1 : 2; if (kind == 2 && ((id.x & 1) || (id.y & 1))) return; float room = kind == 0 ? 3 : 1.5; for (int j = 0; j < 4; j++) if (dot(_Planes[j].xyz, p) + _Planes[j].w < -room) return;
+    float4 col = a.c * k.x + b.c * k.y + c.c * k.z + d.c * k.w; float3 n = normalize(mul((float3x3)_ToWorld, a.n * k.x + b.n * k.y + c.n * k.z + d.n * k.w)); float3 rel = Rel(p), pat = Patches(rel, 0); if (col.a + .12 * pat.y < .5 || dot(n, UpAt(p)) + .05 * pat.y < .925) return;
+    float size = lerp(.55, 1.25, saturate(.5 + .8 * N2(rel, 21, 8))) * saturate((pat.y + .62) * 4) * saturate((_Range * lerp(.6, 1, q.w) - dist) / (_Range * .1)); if (size < .2) return;          // the far edge frays tile by tile
+    for (int m = 0; m < (int)_GrFlats; m++) if (_GrFlat[m].w > 2.5 && distance(p, _GrFlat[m].xyz) < _GrFlat[m].w - .8) return;          // not through a craft's floor
+    Tile t; t.p = p; t.h = size * (.85 + .3 * r.z); t.n = n; t.turn = floor(r.w * 3.99) * 1.5707963; t.c = col.rgb * _Tint * (.9 + .2 * q.y); t.seed = q.z; if (kind == 0) _Near.Append(t); else if (kind == 1) _Mid.Append(t); else _Wide.Append(t);
+}

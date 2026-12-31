@@ -23,10 +23,24 @@ Asked 2026-12-30: "finish kerbin first, throughly, as a proof of concept"; bette
   More than half of what the bumps cost is the shadow pass, which must be bent too (without it the ground lies in the shadow of its flat mesh). To save there: coarser bumps in the shadow pass.
 - **Brown under grass: yes, with thick grass.** With grass as sparse as the game's it is a field of dirt with tufts. With ours (220 blades a m2 to 12 m, 80 wider ones to 60 m, 15 to 160 m) it gives the grass its depth. The brown must fade between 12 and 55 m into the average of blades and gaps, or a brown disc surrounds the craft from 30 m up.
 
-## Not in the test, open
-- In the game: its own mesh and floating origin (noise needs coordinates near the camera), D3D11, Deferred, wet ground (EVE), DLSS motion, wind, craft standing on bent ground (feet sink in or float: flatten the bumps round craft). Who draws: our material on Parallax's quads.
-- Small dark specks where bare spots are meant (30 m up); pinholes in the bent rock; rock's bumps are stretched on steep faces.
-- The other grounds, next section. Then stones, twigs, ferns.
+## In the game: tried in the test copy, 2026-12-30 (`tools/ground/game/`)
+Rock, meadow and thick grass in `~/KSP-RT`, real light, 4K with DLSS 50 %. **Works, costs nothing measurable; not in the live game.**
+- **How:** `MiniSystemGround.dll` puts `Ground.shader` on Parallax's tiles (Kerbin, in flight, camera under 30 km; else Parallax's material is back) and leaves out Parallax's two grasses. Parallax still cuts the tiles and draws its other plants. Where grass may stand comes from `KerbinPlants`, in the mesh colour's alpha. `Tiles.compute` sows tufts to 200 m, thinning out from 120 m. Patterns stay exact far from the origin: whole cells and rest are worked out in doubles.
+- **GPU ms a frame, whole game, today / ours:** meadow 11.4 / 11.6; meadow from 30 m 10.6 / 10.3; cliff 9.5 / 9.7; cliff from 30 m 9.8 / 10.2; space center in a storm 10.4 / 10.4. From `nvidia-smi` load x frame time: differences under .5 mean nothing. Graphics memory the same (Parallax's pictures are still loaded).
+- **Checked by eye:** near, 30 m, 300 m, 28 km (no visible change-over), storm, edge of the space center, camera at 8 m/s (no smearing), a small craft standing on meadow and lying on rock, a kerbal lying on the meadow (none sinks or floats: ground stays flat under the 16 lowest parts).
+- **Brightness** within about 10 % of today's (meadow close up 15 to 20 % darker: brown between the blades), so orbit map and canopy still fit.
+- **Not checked:** a rover driving, a kerbal walking, wind (grass stands still), sunrise and sunset, the reflection probe, a long flight, other mods' cameras, boot on the live game's settings.
+- **Looks unfinished:** everywhere but rock and meadow the ground is plain map colour (desert, sand, snow): the other 14 kinds. Meadow beyond 200 m is smooth. Rock bumps from 30 m look like cobbles in places.
+
+Traps:
+- `Graphics.DrawMeshInstancedIndirect` took **9 ms** for 6,000 tufts, whatever was in them (about 1.4 us each, even with every vertex thrown away); the same through `DrawProceduralIndirect` and a buffer of corners .9 ms, in one draw or many. Cause not known.
+- The Deferred mod adds the sky's light itself: a shader that adds its own (`_Sky` = 1) glows in storms and at night.
+- A picture laid flat on a steep bump is drawn out into hairs: it is laid on again from the bump's own side (`side` in the fragment).
+- Shader values not declared in `Properties` are lost when the bundle is reloaded in the running game: black ground.
+- Pictures of today's ground taken just after the switch, or with the camera far from the craft, can show coarse blocks: sharp textures come back seconds later. Not a fault of the live game.
+- The test craft must be let go about 2.7 m up (`kerbal.py`); crashes kill the test save's pilots, and then nothing can be launched.
+
+Use: `OUT=~/KSP-RT/GameData/MiniSystem TUNE=1 ./build.sh`, `try.py boot`, `try.py start`, `try.py shoot m2 r30 -- now ours`, `try.py time ..`, `kerbal.py start`, `kerbal.py [pod] m|r`, `move.py m2 8`. At most four views a command. Without `TUNE=1` the plugin has no test commands.
 
 ## Grounds Kerbin needs: 16, two made (checked against `kerbinMap.h`, `look()`, 2026-12-30) [P]
 | Ground | Where | Recipe |
@@ -44,7 +58,7 @@ Asked 2026-12-30: "finish kerbin first, throughly, as a proof of concept"; bette
 16 are about 180 MB at 2048. The map knows dryness, wetness, snow, chalk, banks, woods; **it has no scree, pebbles or stony desert yet**. The space center's lawns have a Parallax shader of their own (`ParallaxKSCTerrain`): they must match our meadow.
 Later, with mountains of different origin (not built): dark volcanic rock.
 
-## The test scene
+## The test scene (`tools/ground/`; frozen: the shader goes on in `tools/ground/game/`)
 `pack.py` (pictures) and `grass.py` (Parallax's grass models), the patches by `../kerbin/game/canopy/lab/patch.py hill 2.5 -78.3` and `side 28.24 -48.95`, Parallax's grass pictures by `LAB_DO=Pics.Run PICS="BUNDLE|name.dds,.." lab.sh`.
 `shots.sh "m2 r30" pics+bumps+brown+thick now+grass` (`TIME=1`: frame times), options at the head of `Lab.cs`, `sheet.py` lays pictures side by side. 5 to 15 s a run; pictures in `logs/ground/` (not in git).
 In the scene Parallax's shader gets no light from the sky: its black shade there is not the game's.

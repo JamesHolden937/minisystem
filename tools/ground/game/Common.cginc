@@ -1,0 +1,40 @@
+// Ground of the game, shared by Ground.shader, Grass.shader and Tiles.compute. From ../Ground.cginc (the test scene), pictures only, and exact anywhere on the planet:
+// all coordinates are metres from the camera in a level frame (x east, y up, z north, fixed to the ground), and the plugin says for every pattern where the camera stands in it: whole cells + rest, worked out in doubles.
+#ifndef MINI_GROUND
+#define MINI_GROUND
+float4 _GrX, _GrY, _GrZ, _GrEye, _GrUp;          // the frame's axes in the world; camera, pixels a m at 1 m; up at the camera, camera's height over the sea
+float4 _GrI[9], _GrF[9], _GrH[10], _GrFlat[16], _GrCraft; float _GrR, _GrFlats;          // patterns: whole cells, rest; hexagons: whole xy, rest zw; ground kept flat under craft: middle, radius; all of them together; the planet's radius
+float3 Rel(float3 world) { float3 d = world - _GrEye.xyz; return float3(dot(_GrX.xyz, d), dot(_GrY.xyz, d), dot(_GrZ.xyz, d)); }
+float3 Turn(float3 v) { return float3(dot(_GrX.xyz, v), dot(_GrY.xyz, v), dot(_GrZ.xyz, v)); }
+float3 Back(float3 v) { return _GrX.xyz * v.x + _GrY.xyz * v.y + _GrZ.xyz * v.z; }
+float3 UpAt(float3 world) { return normalize(_GrUp.xyz + (world - _GrEye.xyz) / _GrR); }
+float Alt(float3 world) { float3 d = world - _GrEye.xyz; float u = dot(_GrUp.xyz, d); return _GrUp.w + u + (dot(d, d) - u * u) / (2 * _GrR); }
+uint H1(uint3 q) { uint h = q.x * 1597334673u ^ q.y * 3812015801u ^ q.z * 2798796415u; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; h *= 3266489917u; return h ^ (h >> 16); }
+float4 R4(uint h) { return float4(h & 255u, h >> 8 & 255u, h >> 16 & 255u, h >> 24) / 255.; }
+float3 Dir(int3 q) { return R4(H1(asuint(q))).xyz * 2 - 1; }
+#define FADE(size) saturate(2 - 4 * w / (size))
+// gradient noise, about -1..1. k: which pattern
+float N3(float3 p, float3 size, int k)
+{
+    float3 x = p / size + _GrF[k].xyz; int3 i = (int3)floor(x); float3 f = x - i, u = f * f * f * (f * (f * 6 - 15) + 10); i += (int3)_GrI[k].xyz;
+    float A = dot(Dir(i), f), B = dot(Dir(i + int3(1,0,0)), f - float3(1,0,0)), C = dot(Dir(i + int3(0,1,0)), f - float3(0,1,0)), E = dot(Dir(i + int3(1,1,0)), f - float3(1,1,0)), K = dot(Dir(i + int3(0,0,1)), f - float3(0,0,1)), L = dot(Dir(i + int3(1,0,1)), f - float3(1,0,1)), M = dot(Dir(i + int3(0,1,1)), f - float3(0,1,1)), N = dot(Dir(i + 1), f - 1);
+    return lerp(lerp(lerp(A, B, u.x), lerp(C, E, u.x), u.y), lerp(lerp(K, L, u.x), lerp(M, N, u.x), u.y), u.z) * 1.4;
+}
+float N2(float3 p, float size, int k)
+{
+    float2 x = p.xz / size + _GrF[k].xz; int2 i = (int2)floor(x); float2 f = x - i, u = f * f * f * (f * (f * 6 - 15) + 10); i += (int2)_GrI[k].xz;
+    return lerp(lerp(dot(Dir(int3(i, k)).xy, f), dot(Dir(int3(i + int2(1,0), k)).xy, f - float2(1,0)), u.x), lerp(dot(Dir(int3(i + int2(0,1), k)).xy, f - float2(0,1)), dot(Dir(int3(i + 1, k)).xy, f - 1), u.x), u.y) * 1.5;
+}
+// patches 4 to 200 m wide. x: lush or dry, y: bare or thick, z: rock, warm or cold
+float3 Patches(float3 p, float w)
+{
+    float a = N2(p, 170, 0), b = N2(p, 47, 1), c = N2(p, 13, 2), d = N2(p, 4.1, 3) * FADE(4.1);
+    return float3(.55 * a + .35 * b + .25 * c + .15 * d, .3 * b + .5 * c + .45 * d, .7 * a - .5 * b + .3 * c);
+}
+float Flat(float3 world)          // 0 under craft and round them, where the ground must lie as the game's own (feet and wheels stand on that)
+{
+    float f = 1; if (_GrFlats < .5 || distance(world, _GrCraft.xyz) > _GrCraft.w) return 1;
+    for (int k = 0; k < (int)_GrFlats; k++) f = min(f, smoothstep(0, 3, distance(world, _GrFlat[k].xyz) - _GrFlat[k].w)); return f;
+}
+struct Tile { float3 p; float h; float3 n; float turn; float3 c; float seed; };
+#endif
