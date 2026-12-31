@@ -38,7 +38,7 @@ Same views off and on; pictures in `logs/lighting/tour/` (not in git), numbers i
 
 - In a copy of the game: `LIGHTLAB_KSP=~/KSP-RT LIGHTLAB_API=d3d11|d3d12`, `dx12try.sh LABEL` (start, menu, flight, driver faults), `kspCopy.sh`, `dx12bisect.sh` (without parts of the game). Views `tour_views.py`; comparisons `nl*.py` (Natural Light), `rt*.py` (KSP Ray Tracer), `tour.py`; `beforeafter.py OLD.cfg NEW.cfg` (`VIEWS=".."`), `eyelive.py`, `wet.py`. A new `LightProbe.dll` reaches the copy only by `lightLab.py on` or by hand.
 
-## The eye: why storms were dark (2026-12-29, built, not installed)
+## The eye: why storms were dark (2026-12-29, installed 2026-12-31)
 - **Cause: our own Natural profile, not missing light.** Its automatic exposure opened too late and to 3.2x at most (key .3, `Filtering 65,97`). The storm's light itself is right: the ground gets about 1/6 of sunlit ground's. Soaked ground (EVE, below) darkens it once more. The ambient-by-weather plugin planned before is dropped: it would have painted over this.
 - **Cure:** key .6, `Filtering 85,98`, and up to **6x in air, 3.2x in space**. One profile has one limit, and at 6x a lit craft on black space burns out, so `Plugins/MiniSystemLight.dll` (`tools/light/`) sets the limit by air pressure twice a second (full 6x from 0.2 atm). It recognises our look by key .6 and 85,98: change these in both places. Other looks are left alone.
 - **Measured**, exposure live, median of 255, old and new: storm 64 / 83, dusk storm 29 / 36, night pad 25 / 33, beach 179 / 179, mountains 59 / 60, orbit 120 / 127; craft on black not burnt (0.0 % white). No GPU cost.
@@ -53,4 +53,4 @@ Disabling `WetSurfacesPerCameraRenderer` does **not** switch it off (its command
 
 ## Next
 Waves: wind-driven sea, lasting foam, breaking surf on one beach first. Ground variation. Models: the user, later.
-- Seen on the way: it rained at the space center in every shot over some 23 days of game time. Perhaps the standing-still weather whose fix is built and not installed; not looked into.
+- Seen on the way: it rained at the space center in every shot over some 23 days of game time. Perhaps the standing-still weather, whose fix is installed since 2026-12-31; not looked into.

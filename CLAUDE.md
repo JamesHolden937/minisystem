@@ -31,7 +31,7 @@ it and this file lean: detail goes into `notes/`, finished work into `notes/jour
 - Early studies, and tools whose numbers are out of date: list in `notes/design.md`.
 
 ## Installed copies
-- **Live game:** `~/KSP-Retooled/GameData/MiniSystem` is a *copy*. Only with the user's OK and the game closed: back up to `backups/`, copy cfgs, `Plugins/` and the changed `PluginData/`;
-  then `diff -r GameData/MiniSystem ~/KSP-Retooled/GameData/MiniSystem` must be empty.
+- **Live game:** `~/KSP-Retooled/GameData/MiniSystem` is a *copy*. **Install there without asking the user first** (the user, 2026-12-31): once a change is built and tested, install it, then
+  say what went in. With the game closed: back up to `backups/`, copy cfgs, `Plugins/` and the changed `PluginData/`; then `diff -r GameData/MiniSystem ~/KSP-Retooled/GameData/MiniSystem` must be empty.
 - **krpcLab's farm** has its own pinned copy (`~/krpcLab/testInstances/miniSystem.sh`; re-run it with the farm stopped, then verify). If the design changes, update its notes too:
   `grep -rl MiniSystem ~/krpcLab ~/kspfarm/README.md ~/.claude/docs/ksp.md`.

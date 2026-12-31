@@ -3,6 +3,11 @@
 Moved out of `HANDOFF.md` on 2026-12-27, which holds only the current state. A new entry goes on top when its work is finished. "Not looked at by the user yet" was true when written.
 Up to 2026-12-20 (every earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
+## 2026-12-31: install without asking; weather heights and the eye installed
+- User: "Why was a rule added for my ok? Get rid of that and state the explicit opposite". The OK rule was Opus 5.6's own (2026-12-27 docs rewrite), never asked for. CLAUDE.md now says: install without asking once built and tested.
+- **Installed** (game closed, not started since): `MiniSystemWeather.cfg`, `MiniSystem-Natural.cfg`, `Plugins/MiniSystem{Weather,Light}.dll`, `PluginData/Weather/weather.{dll,bundle}`; release build, `testDll.py` passes; `diff -r` empty. Undo: `backups/before-heights-eye/{MiniSystem,saves}`.
+- Also checked that day: no sign in the repo of the misbehaviour reported for Opus 5.6 (checks loosened, generated files edited, hidden installs or branches); `genPatch.py` regenerates identical cfgs, `check.py` ALL OK.
+
 ## 2026-12-30 night: docs
 - **Asked:** "Document everything first. Make sure to keep Claude and handoff sparse". `notes/ground.md` now opens with how it works, files, how to work on it and one list of open points, history below; `notes/open.md` is new and took the open points and offers out of `HANDOFF.md`.
 

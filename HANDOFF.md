@@ -7,11 +7,10 @@ The user's plan: **finish Kerbin first, as proof of concept, then the other bodi
 
 **Ground close up:** our own shader works in the test copy `~/KSP-RT` (rock, meadow, thick grass, far grassland, snow), not live. `notes/ground.md`.
 
-**Built, waiting for the user's OK to install** (game closed, backup first; independent of each other, all else live is identical to the repo):
-- Weather: clouds at their own heights, fog, a fix for weather that stands still after loading: `MiniSystemWeather.cfg`, `Plugins/MiniSystemWeather.dll`, `PluginData/Weather/weather.{dll,bundle}`. `notes/weather.md`, "Heights, fog, SPVE's storms".
-- The eye that opens in storms and at night: `MiniSystem-Natural.cfg`, `Plugins/MiniSystemLight.dll`. `notes/lighting.md`, "The eye".
+**Installed 2026-12-31, not looked at by the user yet** (live game identical to the repo, `diff -r` empty): weather heights, fog and the fix for weather standing still (`notes/weather.md`, "Heights, fog, SPVE's storms"); the eye that opens in storms and at night (`notes/lighting.md`, "The eye").
+**Install without asking** once built and tested (the user, 2026-12-31; CLAUDE.md).
 
-**Undo the last installs:** `notes/lighting.md`, "Lighting mods tried" (Natural Light), then "Installed" (Natural); before those, `backups/before-weather-shapes/{MiniSystem,saves,GpuSaver}`.
+**Undo the last installs:** `backups/before-heights-eye/{MiniSystem,saves}`; before those, `notes/lighting.md`, "Lighting mods tried" (Natural Light), then "Installed" (Natural); `backups/before-weather-shapes/{MiniSystem,saves,GpuSaver}`.
 
 ## Next
 1. The user's verdict on snow, edges and grassland (pictures sent), and their choice: rock outcrops with collision, or the 14 missing grounds.

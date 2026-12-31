@@ -1,6 +1,6 @@
 # Weather for Kerbin (2026-12-26)
 
-The simulation and the plugin that shows it on EVE's clouds. Installed in the live game (2026-12-27), except "Heights, fog, SPVE's storms". **"How it works now" is the current state;** the sections under "In the game" tell why, in the order it was built, and later ones overrule earlier ones. User: "how far could we get from a full weather system without making it really expensive?", then "build an offline proof of concept ... build up to level 3, see how performance looks", then "do completely generated cloud map if it isn't overly expensive and bad looking".
+The simulation and the plugin that shows it on EVE's clouds. Installed in the live game (2026-12-27; "Heights, fog, SPVE's storms" 2026-12-31). **"How it works now" is the current state;** the sections under "In the game" tell why, in the order it was built, and later ones overrule earlier ones. User: "how far could we get from a full weather system without making it really expensive?", then "build an offline proof of concept ... build up to level 3, see how performance looks", then "do completely generated cloud map if it isn't overly expensive and bad looking".
 
 ## How it works now
 | File (`tools/weather/`) | Does |

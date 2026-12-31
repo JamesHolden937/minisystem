@@ -5,6 +5,7 @@ What is next stands in `HANDOFF.md`. Here is the rest: points that belong to no 
 ## Installed in the live game, not looked at there yet
 - Kerbin's weather (storms, cover, cirrus; GpuSaver x16 -> x12), 2026-12-27.
 - Natural Light + Keystone, PlanetShine out, 2026-12-29.
+- Weather heights, fog, the fix for weather standing still; the eye that opens in storms and at night, 2026-12-31.
 - The Mun's rocks at mesh level 12.
 
 ## The user's verdict is missing
