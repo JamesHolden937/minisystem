@@ -16,6 +16,6 @@ The user's plan: **finish Kerbin first, as proof of concept, then the other bodi
 ## Next
 1. The user's verdict on snow, edges and grassland (pictures sent), and their choice: rock outcrops with collision, or the 14 missing grounds.
 2. The points under "Open" in `notes/ground.md`, then installing it.
-3. Waves: proposed to start from Natural Ocean (CC BY 4.0) and cure its foam on our coasts first; the user has not decided (`notes/waves.md`).
+3. Waves: proposed to start from Natural Ocean (CC BY 4.0) and cure its foam on our coasts first; the user has not decided (`notes/waves.md`). With it: our weather behind Keystone's `IWeather`, so that waves and Natural Light follow it. Natural Weather itself: not to be installed.
 
 **To ask:** may the test copy (`~/KSP-RT`, `~/.local/share/ksp-prefix-rt`) be deleted, once the ground is done.
