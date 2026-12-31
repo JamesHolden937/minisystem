@@ -3,7 +3,7 @@
 #ifndef MINI_GROUND
 #define MINI_GROUND
 float4 _GrX, _GrY, _GrZ, _GrEye, _GrUp;          // the frame's axes in the world; camera, pixels a m at 1 m; up at the camera, camera's height over the sea
-float4 _GrI[9], _GrF[9], _GrH[15], _GrFlat[16], _GrCraft; float _GrR, _GrFlats;          // patterns: whole cells, rest; hexagons: whole xy, rest zw; ground kept flat under craft: middle, radius; all of them together; the planet's radius
+float4 _GrI[11], _GrF[11], _GrH[15], _GrFlat[16], _GrCraft; float _GrR, _GrFlats;          // patterns: whole cells, rest; hexagons: whole xy, rest zw; ground kept flat under craft: middle, radius; all of them together; the planet's radius
 float3 Rel(float3 world) { float3 d = world - _GrEye.xyz; return float3(dot(_GrX.xyz, d), dot(_GrY.xyz, d), dot(_GrZ.xyz, d)); }
 float3 Turn(float3 v) { return float3(dot(_GrX.xyz, v), dot(_GrY.xyz, v), dot(_GrZ.xyz, v)); }
 float3 Back(float3 v) { return _GrX.xyz * v.x + _GrY.xyz * v.y + _GrZ.xyz * v.z; }

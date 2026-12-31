@@ -46,8 +46,8 @@ namespace MiniSystem
         }
 
         // ---- where the camera stands in every pattern, in doubles
-        static readonly Vector3d[] size = { new Vector3d(170, 1, 170), new Vector3d(47, 1, 47), new Vector3d(13, 1, 13), new Vector3d(4.1, 1, 4.1), new Vector3d(70, 40, 70), new Vector3d(11, 8, 11), new Vector3d(13, 7, 13), new Vector3d(3.1, 2, 3.1), new Vector3d(21, 1, 21) };          // Common.cginc, N2 and N3
-        static readonly Vector4[] cell = new Vector4[9], rest = new Vector4[9], hex = new Vector4[15], flat = new Vector4[16]; static double lat0 = 1e9, lon0; static Vector3d X, Y, Z; static float flatNext; static readonly List<KeyValuePair<Transform, Vector4>> feet = new List<KeyValuePair<Transform, Vector4>>();
+        static readonly Vector3d[] size = { new Vector3d(170, 1, 170), new Vector3d(47, 1, 47), new Vector3d(13, 1, 13), new Vector3d(4.1, 1, 4.1), new Vector3d(70, 40, 70), new Vector3d(11, 8, 11), new Vector3d(13, 7, 13), new Vector3d(3.1, 2, 3.1), new Vector3d(21, 1, 21), new Vector3d(2600, 1, 2600), new Vector3d(800, 1, 800) };          // Common.cginc, N2 and N3
+        static readonly Vector4[] cell = new Vector4[11], rest = new Vector4[11], hex = new Vector4[15], flat = new Vector4[16]; static double lat0 = 1e9, lon0; static Vector3d X, Y, Z; static float flatNext; static readonly List<KeyValuePair<Transform, Vector4>> feet = new List<KeyValuePair<Transform, Vector4>>();
         static double Wrap(double a) { return a - 360 * Math.Floor((a + 180) / 360); }
         static void Frame(Camera c, CelestialBody b)
         {
@@ -109,12 +109,12 @@ namespace MiniSystem
         }
 
         #if TUNE
-        // Ground.set on= grass= bumps= brown= light= tint=r,g,b | Ground.state | Ground.cam lat= lon= up= heading= pitch= fov= go= (m/s) on=
+        // Ground.set old= (1: snow line as before Wander) on= grass= bumps= brown= light= tint=r,g,b | Ground.state | Ground.cam lat= lon= up= heading= pitch= fov= go= (m/s) on=
         static TestEye eyeAt;
         static void Tune()
         {
             const string key = "FarmAgent.commands"; var all = AppDomain.CurrentDomain.GetData(key) as Dictionary<string, Func<Dictionary<string, string>, string>>; if (all == null) AppDomain.CurrentDomain.SetData(key, all = new Dictionary<string, Func<Dictionary<string, string>, string>>()); var C = CultureInfo.InvariantCulture;
-            all["Ground.set"] = a => { foreach (var x in a) switch (x.Key) { case "on": On = x.Value == "1"; break; case "grass": Grass = x.Value == "1"; break; case "bumps": Bumps = x.Value == "1"; break; case "brown": ground.SetFloat("_Brown", float.Parse(x.Value, C)); break; case "parts": Parts = int.Parse(x.Value); break; case "shadows": Shadows = int.Parse(x.Value); break; case "sky": float sk = float.Parse(x.Value, C); ground.SetFloat("_Sky", sk); blades.SetFloat("_Sky", sk); if (kinds != null) foreach (var m in kinds) m.SetFloat("_Sky", sk); break; case "light": ground.SetFloat("_Light", float.Parse(x.Value, C)); break; case "tint": var t = x.Value.Split(','); Tint = new Vector4(float.Parse(t[0], C), float.Parse(t[1], C), float.Parse(t[2], C)); break; } return "ok"; };
+            all["Ground.set"] = a => { foreach (var x in a) switch (x.Key) { case "on": On = x.Value == "1"; break; case "grass": Grass = x.Value == "1"; break; case "bumps": Bumps = x.Value == "1"; break; case "brown": ground.SetFloat("_Brown", float.Parse(x.Value, C)); break; case "parts": Parts = int.Parse(x.Value); break; case "old": Shader.SetGlobalFloat("_GrOld", float.Parse(x.Value, C)); break; case "shadows": Shadows = int.Parse(x.Value); break; case "sky": float sk = float.Parse(x.Value, C); ground.SetFloat("_Sky", sk); blades.SetFloat("_Sky", sk); if (kinds != null) foreach (var m in kinds) m.SetFloat("_Sky", sk); break; case "light": ground.SetFloat("_Light", float.Parse(x.Value, C)); break; case "tint": var t = x.Value.Split(','); Tint = new Vector4(float.Parse(t[0], C), float.Parse(t[1], C), float.Parse(t[2], C)); break; } return "ok"; };
             all["Ground.cam"] = a => { if (eyeAt == null) { var o = new GameObject("groundEye"); DontDestroyOnLoad(o); eyeAt = o.AddComponent<TestEye>(); } Func<string, float, float> N = (k, d) => a.TryGetValue(k, out string v) ? float.Parse(v, C) : d; eyeAt.on = N("on", 1) > 0; eyeAt.lat = double.Parse(a.TryGetValue("lat", out string l) ? l : "0", C); eyeAt.lon = double.Parse(a.TryGetValue("lon", out l) ? l : "0", C); eyeAt.up = N("up", 1.7f); eyeAt.heading = N("heading", 0); eyeAt.pitch = N("pitch", 0); eyeAt.fov = N("fov", 60); eyeAt.go = N("go", 0); eyeAt.since = Time.time; return "cam"; };
             all["Ground.eva"] = a => { Vessel v = FlightGlobals.ActiveVessel; var k = v.GetVesselCrew(); if (k.Count == 0) return "no crew"; Part p = k[0].KerbalRef != null ? k[0].KerbalRef.InPart : v.parts.First(x => x.protoModuleCrew.Contains(k[0])); return "out: " + (FlightEVA.fetch.spawnEVA(k[0], p, p.airlock, true) != null); };
             all["Ground.drop"] = a => { var k = FlightGlobals.ActiveVessel.evaController; if (k == null) return "no kerbal"; k.fsm.RunEvent(k.On_ladderLetGo); return k.fsm.currentStateName; };

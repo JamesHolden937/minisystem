@@ -7,6 +7,7 @@ The user's plan: **finish Kerbin first, as proof of concept, then the other bodi
 
 **Ground close up:** our own shader works in the test copy `~/KSP-RT` (rock, meadow, thick grass, far grassland, snow), not live. `notes/ground.md`.
 
+**Snow line wanders** (2026-12-31, test copy only; `notes/ground.md`, "The snow line wanders"): pictures sent, the user's verdict open. They asked whether large white areas vanish from orbit: no, orbit and above 30 km draw the map unchanged.
 **Installed 2026-12-31, not looked at by the user yet** (live game identical to the repo, `diff -r` empty): weather heights, fog and the fix for weather standing still (`notes/weather.md`, "Heights, fog, SPVE's storms"); the eye that opens in storms and at night (`notes/lighting.md`, "The eye").
 **Install without asking** once built and tested (the user, 2026-12-31; CLAUDE.md).
 

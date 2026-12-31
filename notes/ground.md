@@ -127,6 +127,14 @@ Before: the 4 m picture enlarged 11 and 121 times, so every size showed the same
 - **Brightness** (green) against today's: far views 1.03 to 1.17 (snow), 300 m 1.0, storm 1.0, 30 m .86, meadow at eye level .72 with clouds moving between the shots.
 - **Checked by eye:** `snow_grass_far.jpg`, `grass_near.jpg`, close to snow, polar ice, storm, border of grass and rock from 60 m, 30 m/s past snow (no smearing).
 
+### The snow line wanders (2026-12-31, asked: "the snow line looks pretty even on the mountains, should we make it wander a little?")
+- **Why it was level:** within 500 m of the line the shader snapped to the map's white (snow always above it, never below), and the map's white sits at one height. Also, with our snow off the map's pale white still came through the ground colour, so far ridges kept the old line.
+- **Now** (`Ground.shader`, `Wander`; in units of 900 m): noise 2.6 km and 800 m wide (.55, .25; spread about 150 m) plus slopes facing the pole lower, facing the equator higher (.30 x north part of the normal, full from 5 deg latitude). Within 500 m of the line only height + `Wander` decide; further off the map's white, as before. Where `Wander` is high snow also clings to steeper faces (`hold`, `lie`), or the lower edge would stay the level top of a wall. The map's own white (`pale`, from 1.5 km below the line up) is replaced by our ground wherever our snow is absent. Two patterns more in the plugin (9, 10), so `_GrI`/`_GrF` hold 11.
+- **Test switch:** `Ground.set old=1` (`try.py ... -- ours+old ours`) gives the line as before, for shots in the same light; nothing sets it outside tests.
+- **Seen:** `snowline_far.jpg` (before, strong, gentler), `snowline_far2.jpg` (before, gentler without the map's white), `snowline_near.jpg`. Snow runs down shaded flanks in tongues, bare elsewhere. Polar ice whole. Close to snow a little more rock. Brightness x6000 1.21, x12000 and w6000 1.05, near snow .93.
+- **Cost:** none measurable (x6000 16.05 / 16.16 ms, x12000 16.39 / 16.42; fps equal).
+- **Left:** where a ridge is a plateau over a wall (x6000), the cap's lower edge is still the wall's level top: the plateau is far above the line. At the 30 km switch to Parallax the line jumps by up to some 300 m, since Parallax and the orbit view draw the map's line. Not checked: the 30 km switch itself.
+
 ### The test scene (`tools/ground/`; frozen: the shader goes on in `tools/ground/game/`)
 `pack.py` (pictures) and `grass.py` (Parallax's grass models), the patches by `../kerbin/game/canopy/lab/patch.py hill 2.5 -78.3` and `side 28.24 -48.95`, Parallax's grass pictures by `LAB_DO=Pics.Run PICS="BUNDLE|name.dds,.." lab.sh`.
 `shots.sh "m2 r30" pics+bumps+brown+thick now+grass` (`TIME=1`: frame times), options at the head of `Lab.cs`, `sheet.py` lays pictures side by side. 5 to 15 s a run; pictures in `logs/ground/` (not in git).

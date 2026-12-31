@@ -14,7 +14,7 @@ VIEWS = dict(m2=(2.67109, -78.38641, 1.7, 40, 12, 60), m30=(2.67109, -78.38641, 
     # snow line from close by, polar ice
     snow=(27.398, -48.738, 30, 39, 12, 60), snow2=(27.398, -48.738, 1.7, 200, 4, 60), ice=(-80, 20, 30, 40, 8, 60), edge=(28.66010, -48.46503, 60, 225, 6, 60))
 def option(o):
-    p = o.split("+"); L.call("Ground.set", on=int("now" not in p), grass=int("nograss" not in p), brown=int("green" not in p), bumps=int("nobumps" not in p), shadows=int("noshadows" not in p), parts=next((int(x[1:]) for x in p if x[0] == "p" and x[1:].isdigit()), 7))
+    p = o.split("+"); L.call("Ground.set", old=int("old" in p), on=int("now" not in p), grass=int("nograss" not in p), brown=int("green" not in p), bumps=int("nobumps" not in p), shadows=int("noshadows" not in p), parts=next((int(x[1:]) for x in p if x[0] == "p" and x[1:].isdigit()), 7))
 def measure(v, opts):          # mean colour of the picture's lower half, against the first option
     import subprocess; subprocess.run([H + '/minisystem/.venv/bin/python', '-c', 'import sys,numpy as np\nfrom PIL import Image\nr=None\nfor f in sys.argv[1:]:\n a=np.asarray(Image.open(f).convert("RGB").resize((960,540)),float)[270:]; m=a.reshape(-1,3).mean(0); r=m if r is None else r; print(f.split("/")[-1][:-4].ljust(24), m.round(1), "ratio", (m/r).round(2))', *[f"{O}/{v}_{o.replace('+', '-')}.png" for o in opts]])
 def go(v, el=None, settle=6):
