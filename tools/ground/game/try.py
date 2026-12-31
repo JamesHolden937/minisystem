@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Our ground in the copy of the game (never the live one): try.py install | boot | start | stop | uninstall
+"""Our ground in the copy of the game (never the live one): try.py boot | start | stop | reload (a newly built ground.bundle, while the game runs)
   try.py shoot VIEW[:SUN] .. -- OPTIONS..    pictures logs/ground/game/VIEW_OPTIONS.png; options joined by +: now | ours, nograss, green, nobumps
   try.py time VIEW .. -- OPTIONS..           GPU ms a frame, in turns, twice
 Views stand on the ground: VIEWS. Build first: OUT=~/KSP-RT/GameData/MiniSystem TUNE=1 ./build.sh"""

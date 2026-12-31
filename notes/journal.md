@@ -3,6 +3,9 @@
 Moved out of `HANDOFF.md` on 2026-12-27, which holds only the current state. A new entry goes on top when its work is finished. "Not looked at by the user yet" was true when written.
 Up to 2026-12-20 (every earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
+## 2026-12-30 night: docs
+- **Asked:** "Document everything first. Make sure to keep Claude and handoff sparse". `notes/ground.md` now opens with how it works, files, how to work on it and one list of open points, history below; `notes/open.md` is new and took the open points and offers out of `HANDOFF.md`.
+
 ## 2026-12-30 night: snow, edge of grass and rock, grassland, in the test copy -- nothing installed live
 - **Asked:** "What's up with the snow, why did it revert to the old, altitude cutoff? Also the grass looks a little flat, and the cut from grass to rock seems unnatural".
 - **Done:** all three, and patterns that no longer change between flights. How, frame times, what was not checked: `notes/ground.md`, "Snow, edge of grass and rock, grassland". Pictures: `logs/ground/game/{snow_grass_far,grass_near}.jpg`.

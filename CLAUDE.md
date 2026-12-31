@@ -12,9 +12,10 @@ it and this file lean: detail goes into `notes/`, finished work into `notes/jour
 | Clouds of other bodies, atmosphere, terrain, Parallax, effects | `notes/visuals.md` |
 | Kerbin's weather and clouds | `notes/weather.md`, "How it works now" |
 | Grading, exposure, shadows, bounce light, waves to come | `notes/lighting.md` |
-| Our own ground shader and ground pictures (being tested) | `notes/ground.md` |
+| Our own ground close up: shader, pictures, grass, snow (test copy only) | `notes/ground.md` |
 | Our own planets | `notes/procPlanets.md` (rules, which file covers what), `notes/kerbin.md`, `notes/mun.md`, `notes/worlds.md` |
 | Test copies of the game | `notes/farm.md`, skill `kspfarm` |
+| Open points, offers, what the user has not judged yet | `notes/open.md` |
 | KSP in general | `~/.claude/docs/ksp.md` |
 
 ## Rules
