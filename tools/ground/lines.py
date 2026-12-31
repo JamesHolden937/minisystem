@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+"""Heights of snow line (r) and tree line (g) of our Kerbin for the ground shader, out of the game's map: lines.py -> logs/ground/lines.png, 2048 x 1024, 16 m a step, north at the top, longitude -180 at the left"""
+import os, struct
+import numpy as np
+from PIL import Image
+H = os.path.dirname(os.path.realpath(__file__)); F = H + "/../../GameData/MiniSystem/PluginData/Kerbin/ground.bin"
+with open(F, "rb") as f: w, h, lw, lh = struct.unpack("<8x4i", f.read(24))
+size = os.path.getsize(F); head = size - w * h * 4 - lw * lh * 16; L = np.memmap(F, "u1", "r", head + w * h * 4, (lh, lw, 16)); k = lw // 2048; a = np.stack([np.asarray(L[..., i], "f4").reshape(lh // k, k, lw // k, k).mean((1, 3)) for i in (9, 10)], -1)
+o = np.zeros(a.shape[:2] + (3,), "u1"); o[..., :2] = np.clip(a + .5, 0, 255); Image.fromarray(o).save(H + "/../../logs/ground/lines.png"); print("map", w, h, "layers", lw, lh, "head", head, "->", o.shape)
+if __name__ == "__main__":
+    for la, lo in (28.05, -49.5), (2.67, -78.4), (28.66, -48.46): y, x = int((.5 - la / 180) * o.shape[0]), int((lo / 360 + .5) * o.shape[1]); s = o[y - 2:y + 3, x - 2:x + 3, :2].astype(int) * 16; print(la, lo, "snow line round it", s[..., 0].tolist(), "tree line", s[2, 2, 1])

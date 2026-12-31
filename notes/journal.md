@@ -3,6 +3,11 @@
 Moved out of `HANDOFF.md` on 2026-12-27, which holds only the current state. A new entry goes on top when its work is finished. "Not looked at by the user yet" was true when written.
 Up to 2026-12-20 (every earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
+## 2026-12-30 night: snow, edge of grass and rock, grassland, in the test copy -- nothing installed live
+- **Asked:** "What's up with the snow, why did it revert to the old, altitude cutoff? Also the grass looks a little flat, and the cut from grass to rock seems unnatural".
+- **Done:** all three, and patterns that no longer change between flights. How, frame times, what was not checked: `notes/ground.md`, "Snow, edge of grass and rock, grassland". Pictures: `logs/ground/game/{snow_grass_far,grass_near}.jpg`.
+- **Wrong on the way:** snow first ran down to the woods; the turf picture at full strength looked like leather; brown holes in polar ice; channels' beds had straight edges.
+
 ## 2026-12-30 evening: large structure for our rock, in the test copy -- nothing installed live
 - **Asked:** "Our rock seems to lack large scale structure"; "Do 1 and 2" (cliff picture, channels), with close, medium and whole-mountain views to compare.
 - **Done:** both, snow on rock, and the wrong sign in the pictures' slopes. How, frame times, what was not checked: `notes/ground.md`, "Large structure of the rock". Pictures: `logs/ground/game/rock_{close,medium,mountain}.jpg`.

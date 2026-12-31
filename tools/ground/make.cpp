@@ -1,4 +1,4 @@
-// Ground pictures made by our own sums, no photographs: make rock|meadow|cliff N OUT -> N x N x 5 floats (r, g, b, height in m, what), a tile that repeats without a seam. pack.py makes the shader's pictures of it.
+// Ground pictures made by our own sums, no photographs: make rock|meadow|cliff|turf N OUT -> N x N x 5 floats (r, g, b, height in m, what), a tile that repeats without a seam. pack.py makes the shader's pictures of it.
 // rock: 4 m wide. Broken faces at four sizes, beds, a few long cracks; grain, stains, lichen.
 // meadow: 2 m wide. What lies under grass: soil crumbs, pebbles, a mat of dead stems, a few low shoots, each piece laid down on what is there already.
 #include <algorithm>
@@ -114,4 +114,16 @@ static void cliff()
     rows([&](int y) { for (int x = 0; x < N; x++) { size_t i = (size_t)y * N + x; F *p = P(x, y), m = dirt[i], st = run[i] * (1 - m), u = (x + .5f) / N, v = 1 - (y + .5f) / N; C c = mix({.43f, .415f, .385f}, {.36f, .36f, .36f}, ss(-.4f, .4f, p[1])); c = mix(c, {.44f, .37f, .30f}, .45f * ss(.05f, .7f, p[2])); c = mul(c, 1 + p[0] * 1.2f); c = mul(c, 1 - .30f * st * (.75f + .5f * fbm(u, v, 80, 3, 82)));
         C d = mul(mix({.41f, .385f, .345f}, {.33f, .30f, .26f}, ss(-.4f, .4f, p[2])), 1 + p[3]); c = mix(c, d, m * .85f); p[0] = c.r; p[1] = c.g; p[2] = c.b; p[3] = h[i]; p[4] = m; } });
 }
-int main(int c, char **v) { N = atoi(v[2]); px.assign((size_t)N * N * 5, 0); !strcmp(v[1], "rock") ? rock() : !strcmp(v[1], "cliff") ? cliff() : meadow(); FILE *f = fopen(v[3], "wb"); fwrite(px.data(), 4, px.size(), f); fclose(f); }
+// turf: 32 m wide, grassland from some way off, where no blades are drawn: tussocks, hollows between them, dry and lush patches, a few bare spots
+static void turf()
+{
+    const F W = 32; rows([&](int y) { for (int x = 0; x < N; x++)
+    {
+        F u = (x + .5f) / N, v = (y + .5f) / N, wu = u + .012f * fbm(u, v, 8, 5, 11, .55f), wv = v + .012f * fbm(u, v, 8, 5, 23, .55f), lush = fbm(u, v, 3, 6, 31, .55f), rough = ss(-.35f, .35f, fbm(u, v, 5, 4, 41)); uint32_t i0, i1, i2;
+        F a = faces(wu * 17, wv * 17, 17, 17, W / 17, W / 17, .16f, 100, i0, 1.6f), b = faces(wu * 52, wv * 52, 52, 52, W / 52, W / 52, .34f, 110, i1, 1.8f), c = faces(wu * 150, wv * 150, 150, 150, W / 150, W / 150, .5f, 120, i2, 1.8f), g = fbm(u, v, 300, 3, 200, .7f);
+        F h = .22f * fbm(u, v, 4, 4, 51) + a * .8f + b * lerp(.35f, 1, rough) + c * .8f + .018f * g; auto R1 = [](uint32_t i) { return (i >> 8 & 255) / 255.f - .5f; };
+        C k = mix({.30f, .36f, .19f}, {.43f, .42f, .22f}, ss(-.5f, .5f, -lush + .5f * R1(i1))); k = mix(k, {.50f, .45f, .28f}, .55f * ss(.2f, .8f, fbm(u, v, 11, 5, 61)) ); k = mul(k, 1 + .22f * R1(i0) + .30f * R1(i1) + .22f * R1(i2) + .20f * g + 1.1f * (b + .03f)); F bare = ss(.62f, .85f, fbm(u, v, 13, 5, 71, .6f)); k = mix(k, {.30f, .24f, .17f}, bare * .8f); h -= .05f * bare;
+        F *p = P(x, y); p[0] = k.r; p[1] = k.g; p[2] = k.b; p[3] = h; p[4] = bare;
+    } });
+}
+int main(int c, char **v) { N = atoi(v[2]); px.assign((size_t)N * N * 5, 0); !strcmp(v[1], "rock") ? rock() : !strcmp(v[1], "cliff") ? cliff() : !strcmp(v[1], "turf") ? turf() : meadow(); FILE *f = fopen(v[3], "wb"); fwrite(px.data(), 4, px.size(), f); fclose(f); }

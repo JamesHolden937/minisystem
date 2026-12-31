@@ -1,7 +1,7 @@
 // Our thick grass: tufts of bent blades (MiniSystemGround.cs) where Tiles.compute sowed them. Drawn without a mesh: DrawMeshInstancedIndirect took 9 ms for what takes 0.9 this way. uv: which blade, height along it
 Shader "MiniSystem/Grass"
 {
-    Properties { _Foot("", Float) = .32 _Sky("", Float) = 0 }
+    Properties { _Foot("", Float) = .24 _Sky("", Float) = 0 }
     SubShader
     {
         Tags { "RenderType" = "Opaque" "Queue" = "Geometry+5" } Cull Off
@@ -17,7 +17,7 @@ Shader "MiniSystem/Grass"
         void Put(uint id, uint tile, out float3 p, out float3 n, out float3 c)
         {
             A v = _Blades[id]; Tile t = _Tiles[tile]; float cs, sn; sincos(t.turn, sn, cs); float3 y = t.n, x = normalize(cross(y, _GrZ.xyz)), z = cross(x, y); float3 q = float3(cs * v.v.x - sn * v.v.z, v.v.y * t.h, sn * v.v.x + cs * v.v.z), m = float3(cs * v.n.x - sn * v.n.z, v.n.y, sn * v.n.x + cs * v.n.z);
-            p = t.p + x * q.x + y * q.y + z * q.z; n = normalize((x * m.x + y * m.y + z * m.z) * .3 + y); c = saturate(t.c * lerp(_Foot, 1, v.u.y) * (.90 + .20 * frac(v.u.x * float3(7, 5, 11) + t.seed)));
+            p = t.p + x * q.x + y * q.y + z * q.z; n = normalize((x * m.x + y * m.y + z * m.z) * .5 + y); c = saturate(t.c * lerp(_Foot, 1, v.u.y) * (.90 + .20 * frac(v.u.x * float3(7, 5, 11) + t.seed)));
         }
         ENDCG
         Pass

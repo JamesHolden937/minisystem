@@ -3,7 +3,7 @@
 #ifndef MINI_GROUND
 #define MINI_GROUND
 float4 _GrX, _GrY, _GrZ, _GrEye, _GrUp;          // the frame's axes in the world; camera, pixels a m at 1 m; up at the camera, camera's height over the sea
-float4 _GrI[9], _GrF[9], _GrH[13], _GrFlat[16], _GrCraft; float _GrR, _GrFlats;          // patterns: whole cells, rest; hexagons: whole xy, rest zw; ground kept flat under craft: middle, radius; all of them together; the planet's radius
+float4 _GrI[9], _GrF[9], _GrH[15], _GrFlat[16], _GrCraft; float _GrR, _GrFlats;          // patterns: whole cells, rest; hexagons: whole xy, rest zw; ground kept flat under craft: middle, radius; all of them together; the planet's radius
 float3 Rel(float3 world) { float3 d = world - _GrEye.xyz; return float3(dot(_GrX.xyz, d), dot(_GrY.xyz, d), dot(_GrZ.xyz, d)); }
 float3 Turn(float3 v) { return float3(dot(_GrX.xyz, v), dot(_GrY.xyz, v), dot(_GrZ.xyz, v)); }
 float3 Back(float3 v) { return _GrX.xyz * v.x + _GrY.xyz * v.y + _GrZ.xyz * v.z; }
@@ -36,5 +36,7 @@ float Flat(float3 world)          // 0 under craft and round them, where the gro
     float f = 1; if (_GrFlats < .5 || distance(world, _GrCraft.xyz) > _GrCraft.w) return 1;
     for (int k = 0; k < (int)_GrFlats; k++) f = min(f, smoothstep(0, 3, distance(world, _GrFlat[k].xyz) - _GrFlat[k].w)); return f;
 }
+// how rocky by slope alone: below 0 turf, above rock; the border wanders by some 15 deg of slope, in patches of 4 to 200 m
+float Rocky(float steep, float3 b) { return (.895 - steep) / .055 + 2.1 * b.y + 1.5 * b.z; }
 struct Tile { float3 p; float h; float3 n; float turn; float3 c; float seed; };
 #endif
