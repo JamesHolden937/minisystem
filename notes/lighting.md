@@ -52,5 +52,5 @@ EVE's (`EVE_WET_SURFACES_CONFIG`, wet-surfaces-Kerbin): fed by our rain, fully s
 Disabling `WetSurfacesPerCameraRenderer` does **not** switch it off (its command buffer stays on the camera): use `LightProbe.wet on=0`.
 
 ## Next
-Waves: wind-driven sea, lasting foam, breaking surf on one beach first. Ground variation. Models: the user, later.
+Waves: wind-driven sea, lasting foam, breaking surf on one beach first (`notes/waves.md`). Ground variation. Models: the user, later.
 - Seen on the way: it rained at the space center in every shot over some 23 days of game time. Perhaps the standing-still weather, whose fix is installed since 2026-12-31; not looked into.

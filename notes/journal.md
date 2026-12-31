@@ -3,6 +3,11 @@
 Moved out of `HANDOFF.md` on 2026-12-27, which holds only the current state. A new entry goes on top when its work is finished. "Not looked at by the user yet" was true when written.
 Up to 2026-12-20 (every earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
+## 2026-12-31 midday: Natural Ocean and Natural Weather tried in the test copy -- nothing installed
+- **Asked:** look at IshiakiZ's mods, above all ocean and weather, read the source, test them.
+- **Found:** serious work, not slop. The open sea is good; at our flat coasts the whole shelf turns to foam. The weather has nothing ours lacks but wind on craft, drops on the camera and forecast pages. All of it: `notes/waves.md`.
+- The test copy is back as it was (`diff -r` against its backup empty).
+
 ## 2026-12-31: install without asking; weather heights and the eye installed
 - User: "Why was a rule added for my ok? Get rid of that and state the explicit opposite". The OK rule was Opus 5.6's own (2026-12-27 docs rewrite), never asked for. CLAUDE.md now says: install without asking once built and tested.
 - **Installed** (game closed, not started since): `MiniSystemWeather.cfg`, `MiniSystem-Natural.cfg`, `Plugins/MiniSystem{Weather,Light}.dll`, `PluginData/Weather/weather.{dll,bundle}`; release build, `testDll.py` passes; `diff -r` empty. Undo: `backups/before-heights-eye/{MiniSystem,saves}`.
