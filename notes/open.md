@@ -20,6 +20,6 @@ What is next stands in `HANDOFF.md`. Here is the rest: points that belong to no 
 5. Laythe's and Duna's 3 km slopes are below stock's.
 
 ## Offered, no answer
-- **Weather, nearly free:** wind on craft (with a switch), a readout and forecast, waves by wind, lightning at the simulated rate, wind sound. Dearer: a middle cloud layer, lying snow, desert dust.
+- **Weather, nearly free:** wind on craft (with a switch), a readout and forecast, waves by wind, lightning at the simulated rate, wind sound. Dearer: a middle cloud layer, lying snow, desert dust. How Natural Weather does several of these: `notes/waves.md`.
 - **Kerbin:** climate features within biomes; smoother canopy beyond 2 to 3 km; the shimmer cure for sea ice; cost of our Parallax additions in flight.
 - **Other bodies:** small craters on the Mun; relief that shows twice from orbit; matt ground for more moons; Vall with Eeloo's cracks; a giant volcano on Duna. What each world should be: `notes/worlds.md`, under discussion.

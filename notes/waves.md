@@ -16,10 +16,16 @@ Tried in `~/KSP-RT` with Keystone 0.17.0 at 4K, then taken out again; the live g
 - **Needs wind:** through Keystone's `IWeather`; without a provider a fixed 4.6 m/s. Ours can answer (`Weather.WindAt`); `Seeing` must be set, or Natural Light fills the world with fog.
 - Not checked: motion, floating craft, under water, rain on water, night, other bodies.
 
-### Natural Weather: nothing for us to take over
+### Natural Weather: not to install, some parts to learn from
 - Its weather is noise and formulas by place and clock, its cloud cover a map of stock Kerbin. Ours simulates winds, fronts and storms on our own Kerbin.
 - Fair weather looked like ours with haze added; the chosen storm had hard cut edges and a sky too dark between clouds (`sky_*.jpg`). About 0 ms in fair weather, +1.4 to 2.2 ms in the storm, about 1 GB more graphics memory. It hides EVE's clouds, thus ours, and pushes craft by default.
-- **Worth reading there:** `Aero.cs` (wind on craft: drag, wings, control surfaces), `Lightning.cs`, `Drops.cs` (drops on the camera), the forecast pages.
+- **Worth learning from** (read 2026-12-31, not tried one by one; credit if used), in the order proposed:
+  1. **Keystone's `IWeather`** (`Provider.cs`): one interface for wind, rain, cloud shade. With ours behind it, Natural Light (installed) can dim by storms and Natural Ocean gets our wind. `Seeing` must be filled in; `SunDimmed` guards against dimming the Sun twice.
+  2. **Wind on craft** (`Aero.cs`): three Harmony patches take the wind off the airspeed of drag, wings and control surfaces; sampled once a physics step per craft with its change across the craft; none while packed; stands aside for other mods' wind.
+  3. **Gusts** (`Gusts.cs`): von Karman's spectrum as a field frozen into the air, 4 m to 2 km, the same for craft, smoke and rain at any point and time.
+  4. **Lying snow** (`Snow.cs`): balance of snowfall and thaw over three days at eight heights; ours has snowfall and temperature already, and our ground shader a snow line it could move.
+  5. **Light inside clouds** (`Skies.cs`, `skylight.glsl`): light spreads through the cloud like warmth, worked out on a grid. Would need EVE's cloud shader replaced: only as an idea.
+  6. Small: thunder from the shape of the flash, delayed by distance; dust devils; launch go / no go.
 
 ## What to use for our waves
 | From | What |
