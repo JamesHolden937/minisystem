@@ -21,6 +21,7 @@ The user's plan: **finish Kerbin first, as proof of concept, then the other bodi
 **Ice sheets redone** (2026-12-31, test copy only; `notes/ground.md`, "The ice sheets", with what is open): white, wind ridges, blue ice, crevasses. Then the dull grey and shelf front fixed (2026-12-31; the front's stock 30 m floor fix is **installed live**, not re-pinned in krpcLab's farm). Verdict open; `logs/ground/ice/front_{north,south}.jpg` sent. 2027-01-01: sheer front with big teeth on the north coast **chosen by the user "for now"** and installed live (kerbinGround.dll).
 
 ## Next
+0. **Highlands as Scottish moor with crags** (2027-01-01, test copy; `notes/ground.md`, "Upland moor"): pictures sent, the user's verdict open.
 1. **Start here: `notes/groundCompare.md`** (ground against Parallax, every biome; ice done, next worst: highlands speckled from above). The user's verdict open.
 2. The orbit snow (`git stash pop`; `Common.cginc`/`Ground.shader` have changed since, expect small conflicts).
 3. The points under "Open" and "Not checked" in `notes/ground.md`, rock outcrops with collision (offered), then installing the ground.

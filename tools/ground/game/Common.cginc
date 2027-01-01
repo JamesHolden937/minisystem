@@ -45,5 +45,28 @@ float4 Kinds(float3 p, float3 b)
     float4 k = _GrParams.SampleLevel(sampler_GrParams, _GrMap.xy + p.x * _GrMapD.xy + p.z * _GrMapD.zw, 0); k.x = saturate(k.x + 2 * k.x * (1 - k.x) * b.x);          // patches where the two meet
     return float4(smoothstep(.04, .6, k.x), smoothstep(.45, .9, k.y) * (1 - smoothstep(.04, .3, k.x)), smoothstep(.1, .8, k.z), smoothstep(.1, .7, k.w));
 }
+// Upland moor (asked 2027-01-01: highlands like Scotland): from 350 to 800 m up, where neither dry, cold nor badlands
+float Moor(float alt, float4 kind) { return smoothstep(350, 800, alt) * (1 - kind.x) * (1 - kind.z) * (1 - kind.w); }
+// crags that break through the turf on the moor, some 20 to 150 m, sooner on shoulders and slopes. On the scale of Rocky: over 0 rock
+float Crag(float3 p, float w, float steep, float moor, float3 b)
+{
+    if (moor <= 0) return -9;
+    float n = .6 * N2(p, 170, 0) + .75 * N3(p, float3(70, 40, 70), 4) + .35 * N3(p, float3(13, 7, 13), 6) * FADE(13) + .15 * b.y;
+    return lerp(-9, (n + 4 * min(1 - steep, .12) - .50) * 9, saturate(4 * moor));
+}
+// the moor's colours, each in broad soft patches with ragged edges: straw and olive grass, heather, rust bracken, dark peat. x: heather, y: rust, z: peat. Patterns other than the crags' own, or every crag gets a ring
+float3 MoorPatches(float3 p, float w, float3 b)
+{
+    float a = N2(p, 170, 0), far = N2(p, 800, 10), wide = N2(p, 2600, 9), m = N2(p, 47, 1), ragged = .22 * N2(p, 13, 2) * FADE(13) + .16 * N2(p, 4.1, 3) * FADE(4.1);
+    float heather = smoothstep(-.20, .45, .35 * m - .35 * a + .7 * far + ragged), rust = smoothstep(.10, .55, .55 * a + .35 * m - .45 * far + .4 * wide + ragged) * (1 - heather), peat = smoothstep(.25, .65, -.6 * a - .5 * m - .3 * wide + ragged);
+    return float3(heather, rust, peat);
+}
+float3 MoorTint(float3 c, float3 m, float3 b, float moor)
+{
+    float l = dot(c, float3(.3, .6, .1));
+    float3 t = l * lerp(float3(1.20, 1.06, .68), float3(.98, 1.07, .70), saturate(.5 + b.x));          // straw, olive
+    t = lerp(t, l * float3(1.04, .76, .70), .9 * m.x); t = lerp(t, l * float3(1.28, .93, .58), .65 * m.y); t = lerp(t, l * float3(.76, .68, .58), .6 * m.z);
+    return lerp(c, t, moor);
+}
 struct Tile { float3 p; float h; float3 n; float turn; float3 c; float seed; };
 #endif

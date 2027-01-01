@@ -36,6 +36,16 @@ One rock, one meadow, one turf and one grass everywhere; the place only sets the
 Seen in `logs/ground/game/settings.jpg` (Parallax, before, new; views `straw dunes bad cold wet desert`, `shore` in `try.py`). Cost: .5 ms on grass, none in the desert.
 Not checked: a badlands wall or chalk cliff close up, a real beach at the water, a walk across a border between settings, craft on sand.
 
+## Upland moor (2027-01-01, asked: highlands like Scotland, with rock outcrops)
+`Moor()` in `Common.cginc`: whole from 800 m, none below 350 m; not where dry, cold or badlands. So highlands and mountains, not lowland grass.
+- **Colours** (`MoorPatches`, `MoorTint`; ground and blades): straw and olive grass, heather, rust, dark peat, soft patches some 50 to 800 m. Heather and peat blades 45 % shorter.
+- **Crags** (`Crag`): live noise 170, 70 and 13 m, sooner on slopes; grey, no grass, edges drawn raised. Not collidable. No new noise patterns: they reuse 0, 1, 2, 3, 4, 6, 9, 10, so heather and rust must not use the crags' 4, or every crag gets a ring.
+- **From above, all grassland:** the turf picture's colour and contrast weaken from 25 to 160 m (the speckle).
+- **Cost** (highlands, sun 45): ours against Parallax 8.1 / 7.0 ms at 1.7 m, 6.8 / 6.7 from 220 m; 113 / 120 fps close.
+- **Seen:** `logs/ground/highlands_moor{,_close}.jpg`, `img/groundBiomes/`; view `crag` in `biomes.json`. Not checked: motion, the 350-800 m edge from close by, craft on a crag, low sun. The user's verdict open.
+- **A trap found:** `pictures.bundle` in the test copy was older than `lines.png`'s ice channel: all ground came out as snow. After `lines.py`, run `build.sh pictures`.
+- Mountains at 1800 m have no snow (line there 3950 m); older pictures that show some read a freed snow-line map.
+
 ## Files (`tools/ground/`)
 | File | What |
 |---|---|

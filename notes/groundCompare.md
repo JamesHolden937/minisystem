@@ -13,7 +13,7 @@ Open on ice: close up (1.7 m) the snow is smooth dunes with no grain, and a thin
 **Items 1 and 2 dealt with later on 2026-12-31** (`ground.md`, "The ice sheets"; ice pictures and their table rows redone 2027-01-01, the rest of the table is from before).
 1. **Ice is not white** (ice cap, both shelves). Ours smooth grey-brown, Parallax grainy brown; the map says .94,.95,.98. Noon sun is only some 10 deg there, which explains dimness but not the brown. Cause not known. Start: the same spot from orbit, then with our albedo drawn unlit.
 2. **Faults on ice, ours only:** dark holes near the horizon; a fine regular grid (moire) in the wide shots; scratch-like straw on the ice close up (the meadow's litter drawn on bare ground).
-3. **Highlands from above:** yellow-green-rust speckle like crumpled moss, and Parallax's bare rock patches are gone. Calm the turf's colour spread and put rock outcrops back (`Rocky`/`Bare` in `Common.cginc`).
+3. (Dealt with 2027-01-01, `ground.md` "Upland moor"; highlands, mountains, grasslands pictures redone.) **Highlands from above:** yellow-green-rust speckle like crumpled moss, and Parallax's bare rock patches are gone. Calm the turf's colour spread and put rock outcrops back (`Rocky`/`Bare` in `Common.cginc`).
 4. **Bare ground from above** (desert, badlands, shore sand): featureless. Needs forms of 10 to 200 m: dunes, washes, stony patches.
 5. **Sand ripples** close up: straight, evenly spaced stripes. Bend, branch and break them.
 6. **Rows in the grass** at middle distance on the mountain meadow (`mountains_close`, ours): looks ploughed. Suspect the sowing grid in `Tiles.compute`; not checked.
