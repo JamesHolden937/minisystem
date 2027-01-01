@@ -2,7 +2,7 @@
 
 Only the current state and the next step. Docs by topic: `CLAUDE.md`. Finished work and its undo: `notes/journal.md`. Everything else open: `notes/open.md`.
 
-## State (2026-12-30)
+## State (2026-12-31)
 The user's plan: **finish Kerbin first, as proof of concept, then the other bodies.** Order: ground, then waves.
 
 **Ground close up:** our own shader works in the test copy `~/KSP-RT` (rock, meadow, thick grass, far grassland, snow), not live. `notes/ground.md`.
@@ -15,9 +15,13 @@ The user's plan: **finish Kerbin first, as proof of concept, then the other bodi
 
 **Undo the last installs:** `backups/before-heights-eye/{MiniSystem,saves}`; before those, `notes/lighting.md`, "Lighting mods tried" (Natural Light), then "Installed" (Natural); `backups/before-weather-shapes/{MiniSystem,saves,GpuSaver}`.
 
+**One ground, set by place** (2026-12-31, test copy only; `notes/ground.md`, "Settings, not kinds"): dry, wet, cold, badlands, chalk, sand as settings of the same pictures. Verdict open.
+**Orbit snow like the close-up snow:** asked, then put aside for the ground. Unfinished in `git stash` (map and shader share the wander noise; last build failed on `int32_t`/`fmaxf` in `kerbinMap.h`, fix not applied).
+
 ## Next
-1. The user's verdict on snow, edges and grassland (pictures sent), and their choice: rock outcrops with collision, or the 14 missing grounds.
-2. The points under "Open" in `notes/ground.md`, then installing it.
-3. Waves: proposed to start from Natural Ocean (CC BY 4.0) and cure its foam on our coasts first; the user has not decided (`notes/waves.md`). With it: our weather behind Keystone's `IWeather`, so that waves and Natural Light follow it. Natural Weather itself: not to be installed.
+1. The user's verdict on the ground's settings and on snow (`logs/ground/game/settings.jpg`).
+2. The orbit snow (`git stash pop`; `Common.cginc`/`Ground.shader` have changed since, expect small conflicts).
+3. The points under "Open" and "Not checked" in `notes/ground.md`, rock outcrops with collision (offered), then installing the ground.
+4. Waves: proposed to start from Natural Ocean (CC BY 4.0) and cure its foam first; undecided (`notes/waves.md`). Natural Weather itself: not to be installed.
 
 **To ask:** may the test copy (`~/KSP-RT`, `~/.local/share/ksp-prefix-rt`) be deleted, once the ground is done.

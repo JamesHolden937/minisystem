@@ -21,11 +21,26 @@ Asked 2026-12-30: "finish kerbin first, throughly, as a proof of concept"; bette
 - **Bumps** reach 125 m and are flat under the 16 lowest parts of craft and kerbals (`Feet`), which stand on the game's own ground.
 - **Patterns** are exact far from the origin: whole cells and rest are worked out in doubles, from a fixed net of 5 deg (`Frame`).
 
+## Settings, not kinds (2026-12-31, asked: "don't make it material types, but changed params ... so it can blend slowly")
+One rock, one meadow, one turf and one grass everywhere; the place only sets them. `Kinds()` in `Common.cginc` reads `params.png` (written by `lines.py`; 2048 x 1024, 4.6 km a pixel, so kinds run into each other over kilometres): dry, wet, cold (tundra weight), badlands; chalk is `lines.png` b.
+
+| Setting | What it changes |
+|---|---|
+| dry | grass thinner and shorter, more bare earth and pale litter, stronger tussocks |
+| wet (not where dry) | grass taller, ground darker and a little glossy |
+| cold | grass thinner and shorter, grey-green lichen, some rust |
+| badlands | rock takes the map's red, beds strongly coloured, gravelly bare ground |
+| chalk | rock takes the map's pale colour, faint beds |
+| bare ground (no grass) | sand where very dry or below 4-9 m (fine grain, ripples 32 cm apart by live waves, dark wet rim at the water), else gravelly |
+
+Seen in `logs/ground/game/settings.jpg` (Parallax, before, new; views `straw dunes bad cold wet desert`, `shore` in `try.py`). Cost: .5 ms on grass, none in the desert.
+Not checked: a badlands wall or chalk cliff close up, a real beach at the water, a walk across a border between settings, craft on sand.
+
 ## Files (`tools/ground/`)
 | File | What |
 |---|---|
 | `make.cpp`, `pack.py [N]` | the pictures and `meta.txt` -> `logs/ground/` (not in git; make them anew, 2048 is the default) |
-| `lines.py` | snow and tree lines out of `ground.bin`; again when Kerbin's map changes |
+| `lines.py` | snow and tree lines and the settings map out of `ground.bin`; again when Kerbin's map changes |
 | `game/Ground.shader`, `Bend.cginc`, `Common.cginc` | the ground; its bumps; what ground, grass and sowing share |
 | `game/Grass.shader`, `Tiles.compute` | the blades; where they stand |
 | `game/MiniSystemGround.cs`, `Build.cs`, `build.sh` | the plugin; Unity's part of the build; the build |
@@ -63,7 +78,7 @@ Asked 2026-12-30: "finish kerbin first, throughly, as a proof of concept"; bette
 - Light differs between shots, since clouds move: compare brightness by several views, never by one.
 - Snow tied to one threshold leaves holes in flat white ground (brown spots in polar ice): look at `ice` after every change to snow.
 
-## Grounds Kerbin needs: 16, two made (cliff and turf are further pictures of these two; checked against `kerbinMap.h`, `look()`, 2026-12-30) [P]
+## Grounds Kerbin needs (superseded by "Settings, not kinds": no new pictures). The first list: 16, two made (cliff and turf are further pictures of these two; checked against `kerbinMap.h`, `look()`, 2026-12-30) [P]
 | Ground | Where | Recipe |
 |---|---|---|
 | **meadow**, **grey rock** | grassland, highlands; steep ground | made |

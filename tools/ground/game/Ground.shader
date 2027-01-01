@@ -18,7 +18,8 @@ Shader "MiniSystem/Ground"
         #include "UnityCG.cginc"
         #include "UnityPBSLighting.cginc"
         #include "Common.cginc"
-        sampler2D _RockA, _RockB, _CliffA, _CliffB, _TurfA, _TurfB, _GrLines, _MeadowA, _MeadowB; float4 _RockM, _CliffM, _MeadowM, _TurfM, _GrMap, _GrMapD; float3 _RockC, _CliffC, _MeadowC; float _Sky, _Brown, _Tess, _Range, _Light, _Gully, _GrTess;          // M: width, height; C: mean colour
+        sampler2D _RockA, _RockB, _CliffA, _CliffB, _TurfA, _TurfB, _GrLines, _MeadowA, _MeadowB; float4 _RockM, _CliffM, _MeadowM, _TurfM; static float BedsK = .45;          // how strongly the rock's beds are coloured
+        float3 _RockC, _CliffC, _MeadowC; float _Sky, _Brown, _Tess, _Range, _Light, _Gully, _GrTess;          // M: width, height; C: mean colour
         float Far(float d) { return saturate(1.25 - d / 100); }          // bumps: whole to 25 m, none from 125 m
         // the snow line wanders, in 900 m: tongues and bays 2.6 km and 800 m wide, lower on slopes facing the pole (out of the sun), higher on those facing the equator; weaker near the equator
         float _GrOld;          // test only (Ground.set old=1): the snow line as before
@@ -73,7 +74,7 @@ Shader "MiniSystem/Ground"
                 float fine = 1 - smoothstep(.003, .010, sqrt(length(dx) * length(dy))); [branch] if (fine > 0) { float3 g4; float4 a4; float2 b4; RockAt(_RockA, _RockB, p, n, dx, dy, _RockM.x / 7, 10, g4, a4, b4); a.rgb *= lerp(1, a4.rgb * 2, .7 * fine); g += g4 * 1.1 * fine; b.y *= lerp(1, b4.y, .5 * fine); } }          // grain, within some 3 m
             float4 be = Beds(p, alt, w, t); o.c = _RockC * a.rgb * 2 * lerp(1, a2.rgb * 2, .85); o.g = g2 + be.xyz; o.sky = b.y * b2.y;
             [branch] if (far > 0) { RockAt(_CliffA, _CliffB, p, n, dx, dy, _CliffM.x * 6, 7, g3, a3, b3); o.c *= lerp(1, a3.rgb * 2, .55 * far); o.g += g3 * far; o.sky *= lerp(1, b3.y, .8 * far); o.g *= lerp(1, .65, far); }
-            float e = smoothstep(-.45, .55, N3(p, float3(13, 7, 13), 6) + .5 * N3(p, float3(3.1, 2, 3.1), 7)); o.c *= 1 + .45 * t; o.own = g * lerp(.7, 1.25, e); o.g += o.own; o.up = .8 * (a.w - .5) * _RockM.y;          // e: broken or worn smooth
+            float e = smoothstep(-.45, .55, N3(p, float3(13, 7, 13), 6) + .5 * N3(p, float3(3.1, 2, 3.1), 7)); o.c *= 1 + BedsK * t; o.own = g * lerp(.7, 1.25, e); o.g += o.own; o.up = .8 * (a.w - .5) * _RockM.y;          // e: broken or worn smooth
             o.h = o.up + (a2.w - .55) * up; o.s = lerp(b.x, b2.x, .4); return o;          // where one can stand the cliff's great steps are drawn, not raised: feet and wheels stand on the game's flat ground
         }
         G Meadow(float3 p, float3 dx, float3 dy) { G o = (G)0; T t = Pic(_MeadowA, _MeadowB, p.xz, dx.xz, dy.xz, 1, _MeadowM.x, _GrH[6]); o.c = _MeadowC * t.a.rgb * 2; o.g = float3(t.b.x, 0, t.b.y); o.h = (t.a.w - .4) * _MeadowM.y; o.s = t.b.z; o.sky = t.b.w; return o; }
@@ -115,6 +116,7 @@ Shader "MiniSystem/Ground"
             void frag(I i, out half4 g0 : SV_Target0, out half4 g1 : SV_Target1, out half4 g2 : SV_Target2, out half4 g3 : SV_Target3)
             {
                 float3 p = Rel(i.p), nw = normalize(i.n), up = UpAt(i.p), n = Turn(nw), dx = ddx(p), dy = ddy(p), b; float w = sqrt(max(length(dx) * length(dy), 1e-12)), rock, d = length(p), steep = dot(nw, up), alt = Alt(i.p); up = Turn(up); b = Patches(p, w);
+                float4 kind = Kinds(p, b); float dry = kind.x, wet = kind.y, cold = kind.z, bad = kind.w, chalk = tex2Dlod(_GrLines, float4(_GrMap.xy + p.x * _GrMapD.xy + p.z * _GrMapD.zw, 0, 0)).b; BedsK = lerp(lerp(.45, 1.1, bad), .2, chalk);
                 // channels, three sizes, the small ones run into the large; through rock and, weaker, through turf
                 float cut = _Gully * smoothstep(.985, .80, steep), f0 = 0, f1 = 0, f2 = 0; float4 v0 = float4(0, 0, 0, .6), v1 = v0, v2 = v0; float3 m = n;
                 [branch] if (cut > 0)
@@ -136,13 +138,22 @@ Shader "MiniSystem/Ground"
                     float away = smoothstep(.12, .6, w), here = smoothstep(6, 45, d); T k = Pic(_TurfA, _TurfB, p.xz, dx.xz, dy.xz, 1, _TurfM.x, _GrH[13]); turf = lerp(1, k.a.rgb * 2, lerp(.25, .6, here)); tg = float3(k.b.x, 0, k.b.y) * lerp(.2, .45, here); open = lerp(1, k.b.w, .6 * here);
                     [branch] if (away > 0) { k = Pic(_TurfA, _TurfB, p.xz, dx.xz, dy.xz, 1, _TurfM.x * 7, _GrH[14]); turf *= lerp(1, k.a.rgb * 2, .6 * away); tg += float3(k.b.x, 0, k.b.y) * .6 * away; open *= lerp(1, k.b.w, .6 * away); }
                 }
+                turf = max(1 + (turf - 1) * lerp(1, 1.5, dry) * lerp(1, .6, cold), 0);
                 float2 lines = tex2Dlod(_GrLines, float4(_GrMap.xy + p.x * _GrMapD.xy + p.z * _GrMapD.zw, 0, 0)).rg * 4080; float pale = smoothstep(.25, .55, min(i.c.r, min(i.c.g, i.c.b)) * _Light) * smoothstep(-1500, -700, alt - lines.r) * (1 - _GrOld);          // the map's own snow, near and above the snow line: our snow alone may be white there, or the map's level line shows through
                 float3 base = i.c.rgb * _Light, map = base * (1 + float3(.16, -.02, -.14) * b.x * grass) * (1 + lerp(.10, .22, grass) * b.x) * lerp(1, shade * turf, grass), light = o.c / _MeadowC; float grey = dot(light, float3(.3, .6, .1));
                 // under grass: the ground's own brown, where blades stand, less and less from 12 to 55 m, where blades and gaps run into one colour; the map's green beyond them and where they hide the ground anyway
                 float blades = saturate((_Range - d) / (_Range * .4)), low = 1 - saturate(abs(dot(p, n)) / max(d, .01) * 3), brown = blades * (1 - .75 * low) * saturate(.85 - .5 * b.y) * lerp(1, .12, smoothstep(12, 60, d)); brown = grass * _Brown * max(brown, saturate(-b.y * 2.2 - .9) * saturate(1.6 - d / 70));
+                brown = saturate(brown * lerp(1, 1.35, dry) * lerp(1, .7, wet));          // dry grass stands thinner
                 brown = max(brown, .75 * grass * smoothstep(-1.5, -.2, t) * saturate(.7 - 1.2 * b.y));          // thin, stony turf next to rock
-                float3 soil = lerp(o.c, _MeadowC * 1.5 * turf, smoothstep(20, 90, d)), mead = lerp(map * lerp(grey, 1, .25 + .5 * smoothstep(20, 90, d)), lerp(soil, map * dot(soil, .333) / dot(map, .333), .3), brown), plain = map * lerp(1, grey, .25), stone = o.c * .92 * lerp(1, lerp(base / max(dot(base, .3333), .02), 1, pale) * .9, .5) * lerp(.85, 1.15, saturate(.5 + b.z));
-                float3 c = lerp(plain, mead, grass), g = o.g * lerp(lerp(.3, 1, grass), 1, rock) + cutg + tg * grass * (1 - rock); g -= n * dot(g, n); float3 bumped = normalize(n - g); float lie = dot(bumped, up); o.sky *= lerp(1, open, grass * (1 - rock));
+                brown *= lerp(1, .3, cold);          // in the cold moss hides the soil
+                float3 soil = lerp(o.c, _MeadowC * 1.5 * turf, smoothstep(20, 90, d)), mead = lerp(map * lerp(grey, 1, .25 + .5 * smoothstep(20, 90, d)), lerp(soil, map * dot(soil, .333) / dot(map, .333), .3 + .5 * dry), brown), stone = o.c * .92 * lerp(1, lerp(base / max(dot(base, .3333), .02), 1, pale) * .9, lerp(.5, .9, max(bad, chalk))) * lerp(.85, 1.15, saturate(.5 + b.z));
+                // one ground, set by how dry, wet and cold: lichen and rust in the cold, darker and glossier where wet
+                mead = lerp(mead, dot(mead, .333) * float3(1.25, 1.32, 1.05), .7 * cold * smoothstep(.1, .5, b.z)); mead *= lerp(1, float3(1.07, .98, .92), cold * smoothstep(.1, .5, -b.z)) * lerp(1, .86, wet);
+                // bare ground is the same again: sand where dry or at the sea (fine grain, ripples 32 cm apart), else gravelly; dark and wet at the water's edge
+                float shore = 1 - smoothstep(4, 9, alt), sand = max(smoothstep(.5, .9, dry) * (1 - bad), shore) * (1 - grass) * (1 - rock), stony = max(cold, bad) * (1 - sand), damp = (1 - smoothstep(.3, 1.8, alt + .4 * b.y)) * (1 - grass) * (1 - rock);
+                float2 at = p.xz / 4.1 + _GrF[3].xz; float phase = 6.2831853 * dot(at, float2(12, 5)) + 5 * b.x + 4 * N2(p, 4.1, 3) + 11 * N2(p, 13, 2), ripple = sand * saturate(1.5 - 12 * w) * smoothstep(-.35, .45, b.y - .4 * b.z);
+                float3 plain = map * lerp(1, grey, lerp(lerp(.25, .6, stony), .1, sand)) * (1 + .045 * sin(phase) * ripple) * lerp(1, .68, damp); o.s = lerp(o.s, .45, damp); o.s = lerp(o.s, max(o.s, .2), wet * (1 - rock));
+                float3 c = lerp(plain, mead, grass), g = o.g * lerp(lerp(lerp(lerp(.3, .8, stony), .08, sand), 1, grass), 1, rock) + float3(12, 0, 5) / 13 * (.18 * cos(phase) * ripple) + cutg + tg * grass * (1 - rock); g -= n * dot(g, n); float3 bumped = normalize(n - g); float lie = dot(bumped, up); o.sky *= lerp(1, open, grass * (1 - rock));
                 // turf on the rock's ledges, near other turf and not far above the trees; then snow
                 float ledge = rock * smoothstep(.70, .86, lie + .10 * b.x) * smoothstep(3.2, .6, t) * smoothstep(.02, .30, i.c.a) * smoothstep(900, 300, alt - lines.g); stone = lerp(stone, float3(.33, .37, .20) * lerp(.8, 1.15, saturate(dot(o.c, .333) * 1.6)), .85 * ledge);
                 // the map turns white at one height. Near it (500 m) we go by height and Wander alone, so the line wanders, and where Wander is high snow clings to steeper faces (or the lower edge is only the top of a wall); further off the map's white decides, as before. Here ribs and steep faces stay bare far above it, and snow reaches down in the channels and on ledges

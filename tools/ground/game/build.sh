@@ -7,6 +7,6 @@ unity() { local P=${LAB:-/tmp/groundGame}/$1; mkdir -p $P/Assets/Editor $P/Proje
     if grep -aiqE "shader error|compute.*: error|error CS" $P/log; then grep -aiE "shader error|error CS|: error" $P/log | sort -u; return 1; fi; cp $P/Out/$( [ $1 = pictures ] && echo pictures || echo ground ).bundle $O/PluginData/Ground/; }
 for w in $W; do case $w in
     shaders) unity shaders Ground.shader Common.cginc Bend.cginc Grass.shader Tiles.compute;;
-    pictures) L=../../../logs/ground; unity pictures $L/rock_a.png $L/rock_b.png $L/meadow_a.png $L/meadow_b.png $L/cliff_a.png $L/cliff_b.png $L/turf_a.png $L/turf_b.png $L/lines.png $L/meta.txt;;
+    pictures) L=../../../logs/ground; unity pictures $L/rock_a.png $L/rock_b.png $L/meadow_a.png $L/meadow_b.png $L/cliff_a.png $L/cliff_b.png $L/turf_a.png $L/turf_b.png $L/lines.png $L/params.png $L/meta.txt;;
     plugin) M=~/kspfarm/stockref/KSP_x64_Data/Managed; G=~/KSP-Retooled/GameData; csc -nologo -target:library -optimize+ -langversion:8 -unsafe -nowarn:1701,1702 ${TUNE:+-define:TUNE} -out:$O/Plugins/MiniSystemGround.dll -r:$M/Assembly-CSharp.dll -r:$M/UnityEngine.dll -r:$M/UnityEngine.CoreModule.dll -r:$M/UnityEngine.AssetBundleModule.dll -r:$M/UnityEngine.PhysicsModule.dll -r:$G/000_Harmony/0Harmony.dll -r:$G/ParallaxContinued/Plugins/ParallaxContinued.dll -r:$O/Plugins/MiniSystemKerbinGround.dll -r:/usr/lib/mono/4.8-api/Facades/netstandard.dll MiniSystemGround.cs;;
 esac; done; ls -la $O/PluginData/Ground $O/Plugins/MiniSystemGround.dll

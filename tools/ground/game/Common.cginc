@@ -38,5 +38,12 @@ float Flat(float3 world)          // 0 under craft and round them, where the gro
 }
 // how rocky by slope alone: below 0 turf, above rock; the border wanders by some 15 deg of slope, in patches of 4 to 200 m
 float Rocky(float steep, float3 b) { return (.895 - steep) / .055 + 2.1 * b.y + 1.5 * b.z; }
+// What kind of ground: not kinds of material but settings of one, which run into each other over kilometres (params.png, ../lines.py). x dry, y wet, z cold, w red badlands
+Texture2D _GrParams; SamplerState sampler_GrParams; float4 _GrMap, _GrMapD;          // place on the planet's maps: the camera's, and a metre east and north
+float4 Kinds(float3 p, float3 b)
+{
+    float4 k = _GrParams.SampleLevel(sampler_GrParams, _GrMap.xy + p.x * _GrMapD.xy + p.z * _GrMapD.zw, 0); k.x = saturate(k.x + 2 * k.x * (1 - k.x) * b.x);          // patches where the two meet
+    return float4(smoothstep(.04, .6, k.x), smoothstep(.45, .9, k.y) * (1 - smoothstep(.04, .3, k.x)), smoothstep(.1, .8, k.z), smoothstep(.1, .7, k.w));
+}
 struct Tile { float3 p; float h; float3 n; float turn; float3 c; float seed; };
 #endif
