@@ -18,7 +18,7 @@ The user's plan: **finish Kerbin first, as proof of concept, then the other bodi
 **One ground, set by place** (2026-12-31, test copy only; `notes/ground.md`, "Settings, not kinds"): dry, wet, cold, badlands, chalk, sand as settings of the same pictures. Verdict open.
 **Orbit snow like the close-up snow:** asked, then put aside for the ground. Unfinished in `git stash` (map and shader share the wander noise; last build failed on `int32_t`/`fmaxf` in `kerbinMap.h`, fix not applied).
 
-**Ice sheets redone** (2026-12-31, test copy only; `notes/ground.md`, "The ice sheets", with what is open): white, wind ridges, blue ice, crevasses. Then the dull grey and shelf front fixed (2026-12-31; the front's stock 30 m floor fix is **installed live**, not re-pinned in krpcLab's farm). Verdict open; `logs/ground/ice/front_{north,south}.jpg` sent.
+**Ice sheets redone** (2026-12-31, test copy only; `notes/ground.md`, "The ice sheets", with what is open): white, wind ridges, blue ice, crevasses. Then the dull grey and shelf front fixed (2026-12-31; the front's stock 30 m floor fix is **installed live**, not re-pinned in krpcLab's farm). Verdict open; `logs/ground/ice/front_{north,south}.jpg` sent. 2027-01-01: sheer front tried, **not kept**, the user to choose (`notes/ground.md`, open).
 
 ## Next
 1. **Start here: `notes/groundCompare.md`** (ground against Parallax, every biome; ice done, next worst: highlands speckled from above). The user's verdict open.

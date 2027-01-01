@@ -8,7 +8,9 @@ Not judged: motion, other sun heights, weather, the change-over at 30 km.
 Ours wins clearly close up wherever grass grows, and on mountains. It does not yet win from 220 m up: bare ground goes smooth and empty, grass ground goes speckled. Not ready for the live game because of the ice and the highlands from above.
 
 ## Work list, worst first
-**Items 1 and 2 dealt with later on 2026-12-31** (`ground.md`, "The ice sheets"; ice pictures here retaken, the judgement table below is from before).
+Open on ice: close up (1.7 m) the snow is smooth dunes with no grain, and a thin dark line crosses the northern shelf's close shot (cause not checked).
+
+**Items 1 and 2 dealt with later on 2026-12-31** (`ground.md`, "The ice sheets"; ice pictures and their table rows redone 2027-01-01, the rest of the table is from before).
 1. **Ice is not white** (ice cap, both shelves). Ours smooth grey-brown, Parallax grainy brown; the map says .94,.95,.98. Noon sun is only some 10 deg there, which explains dimness but not the brown. Cause not known. Start: the same spot from orbit, then with our albedo drawn unlit.
 2. **Faults on ice, ours only:** dark holes near the horizon; a fine regular grid (moire) in the wide shots; scratch-like straw on the ice close up (the meadow's litter drawn on bare ground).
 3. **Highlands from above:** yellow-green-rust speckle like crumpled moss, and Parallax's bare rock patches are gone. Calm the turf's colour spread and put rock outcrops back (`Rocky`/`Bare` in `Common.cginc`).
@@ -29,9 +31,9 @@ Ours wins clearly close up wherever grass grows, and on mountains. It does not y
 | Deserts | [ours, slightly](img/groundBiomes/deserts_close.jpg): reads as sand, Parallax as yellow turf; item 5 | [even, both dull](img/groundBiomes/deserts_wide.jpg) |
 | Badlands | [ours, slightly](img/groundBiomes/badlands_close.jpg): pebbles; much straw for a badland | [Parallax, slightly](img/groundBiomes/badlands_wide.jpg): ours smooth and pinker |
 | Tundra | [ours](img/groundBiomes/tundra_close.jpg): tufts and earth; bare patch large | [ours, slightly](img/groundBiomes/tundra_wide.jpg): colour and relief, a bit crumpled |
-| Ice Caps | [both bad](img/groundBiomes/ice_close.jpg) | [both bad](img/groundBiomes/ice_wide.jpg) |
-| Northern Ice Shelf | [both bad](img/groundBiomes/northernShelf_close.jpg) | [both bad](img/groundBiomes/northernShelf_wide.jpg) |
-| Southern Ice Shelf | [both bad](img/groundBiomes/southernShelf_close.jpg) | [both bad](img/groundBiomes/southernShelf_wide.jpg) |
+| Ice Caps | [ours, better (2027-01-01)](img/groundBiomes/ice_close.jpg) | [ours, better (2027-01-01)](img/groundBiomes/ice_wide.jpg) |
+| Northern Ice Shelf | [ours, better (2027-01-01)](img/groundBiomes/northernShelf_close.jpg) | [ours, better (2027-01-01)](img/groundBiomes/northernShelf_wide.jpg) |
+| Southern Ice Shelf | [ours, better (2027-01-01)](img/groundBiomes/southernShelf_close.jpg) | [ours, better (2027-01-01)](img/groundBiomes/southernShelf_wide.jpg) |
 | Water | [same](img/groundBiomes/water_close.jpg) (not our shader) | [same](img/groundBiomes/water_wide.jpg) |
 
 ## Seen in passing, not our shader
