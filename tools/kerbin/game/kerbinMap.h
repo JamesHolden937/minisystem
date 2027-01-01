@@ -105,6 +105,7 @@ struct Map {
         float t = seaTemperature(b, v), n = vn(At{b.x[v], b.y[v], b.z[v], b.o}, 5000, 804), fast = smooth(-1, -4, t) * smooth(-2.3f, -.9f, b.coast[v] + 2.4f * (n - .5f)); o[0] = std::max(smooth(1, -6, t), fast); o[1] = smooth(0, -9, t); o[2] = fast; }
     // Walls up to 160 m may be sheer, as Ireland's or Normandy's are (56 m from foot to edge). Higher ones lean back: this many metres more, 60 degrees or so at 300 m; or no rock would hold
     static float lean(float wall) { return wall > 160 ? wall - 160 : 0; }
+    // Ice (biome 6) breaks off sheer: its front rises within a few metres (ramp from share .1 to .4, the shelves carry under half at the water), rock's within 56 m
     // the finished height in metres over the sea, and its slope
     template<bool SLOPE = true> void height(const D3* n, Block& b, int c) const {
         read<!SLOPE>(n, b, c); bool any = false; float most[8] = {0}, *Q = b.q;
@@ -125,7 +126,7 @@ struct Map {
         ERO_IVDEP
         for (int v = 0; v < c; v++) {
             float h = b.bh[v], co = b.coast[v], cl = b.wall[v], low = co > 0 ? 2 + 60 * co : 60 * co, foot = h + smooth(5, 40, cl) * (std::min(h, low) - h), s = len(V3{b.bx[v] + b.sx[v], b.by[v] + b.sy[v], b.bz[v] + b.sz[v]});
-            float land = h + b.sh[v], wide = 56 + lean(cl), k = smooth(6, 6 + wide, in[v]), cliff = std::max(foot + (land - foot) * k, cl * high[v] * k), wall = 4 * k * (1 - k) * (cl - 4) * 1.4f / wide;
+            float land = h + b.sh[v], wide = 56 - 48 * smooth(.1f, .4f, b.w[6][v]) + lean(cl), k = smooth(6, 6 + wide, in[v]), cliff = std::max(foot + (land - foot) * k, cl * high[v] * k), wall = 4 * k * (1 - k) * (cl - 4) * 1.4f / wide;
             bool sea = co <= 0, edge = cl >= 5; b.h[v] = sea ? foot + b.sh[v] : edge ? cliff : land; b.slope[v] = !sea && edge ? std::max(s, wall) : s; }
         const Head s = *head; const float X = (float)(b.o.x - s.x), Y = (float)(b.o.y - s.y), Z = (float)(b.o.z - s.z);
         ERO_IVDEP
