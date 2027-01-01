@@ -13,7 +13,7 @@ it and this file lean: detail goes into `notes/`, finished work into `notes/jour
 | Kerbin's weather and clouds | `notes/weather.md`, "How it works now" |
 | Grading, exposure, shadows, bounce light, waves to come | `notes/lighting.md` |
 | Waves; the mods Natural Ocean and Natural Weather: tried, what to take from them | `notes/waves.md` |
-| Our own ground close up: shader, pictures, grass, snow (test copy only) | `notes/ground.md` |
+| Our own ground close up: shader, pictures, grass, snow (test copy only) | `notes/ground.md`; against Parallax, work list: `notes/groundCompare.md` |
 | Our own planets | `notes/procPlanets.md` (rules, which file covers what), `notes/kerbin.md`, `notes/mun.md`, `notes/worlds.md` |
 | Test copies of the game | `notes/farm.md`, skill `kspfarm` |
 | Open points, offers, what the user has not judged yet | `notes/open.md` |
