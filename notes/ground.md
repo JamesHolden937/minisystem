@@ -71,7 +71,7 @@ Not checked: a badlands wall or chalk cliff close up, a real beach at the water,
 - The Deferred mod adds the sky's light itself: a shader that adds its own (`_Sky` = 1) glows in storms and at night.
 - A picture laid flat on a steep bump is drawn out into hairs: it is laid on again from the bump's own side (`side` in the fragment).
 - Shader values not declared in `Properties` are lost when the bundle is reloaded in the running game: black ground.
-- Pictures of today's ground taken just after the switch, or with the camera far from the craft, can show coarse blocks: sharp textures come back seconds later. Not a fault of the live game.
+- **Parallax in coarse blocks close up** (every Parallax picture before 2026-12-31 taken after a jump was wrong; not a loading fault): the game adds up how far the floating origin has moved (`FloatingOrigin.TerrainShaderOffset`) and Parallax lays its pictures by it, so after far jumps the numbers lose precision. `Ground.cam` now resets it. The game resets it only high up, so a long low flight in the live game probably shows the same (not tried).
 - The test craft must be let go about 2.7 m up (`kerbal.py`); crashes kill the test save's pilots, and then nothing can be launched.
 - GLSL and HLSL words and Unity's own names clash: `flat`, and `g0` to `g3` (the outputs), are taken in `Ground.shader`.
 - Stop the test copy before building the plugin (overwriting its DLL in use was never tried). Shaders and pictures were built while it ran, without harm.

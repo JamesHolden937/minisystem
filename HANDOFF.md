@@ -19,7 +19,7 @@ The user's plan: **finish Kerbin first, as proof of concept, then the other bodi
 **Orbit snow like the close-up snow:** asked, then put aside for the ground. Unfinished in `git stash` (map and shader share the wander noise; last build failed on `int32_t`/`fmaxf` in `kerbinMap.h`, fix not applied).
 
 ## Next
-1. The user's verdict on the ground's settings and on snow (`logs/ground/game/settings.jpg`).
+1. The user's verdict on the ground against Parallax, every biome (`logs/ground/biomes/{close,close2,wide,wide2}.jpg`, made by `tools/ground/game/biomes.py`; `settings.jpg` had a broken Parallax column). Seen there: highlands lose Parallax's bare rock patches and look speckled; ice biomes come out grey-brown in both though the map is white (cause unknown); ripples too regular.
 2. The orbit snow (`git stash pop`; `Common.cginc`/`Ground.shader` have changed since, expect small conflicts).
 3. The points under "Open" and "Not checked" in `notes/ground.md`, rock outcrops with collision (offered), then installing the ground.
 4. Waves: proposed to start from Natural Ocean (CC BY 4.0) and cure its foam first; undecided (`notes/waves.md`). Natural Weather itself: not to be installed.
