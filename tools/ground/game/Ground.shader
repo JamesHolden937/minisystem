@@ -148,7 +148,9 @@ Shader "MiniSystem/Ground"
                     [branch] if (away > 0) { k = Pic(_TurfA, _TurfB, p.xz, dx.xz, dy.xz, 1, _TurfM.x * 7, _GrH[14]); turf *= lerp(1, k.a.rgb * 2, .6 * away); tg += float3(k.b.x, 0, k.b.y) * .6 * away; open *= lerp(1, k.b.w, .6 * away); }
                 }
                 turf = max(1 + (turf - 1) * lerp(1, 1.5, dry) * lerp(1, .6, cold), 0);
-                float2 lines = tex2Dlod(_GrLines, float4(_GrMap.xy + p.x * _GrMapD.xy + p.z * _GrMapD.zw, 0, 0)).rg * 4080; float pale = smoothstep(.25, .55, min(i.c.r, min(i.c.g, i.c.b)) * _Light) * smoothstep(-1500, -700, alt - lines.r) * (1 - _GrOld);          // the map's own snow, near and above the snow line: our snow alone may be white there, or the map's level line shows through
+                // icy: the map's ice, whatever the coarse snow line says near a warmer sea
+                float4 map4 = tex2Dlod(_GrLines, float4(_GrMap.xy + p.x * _GrMapD.xy + p.z * _GrMapD.zw, 0, 0)); float2 lines = map4.rg * 4080; float icy = smoothstep(.15, .45, map4.a + .08 * b.x);
+                float pale = smoothstep(.25, .55, min(i.c.r, min(i.c.g, i.c.b)) * _Light) * smoothstep(-1500, -700, alt - lines.r) * (1 - _GrOld);          // the map's own snow, near and above the snow line: our snow alone may be white there, or the map's level line shows through
                 float3 base = i.c.rgb * _Light, map = base * (1 + float3(.16, -.02, -.14) * b.x * grass) * (1 + lerp(.10, .22, grass) * b.x) * lerp(1, shade * turf, grass), light = o.c / _MeadowC; float grey = dot(light, float3(.3, .6, .1));
                 // under grass: the ground's own brown, where blades stand, less and less from 12 to 55 m, where blades and gaps run into one colour; the map's green beyond them and where they hide the ground anyway
                 float blades = saturate((_Range - d) / (_Range * .4)), low = 1 - saturate(abs(dot(p, n)) / max(d, .01) * 3), brown = blades * (1 - .75 * low) * saturate(.85 - .5 * b.y) * lerp(1, .12, smoothstep(12, 60, d)); brown = grass * _Brown * max(brown, saturate(-b.y * 2.2 - .9) * saturate(1.6 - d / 70));
@@ -172,8 +174,9 @@ Shader "MiniSystem/Ground"
                 }
                 else snow = (lines.r > 1 ? white : 1) * hold;          // far below the line: the map's white. Line at the sea (polar ice): snow whatever the map paints
                 snow = max(snow, white * hold * saturate(2 - lines.r / 150));          // a line near the sea: where the map is white it is ice, or the line's wandering lays bare soil on the ice's edge
+                snow = max(snow, icy * hold);
                 float3 firn = float3(.80, .83, .88) * (1 + .10 * b.x + .06 * b.y); firn = lerp(firn, max(firn, plain * white), smoothstep(4000, 20000, d)); stone = lerp(stone, firn, snow); c = lerp(lerp(c, firn, snow), o.c * .92, max(white, pale) * (1 - snow) * (1 - rock)); bumped = normalize(lerp(bumped, normalize(n - g * .4), snow)); o.s = lerp(o.s, .25, snow); o.sky = lerp(o.sky, max(o.sky, .8), snow);
-                float sheet = snow * saturate(1 - lines.r / 200) * (1 - rock), blue = 0;
+                float sheet = snow * max(saturate(1 - lines.r / 200), icy) * (1 - rock) * smoothstep(.955, .99, steep), blue = 0;
                 [branch] if (sheet > 0)
                 {
                     // bare ice: patches some hundred m wide where the wind sweeps the snow off, cracked into plates
@@ -198,6 +201,16 @@ Shader "MiniSystem/Ground"
                     bumped = normalize(lerp(bumped, normalize(n - float3(slope.x, 0, slope.z)), sheet)); o.s = lerp(o.s, lerp(.25, .62, blue), sheet);
                 }
                 c = lerp(c, stone, rock); n = bumped;
+                // the ice's walls, at the sea above all: layers of old snow lying level, bluer towards the water
+                float face = icy * smoothstep(.98, .93, steep) * saturate((220 - alt) / 60);
+                [branch] if (face > 0)
+                {
+                    float along = p.x + p.z, bed = N3(p, float3(70, 40, 70), 4), thin = N3(p, float3(3.1, 2, 3.1), 7) * FADE(2), split = N2(p, 13, 2);
+                    float layer = sin(alt * .9 + 7 * bed) * FADE(7) + .6 * sin(alt * 2.6 + 11 * bed) * FADE(2.4);
+                    float3 wall = lerp(float3(.48, .66, .78), float3(.80, .85, .90), smoothstep(0, 42, alt + 14 * split)) * (1 + .07 * layer + .08 * thin + .08 * b.x);
+                    wall = lerp(wall, float3(.80, .83, .88), smoothstep(.955, .99, steep));          // snow lies on what leans back
+                    c = lerp(c, wall, face); n = normalize(lerp(n, Turn(nw), .7 * face)); snow = max(snow, face); o.sky = lerp(o.sky, .85, face); o.s = lerp(o.s, .45, face);
+                }
                 SurfaceOutputStandardSpecular s = (SurfaceOutputStandardSpecular)0; UnityStandardData u; u.diffuseColor = saturate(c); u.occlusion = lerp(1, saturate(lerp(o.sky + .2 + 4 * w, .38 + .72 * o.sky, rock)), max(grass, rock)); u.specularColor = .02; u.smoothness = o.s; u.normalWorld = Back(n); UnityStandardDataToGbuffer(u, g0, g1, g2);
                 g3 = half4(_Sky * u.diffuseColor * max(0, ShadeSH9(half4(u.normalWorld, 1))) * u.occlusion, 1);
                 // snow under a low sun: light goes in and out of it and the whole blue sky shines on it, or it looks like brown earth. Nothing at night
