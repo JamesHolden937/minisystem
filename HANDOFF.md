@@ -18,8 +18,10 @@ The user's plan: **finish Kerbin first, as proof of concept, then the other bodi
 **One ground, set by place** (2026-12-31, test copy only; `notes/ground.md`, "Settings, not kinds"): dry, wet, cold, badlands, chalk, sand as settings of the same pictures. Verdict open.
 **Orbit snow like the close-up snow:** asked, then put aside for the ground. Unfinished in `git stash` (map and shader share the wander noise; last build failed on `int32_t`/`fmaxf` in `kerbinMap.h`, fix not applied).
 
+**Ice sheets redone** (2026-12-31, test copy only; `notes/ground.md`, "The ice sheets", with what is open): white, wind ridges, blue ice, crevasses. The user's verdict open; `logs/ground/ice/sheet.jpg` sent.
+
 ## Next
-1. **Start here: `notes/groundCompare.md`** (ground against Parallax, every biome, pictures and my work list; worst: ice grey-brown, highlands speckled from above). The user's verdict open.
+1. **Start here: `notes/groundCompare.md`** (ground against Parallax, every biome; ice done, next worst: highlands speckled from above; also the shelf front, `notes/ground.md`). The user's verdict open.
 2. The orbit snow (`git stash pop`; `Common.cginc`/`Ground.shader` have changed since, expect small conflicts).
 3. The points under "Open" and "Not checked" in `notes/ground.md`, rock outcrops with collision (offered), then installing the ground.
 4. Waves: proposed to start from Natural Ocean (CC BY 4.0) and cure its foam first; undecided (`notes/waves.md`). Natural Weather itself: not to be installed.

@@ -8,6 +8,7 @@ Not judged: motion, other sun heights, weather, the change-over at 30 km.
 Ours wins clearly close up wherever grass grows, and on mountains. It does not yet win from 220 m up: bare ground goes smooth and empty, grass ground goes speckled. Not ready for the live game because of the ice and the highlands from above.
 
 ## Work list, worst first
+**Items 1 and 2 dealt with later on 2026-12-31** (`ground.md`, "The ice sheets"; ice pictures here retaken, the judgement table below is from before).
 1. **Ice is not white** (ice cap, both shelves). Ours smooth grey-brown, Parallax grainy brown; the map says .94,.95,.98. Noon sun is only some 10 deg there, which explains dimness but not the brown. Cause not known. Start: the same spot from orbit, then with our albedo drawn unlit.
 2. **Faults on ice, ours only:** dark holes near the horizon; a fine regular grid (moire) in the wide shots; scratch-like straw on the ice close up (the meadow's litter drawn on bare ground).
 3. **Highlands from above:** yellow-green-rust speckle like crumpled moss, and Parallax's bare rock patches are gone. Calm the turf's colour spread and put rock outcrops back (`Rocky`/`Bare` in `Common.cginc`).

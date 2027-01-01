@@ -18,7 +18,7 @@ namespace MiniSystem
             DontDestroyOnLoad(this); string dir = Path.GetFullPath(Path.Combine(KSPUtil.ApplicationRootPath, "GameData/MiniSystem/PluginData/Ground")); var a = AssetBundle.LoadFromFile(dir + "/ground.bundle"); var b = AssetBundle.LoadFromFile(dir + "/pictures.bundle"); if (a == null || b == null) { Debug.LogError("[MiniSystem] ground: no bundles, Parallax's ground stays"); return; }
             var s = a.LoadAllAssets<Shader>(); sow = a.LoadAllAssets<ComputeShader>().FirstOrDefault(); Shader g = s.FirstOrDefault(x => x.name == "MiniSystem/Ground"), h = s.FirstOrDefault(x => x.name == "MiniSystem/Grass"); if (g == null || !g.isSupported) { Debug.LogError("[MiniSystem] ground shader NOT loaded, Parallax's ground stays"); return; }
             ground = new Material(g); foreach (string l in b.LoadAllAssets<TextAsset>()[0].text.Split('\n')) { var v = l.Trim().Split(' '); if (v.Length < 6) continue; string K = v[0] == "rock" ? "_Rock" : v[0] == "cliff" ? "_Cliff" : v[0] == "turf" ? "_Turf" : "_Meadow"; float[] f = v.Skip(1).Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray(); ground.SetTexture(K + "A", b.LoadAsset<Texture2D>(v[0] + "_a")); ground.SetTexture(K + "B", b.LoadAsset<Texture2D>(v[0] + "_b")); ground.SetVector(K + "M", new Vector4(f[0], f[1])); ground.SetVector(K + "C", new Vector4(f[2], f[3], f[4])); }
-            Shader.SetGlobalTexture("_GrLines", b.LoadAsset<Texture2D>("lines")); kindMap = b.LoadAsset<Texture2D>("params"); Shader.SetGlobalTexture("_GrParams", kindMap); a.Unload(false); b.Unload(false); ground.SetFloat("_Range", Range);
+            lineMap = b.LoadAsset<Texture2D>("lines"); Shader.SetGlobalTexture("_GrLines", lineMap); kindMap = b.LoadAsset<Texture2D>("params"); Shader.SetGlobalTexture("_GrParams", kindMap); a.Unload(false); b.Unload(false); ground.SetFloat("_Range", Range);
             if (h != null && h.isSupported && sow != null && SystemInfo.supportsComputeShaders) { blades = new Material(h); blades.SetFloat("_Foot", .24f); kernel = sow.FindKernel("Sow"); } else Debug.LogError("[MiniSystem] grass shader NOT loaded, Parallax's grass stays");
             var p = new Harmony("MiniSystem.Ground"); p.Patch(AccessTools.Method(typeof(TerrainShaderQuadData), "Initialize"), prefix: new HarmonyMethod(typeof(Ground), nameof(Mark))); p.Patch(AccessTools.Method(typeof(TerrainShaderQuadData), "DetermineMaterial"), postfix: new HarmonyMethod(typeof(Ground), nameof(Which)));
             p.Patch(AccessTools.Method(typeof(TerrainShaderQuadData), "Cleanup"), postfix: new HarmonyMethod(typeof(Ground), nameof(Gone))); p.Patch(AccessTools.Method(typeof(TerrainShaderQuadData), "OnQuadNormalUpdate"), postfix: new HarmonyMethod(typeof(Ground), nameof(Gone))); p.Patch(AccessTools.Method(typeof(ScatterData), "Evaluate"), prefix: new HarmonyMethod(typeof(Ground), nameof(Leave)));
@@ -46,8 +46,8 @@ namespace MiniSystem
         }
 
         // ---- where the camera stands in every pattern, in doubles
-        static readonly Vector3d[] size = { new Vector3d(170, 1, 170), new Vector3d(47, 1, 47), new Vector3d(13, 1, 13), new Vector3d(4.1, 1, 4.1), new Vector3d(70, 40, 70), new Vector3d(11, 8, 11), new Vector3d(13, 7, 13), new Vector3d(3.1, 2, 3.1), new Vector3d(21, 1, 21), new Vector3d(2600, 1, 2600), new Vector3d(800, 1, 800) };          // Common.cginc, N2 and N3
-        static readonly Vector4[] cell = new Vector4[11], rest = new Vector4[11], hex = new Vector4[15], flat = new Vector4[16]; static double lat0 = 1e9, lon0; static Vector3d X, Y, Z; static float flatNext; static readonly List<KeyValuePair<Transform, Vector4>> feet = new List<KeyValuePair<Transform, Vector4>>();
+        static readonly Vector3d[] size = { new Vector3d(170, 1, 170), new Vector3d(47, 1, 47), new Vector3d(13, 1, 13), new Vector3d(4.1, 1, 4.1), new Vector3d(70, 40, 70), new Vector3d(11, 8, 11), new Vector3d(13, 7, 13), new Vector3d(3.1, 2, 3.1), new Vector3d(21, 1, 21), new Vector3d(2600, 1, 2600), new Vector3d(800, 1, 800), new Vector3d(22, 1, 5), new Vector3d(7, 1, 1.8), new Vector3d(260, 1, 70) };          // Common.cginc, N2 and N3
+        static readonly Vector4[] cell = new Vector4[14], rest = new Vector4[14], hex = new Vector4[15], flat = new Vector4[16]; static double lat0 = 1e9, lon0; static Vector3d X, Y, Z; static float flatNext; static readonly List<KeyValuePair<Transform, Vector4>> feet = new List<KeyValuePair<Transform, Vector4>>();
         static double Wrap(double a) { return a - 360 * Math.Floor((a + 180) / 360); }
         static void Frame(Camera c, CelestialBody b)
         {
@@ -58,7 +58,7 @@ namespace MiniSystem
                 double x = (u - .57735027 * v) / s, y = 1.15470054 * v / s; hex[k] = new Vector4((float)Math.Floor(x), (float)Math.Floor(y), (float)(x - Math.Floor(x)), (float)(y - Math.Floor(y))); }
             Vector3d up = ((Vector3d)eye - b.position); double r = up.magnitude; up /= r; Shader.SetGlobalVector("_GrX", (Vector3)X); Shader.SetGlobalVector("_GrY", (Vector3)Y); Shader.SetGlobalVector("_GrZ", (Vector3)Z); Shader.SetGlobalVector("_GrEye", new Vector4(eye.x, eye.y, eye.z, c.projectionMatrix.m11 * c.pixelHeight / 2)); Shader.SetGlobalVector("_GrUp", new Vector4((float)up.x, (float)up.y, (float)up.z, (float)(r - b.Radius)));
             { Vector2 at(Vector3d w) { double y = b.GetLatitude(w), x = b.GetLongitude(w); return new Vector2((float)(Wrap(x) / 360 + .5), (float)(y / 180 + .5)); } Vector2 m = at(eye), e = at((Vector3d)eye + X * 5000) - m, f = at((Vector3d)eye + Z * 5000) - m; if (Mathf.Abs(e.x) > .5f) e.x -= Mathf.Sign(e.x); if (Mathf.Abs(f.x) > .5f) f.x -= Mathf.Sign(f.x); Shader.SetGlobalVector("_GrMap", m); Shader.SetGlobalVector("_GrMapD", new Vector4(e.x, e.y, f.x, f.y) / 5000); }          // place on the map of snow and tree lines
-            Shader.SetGlobalFloat("_GrR", (float)b.Radius); Shader.SetGlobalVectorArray("_GrI", cell); Shader.SetGlobalVectorArray("_GrF", rest); Shader.SetGlobalVectorArray("_GrH", hex);
+            Shader.SetGlobalFloat("_GrR", (float)b.Radius); Vector3d sun = (Planetarium.fetch.Sun.position - b.position).normalized; Shader.SetGlobalVector("_GrSun", new Vector4((float)Vector3d.Dot(sun, up), 0, 0, 0)); Shader.SetGlobalVectorArray("_GrI", cell); Shader.SetGlobalVectorArray("_GrF", rest); Shader.SetGlobalVectorArray("_GrH", hex);
         }
         // the ground stays as the game knows it under everything that stands on it: the 16 lowest parts of craft near the ground, looked up twice a second
         static void Feet()
@@ -78,7 +78,7 @@ namespace MiniSystem
         }
 
         // ---- grass
-        static Texture2D kindMap;
+        static Texture2D kindMap, lineMap;          // held here: a texture only the shaders know is freed at the next scene change, and they read grey
         struct V { public Vector3 p, n; public Color c; }
         static readonly Dictionary<PQ, ComputeBuffer> sown = new Dictionary<PQ, ComputeBuffer>(); static ComputeBuffer[] tiles = new ComputeBuffer[3], args = new ComputeBuffer[3]; static readonly int[] most = { 2048, 16384, 24576 }; static ComputeBuffer[] tuft; static Material[] kinds; static int diagonal = -1; static readonly Plane[] planes = new Plane[6]; static readonly Vector4[] sides = new Vector4[6];
         static ComputeBuffer Quad(PQ q)

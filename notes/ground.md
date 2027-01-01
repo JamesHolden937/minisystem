@@ -150,6 +150,15 @@ Before: the 4 m picture enlarged 11 and 121 times, so every size showed the same
 - **Cost:** none measurable (x6000 16.05 / 16.16 ms, x12000 16.39 / 16.42; fps equal).
 - **Left:** where a ridge is a plateau over a wall (x6000), the cap's lower edge is still the wall's level top: the plateau is far above the line. At the 30 km switch to Parallax the line jumps by up to some 300 m, since Parallax and the orbit view draw the map's line. Not checked: the 30 km switch itself.
 
+### The ice sheets (2026-12-31, asked: "we really need to work on our ice shelves ... realism, but ... extremely dull, and we don't want that")
+Meant as Antarctic shelves and caps (flat, snow, a wall at the sea), not Greenland's or Iceland's cracked valley glaciers.
+- **Brown ice** was the light, not the albedo: noon sun some 10 deg at 80 deg latitude. Snow now gets its own blue fill in `g3` by the sun's height (`_GrSun`, nothing at night). It ignores cloud cover: not checked in storms.
+- **Where** (`sheet` in `Ground.shader`): flat snow where the snow line is under 200 m. Wind ridges long east-west (7 x 1.8 m, 22 x 5 m, drifts 260 x 70 m; patterns 11-13), blue ice patches with plate cracks, crevasse fields (cracks 47 m apart, up to 7.6 m wide, some bridged). All drawn, nothing raised or collidable: a craft stands on a crevasse.
+- **A bug behind much else:** the plugin held no reference to `lines.png`, so a scene change could free it and the shader read grey (snow line 2040 m, chalk .5). Held now (`lineMap`). Earlier pictures of snow and chalk may have been taken like that.
+- **Snow at a low line:** where the line is under 150-300 m the map's white counts as snow (the line's wandering laid bare soil on the ice's edge); line at 0: snow on all that is not steep.
+- **Seen:** `logs/ground/ice/{sheet,front}.jpg`, `img/groundBiomes/*{ice,Shelf}*`. Cost on the ice: none measurable; meadow `m2` 8.2 -> 8.9 ms and 103 against 115 fps for all of our ground, not split by cause.
+- **Open:** at the shelf front (74.0 -12.9, camera over sea at -12.55, heading 270) a dark green strip along the top of the wall and sea ice meeting it in square steps; dull grey where ice gives way to tundra; close up the snow has ridges but no grain; shelf heights 35-170 m (median 117, real 20-60: needs new Kerbin heights); no flat-topped bergs (Parallax's GiantBerg only); crevasses lie by chance, not by the front or the grounding line; patterns near 78 deg can differ between flights (the frame's 6 deg hysteresis).
+
 ### The test scene (`tools/ground/`; frozen: the shader goes on in `tools/ground/game/`)
 `pack.py` (pictures) and `grass.py` (Parallax's grass models), the patches by `../kerbin/game/canopy/lab/patch.py hill 2.5 -78.3` and `side 28.24 -48.95`, Parallax's grass pictures by `LAB_DO=Pics.Run PICS="BUNDLE|name.dds,.." lab.sh`.
 `shots.sh "m2 r30" pics+bumps+brown+thick now+grass` (`TIME=1`: frame times), options at the head of `Lab.cs`, `sheet.py` lays pictures side by side. 5 to 15 s a run; pictures in `logs/ground/` (not in git).

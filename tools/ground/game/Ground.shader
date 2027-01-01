@@ -26,6 +26,15 @@ Shader "MiniSystem/Ground"
         float Wander(float3 p, float3 n) { return .55 * N2(p, 2600, 9) + .25 * N2(p, 800, 10) + .30 * n.z * clamp((_GrMap.y - .5) * 36, -1, 1); }
         struct G { float3 c; float3 g; float h, s, sky; float3 own; float up; };          // colour, slope of the height, height m, smoothness, open sky; own, up: slope and height of the rock's small picture alone
         struct T { float4 a, b; };
+        // the ice sheets (snow line at sea level): snow the wind has carved, bare blue ice it has swept clean, fields of crevasses. All drawn, none raised: wheels stand on the game's flat ground
+        float4 _GrSun;          // sine of the sun's height over the camera's horizon
+        float Noise(float2 x, int k) { x += _GrF[k].xz; int2 i = (int2)floor(x); float2 f = x - i, u = f * f * f * (f * (f * 6 - 15) + 10); i += (int2)_GrI[k].xz; return lerp(lerp(dot(Dir(int3(i, k)).xy, f), dot(Dir(int3(i + int2(1,0), k)).xy, f - float2(1,0)), u.x), lerp(dot(Dir(int3(i + int2(0,1), k)).xy, f - float2(0,1)), dot(Dir(int3(i + 1, k)).xy, f - 1), u.x), u.y) * 1.5; }
+        // ridges long in x (the wind), sharp crests: slope of their height. size: length, spacing, m; high: m
+        float3 Ridges(float3 p, float2 size, float high, int k)
+        {
+            float2 x = p.xz / size; float e = .06; float3 v = float3(Noise(x, k), Noise(x + float2(e, 0), k), Noise(x + float2(0, e), k)); v = 1 - sqrt(v * v + .01); v *= v;
+            return float3((v.y - v.x) / (e * size.x), v.x, (v.z - v.x) / (e * size.y)) * float3(high, 1, high);          // x, z: slope; y: 0 trough to 1 crest
+        }
         // great beds of the cliffs, 27 and 8 m thick, here and there: hard ones stand out and are paler. Slope, height
         float4 Beds(float3 p, float alt, float w, out float tone)
         {
@@ -161,11 +170,38 @@ Shader "MiniSystem/Ground"
                 {
                     float hollow = f0 * (.62 - v0.w) * .8 + f1 * (.62 - v1.w) * .7 + f2 * (.6 - v2.w) * .3 + .25 * (1 - o.sky) * rock; snow = smoothstep(-.03, .05, high - .75 * (1 - hold) * (1 - .6 * saturate(wv * 2.5)) + hollow + .16 * b.x + .10 * b.y) * smoothstep(.40, .58, lie + .5 * hollow + .45 * clamp(wv, -.25, .4));
                 }
-                else snow = white * hold;          // polar ice
+                else snow = (lines.r > 1 ? white : 1) * hold;          // far below the line: the map's white. Line at the sea (polar ice): snow whatever the map paints
+                snow = max(snow, white * hold * saturate(2 - lines.r / 150));          // a line near the sea: where the map is white it is ice, or the line's wandering lays bare soil on the ice's edge
                 float3 firn = float3(.80, .83, .88) * (1 + .10 * b.x + .06 * b.y); firn = lerp(firn, max(firn, plain * white), smoothstep(4000, 20000, d)); stone = lerp(stone, firn, snow); c = lerp(lerp(c, firn, snow), o.c * .92, max(white, pale) * (1 - snow) * (1 - rock)); bumped = normalize(lerp(bumped, normalize(n - g * .4), snow)); o.s = lerp(o.s, .25, snow); o.sky = lerp(o.sky, max(o.sky, .8), snow);
+                float sheet = snow * saturate(1 - lines.r / 200) * (1 - rock), blue = 0;
+                [branch] if (sheet > 0)
+                {
+                    // bare ice: patches some hundred m wide where the wind sweeps the snow off, cracked into plates
+                    float swept = Noise(p.xz / 800, 10) + .6 * Noise(p.xz / 170, 0) + .25 * Noise(p.xz / 47, 1) + .10 * Noise(p.xz / 13, 2); blue = .88 * smoothstep(.22, .62, swept);
+                    float3 slope = Ridges(p, float2(260, 70), 2.2, 13) * float3(1, 0, 1);          // drifts
+                    float3 r1 = Ridges(p, float2(22, 5), .55, 11), r2 = Ridges(p, float2(7, 1.8), .17, 12); float k1 = FADE(5) * (1 - blue), k2 = FADE(1.8) * (1 - blue), in1 = smoothstep(-.35, .25, Noise(p.xz / 47, 1));          // sastrugi, in fields
+                    slope += r1 * float3(1, 0, 1) * k1 * in1 + r2 * float3(1, 0, 1) * k2;
+                    float3 white = firn * (1 + .16 * (r1.y - .4) * k1 * in1 + .14 * (r2.y - .4) * k2);
+                    float crack = 1 - smoothstep(.0, .06 + w / 6, abs(Noise(p.xz / 13, 2) + .25 * Noise(p.xz / 4.1, 3))), vein = smoothstep(-.5, .5, Noise(p.xz / 47, 1));
+                    float3 glace = lerp(float3(.36, .56, .74), float3(.52, .70, .83), vein) * (1 - .22 * crack * FADE(13)) + .12 * crack * smoothstep(.2, .6, Noise(p.xz / 21, 8)) * FADE(13);
+                    float3 ice = lerp(white, glace, blue);
+                    // crevasses: fields a km or two wide, long cracks side by side some 47 m apart, opening and closing, half of them bridged by snow
+                    float field = smoothstep(.16, .42, Noise(p.xz / 2600, 9) + .3 * Noise(p.xz / 800, 10));
+                    [branch] if (field > 0)
+                    {
+                        float2 at = p.xz / 47 + _GrF[1].xz; float u = at.x + .9 * Noise(p.xz / 170, 0) + .12 * Noise(p.xz / 13, 2), d1 = abs(frac(u) - .5) * 47, open = saturate(.55 + 1.6 * Noise(p.xz / 70, 4)) * field, half = 3.8 * open, soft = max(w * .7, .15);
+                        float gap = open * saturate((half - d1) / soft + .5) * min(1, 2 * half / max(w, 1e-3)), lip = field * saturate(1 - abs(d1 - half - 1.2) / 2) * step(.01, open), sag = field * (1 - open) * saturate(1 - d1 / 5);
+                        float3 deep = lerp(float3(.30, .55, .72), float3(.015, .07, .16), saturate((half - d1) / max(half, .1) * 1.4));
+                        ice = lerp(ice, deep, gap); ice *= 1 + .05 * lip - .10 * sag; slope.x += sign(frac(u) - .5) * (.5 * saturate(1 - abs(d1 - half) / (1 + w)) * open + .12 * sag) * FADE(20); slope *= 1 - gap; o.sky *= 1 - .6 * gap;
+                    }
+                    stone = lerp(stone, ice, sheet); c = lerp(c, ice, sheet);
+                    bumped = normalize(lerp(bumped, normalize(n - float3(slope.x, 0, slope.z)), sheet)); o.s = lerp(o.s, lerp(.25, .62, blue), sheet);
+                }
                 c = lerp(c, stone, rock); n = bumped;
                 SurfaceOutputStandardSpecular s = (SurfaceOutputStandardSpecular)0; UnityStandardData u; u.diffuseColor = saturate(c); u.occlusion = lerp(1, saturate(lerp(o.sky + .2 + 4 * w, .38 + .72 * o.sky, rock)), max(grass, rock)); u.specularColor = .02; u.smoothness = o.s; u.normalWorld = Back(n); UnityStandardDataToGbuffer(u, g0, g1, g2);
                 g3 = half4(_Sky * u.diffuseColor * max(0, ShadeSH9(half4(u.normalWorld, 1))) * u.occlusion, 1);
+                // snow under a low sun: light goes in and out of it and the whole blue sky shines on it, or it looks like brown earth. Nothing at night
+                g3.rgb += u.diffuseColor * u.occlusion * snow * float3(.17, .23, .34) * smoothstep(-.03, .15, _GrSun.x) * (1 - .7 * smoothstep(.25, .7, _GrSun.x));
                 #ifndef UNITY_HDR_ON
                 g3.rgb = exp2(-g3.rgb);
                 #endif
