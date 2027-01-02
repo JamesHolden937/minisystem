@@ -28,6 +28,9 @@ Shader "MiniSystem/Ground"
         struct T { float4 a, b; };
         // the ice sheets (snow line at sea level): snow the wind has carved, bare blue ice it has swept clean, fields of crevasses. All drawn, none raised: wheels stand on the game's flat ground
         float4 _GrSun;          // sine of the sun's height over the camera's horizon
+        // cloud over a point: _GrSky (MiniSystemGround.cs, Sky) round the camera; 0 open sky, 1 hidden. _GrSkyOff: test only
+        sampler2D _GrSky; float4 _GrSkyM, _GrSkyX, _GrSkyZ; float _GrSkyOff;
+        float Clouded(float3 world, float alt) { float3 d = world - _GrEye.xyz; float4 c = tex2Dlod(_GrSky, float4((float2(dot(d, _GrSkyX.xyz), dot(d, _GrSkyZ.xyz)) - _GrSkyM.xy) * _GrSkyM.z + .5, 0, 0)); float l = clamp(alt / 2000, 0, 3); return (1 - _GrSkyOff) * lerp(lerp(lerp(c.r, c.g, saturate(l)), c.b, saturate(l - 1)), c.a, saturate(l - 2)); }
         float Noise(float2 x, int k) { x += _GrF[k].xz; int2 i = (int2)floor(x); float2 f = x - i, u = f * f * f * (f * (f * 6 - 15) + 10); i += (int2)_GrI[k].xz; return lerp(lerp(dot(Dir(int3(i, k)).xy, f), dot(Dir(int3(i + int2(1,0), k)).xy, f - float2(1,0)), u.x), lerp(dot(Dir(int3(i + int2(0,1), k)).xy, f - float2(0,1)), dot(Dir(int3(i + 1, k)).xy, f - 1), u.x), u.y) * 1.5; }
         // ridges long in x (the wind), sharp crests: slope of their height. size: length, spacing, m; high: m
         float3 Ridges(float3 p, float2 size, float high, int k)
@@ -224,8 +227,8 @@ Shader "MiniSystem/Ground"
                 }
                 SurfaceOutputStandardSpecular s = (SurfaceOutputStandardSpecular)0; UnityStandardData u; u.diffuseColor = saturate(c); u.occlusion = lerp(1, saturate(lerp(o.sky + .2 + 4 * w, .38 + .72 * o.sky, rock)), max(grass, rock)); u.specularColor = .02; u.smoothness = o.s; u.normalWorld = Back(n); UnityStandardDataToGbuffer(u, g0, g1, g2);
                 g3 = half4(_Sky * u.diffuseColor * max(0, ShadeSH9(half4(u.normalWorld, 1))) * u.occlusion, 1);
-                // snow under a low sun: light goes in and out of it and the whole blue sky shines on it, or it looks like brown earth. Nothing at night
-                g3.rgb += u.diffuseColor * u.occlusion * snow * float3(.17, .23, .34) * smoothstep(-.03, .15, _GrSun.x) * (1 - .7 * smoothstep(.25, .7, _GrSun.x));
+                // snow under a low sun: light goes in and out of it and the whole blue sky shines on it, or it looks like brown earth. Nothing at night, nor under cloud: there is no blue sky there, and the exposure opens so far that the fill glows
+                g3.rgb += u.diffuseColor * u.occlusion * snow * float3(.17, .23, .34) * smoothstep(-.03, .15, _GrSun.x) * (1 - .7 * smoothstep(.25, .7, _GrSun.x)) * (1 - Clouded(i.p, alt));
                 #ifndef UNITY_HDR_ON
                 g3.rgb = exp2(-g3.rgb);
                 #endif
