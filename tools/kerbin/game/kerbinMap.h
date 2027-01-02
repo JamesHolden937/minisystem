@@ -6,9 +6,10 @@
 namespace kerbin {
 using namespace ero;
 static const double RADIUS = 1.5e6, PI = 3.14159265358979323846;
-enum { QUAD = 256, PLANTS = 12 };
+enum { QUAD = 256, PLANTS = 15 };
 enum Layer { GRASS, HIGH, MOUNT, DESERT, BAD, TUNDRA, ICE, SHORE, DRY, SNOWLINE, TREELINE, MOIST, CHALK, BANK, WET, WARM, LAYERS };
-enum Plant { OAK, PINE, PALM, BAOBAB, GREEN, COVER, LEAFR, LEAFG, LEAFB, CONIFER, DENSE, BERG };      // the first five: a scatter may stand where the value is above 0.5
+inline float TREE_TINT = 1;        // strength of the leaves' land colours on the map's wood colour; KerbinTrees.cs: Retint sets it with CanopyMesh.Strength
+enum Plant { OAK, PINE, PALM, BAOBAB, GREEN, COVER, LEAFR, LEAFG, LEAFB, CONIFER, DENSE, BERG, SHADER, SHADEG, SHADEB };      // the first five: a scatter may stand where the value is above 0.5
 struct Px { uint16_t h; int8_t coast; uint8_t wall; };
 struct Head { char magic[8]; int w, h, lw, lh; float low, step; double x, y, z; float level, flat, end, pad; };        // x, y, z: the space center, in metres; level ground within `flat` m of it, our own again from `end` m
 
@@ -181,7 +182,7 @@ struct Map {
             con_[v] = clamp01(.12f * W(GRASS) + .65f * W(HIGH) + .95f * W(MOUNT) + .05f * W(SHORE) + smooth(500, 1300, zn) * .7f + .75f * clamp01((16 - warm) / 8));
             float rs = mix(.62f, .50f, clamp01(W(MOUNT))); rock_[v] = H[v] < -60 ? 0.f : smooth(rs, rs + .24f, S[v] + .35f * (n2 - .5f) + .55f * smooth(1900, 3000, zn + 700 * (n2 - .5f) + 500 * (n1 - .5f))); }
         for (int v = 0; v < c; v++) { trees |= dn_[v] > 0; woods |= dn_[v] > 0 || sav_[v] > 0; }
-        alignas(32) A heath, patch, moss, green, stone, crag, weed, h1_, h2_, LR, LG, LB, bare_, snow_, beach_;
+        alignas(32) A heath, patch, moss, green, stone, crag, weed, h1_, h2_, LR, LG, LB, bare_, snow_, beach_, TR, TG, TB;
         layer<4>(b, c, Pick(c, [&](int v) { return H[v] >= 0 && W(HIGH, v) > 0; }), 700, 53, heath); layer<2>(b, c, Pick(c, [&](int v) { return H[v] >= 0 && W(TUNDRA, v) > 0; }), 420, 127, moss);
         layer<4>(b, c, Pick(c, [&](int v) { return H[v] >= 0 && (W(GRASS, v) + W(DESERT, v) > 0) + (W(SHORE, v) > 0) + (W(HIGH, v) > 0) + (W(MOUNT, v) > 0) + (W(TUNDRA, v) > 0) + (W(ICE, v) > 0) > 1; }), 1500, 107, patch);
         layer<2>(b, c, Pick(c, [&](int) { return woods; }), 500, 67, green);
@@ -201,6 +202,17 @@ struct Map {
             V3 straw = lerp(rgb(.31f, .33f, .075f), rgb(.56f, .44f, .150f), clamp01(.5f + 1.4f * (n2 - .5f) + 1.2f * (dr - .4f))); k = lerp(k, straw, smooth(.04f, .32f, dr) * (1 - clamp01(W(BAD)))); float bare = smooth(.54f, .76f, dr + .30f * (n2 - .5f)); k = lerp(k, dune, bare * (1 - clamp01(W(BAD))));
 // no flowers here: ../view.py breaks its drifts up into specks of a metre, a mesh of 38 m shows them as yellow and grey blots. Parallax's daisies and roses are the flowers
             V3 leaf = lerp(rgb(.053f,.115f,.032f), rgb(.111f,.195f,.053f), green[v]), needle = lerp(rgb(.020f, .075f, .026f), rgb(.040f, .110f, .032f), n2), wood = lerp(leaf, needle, con);
+            // what this wood's leaves are times their kind's colour (config.py: LEAF): dull olive, and other in every land and a little in every grove. Near trees (KerbinTrees.cs), canopy and this paint all take it, at TREE_TINT of its strength
+            const float land = W(GRASS) + W(HIGH) + W(MOUNT) + W(SHORE) + W(DESERT) + W(BAD) + W(TUNDRA) + W(ICE) + 1e-4f;
+            V3 t = (V3{1, 1, 1} * (W(GRASS) + W(ICE)) + V3{1.10f, .91f, .93f} * W(HIGH) + V3{.84f, .87f, 1.03f} * W(MOUNT) + V3{1.14f, 1.08f, .92f} * W(SHORE) + V3{1.20f, 1.02f, .95f} * (W(DESERT) + W(BAD)) + V3{1.06f, .90f, 1.00f} * W(TUNDRA)) * (1 / land);
+            t = lerp(t, V3{1.32f, 1.10f, .88f}, smooth(.04f, .32f, dr));                                       // dry: towards straw olive
+            t = lerp(t, V3{.84f, .87f, 1.10f}, smooth(13.f, 4.f, W(WARM)));                                    // cold: dark and blue-grey
+            t = lerp(t, V3{.80f, .96f, .92f}, smooth(17.f, 25.f, W(WARM)) * smooth(.5f, .85f, W(MOIST)));       // hot and wet: deep green
+            t = lerp(t, V3{.98f, .90f, 1.08f}, smooth(1000, 1700, zn));                                        // towards the tree line: greyer
+            const float grove = std::max(-1.f, std::min(1.f, 3 * (green[v] - .5f))), hue = std::max(-1.f, std::min(1.f, 3 * (n2 - .5f)));
+            t = V3{t.x * (1 + .16f * hue), t.y, t.z * (1 - .06f * hue)} * (1 + .17f * grove);
+            t = V3{t.x * .84f, t.y * .74f, t.z * .86f}; TR[v] = t.x; TG[v] = t.y; TB[v] = t.z;                    // the whole: duller and darker
+            wood = V3{wood.x * mix(1, t.x, TREE_TINT), wood.y * mix(1, t.y, TREE_TINT), wood.z * mix(1, t.z, TREE_TINT)};
             // rock where it is steep, scree below it, sand at the sea, snow on what is high
             V3 rk = lerp(rgb(.21f, .19f, .17f), rgb(.40f, .37f, .33f), clamp01(.5f + 1.1f * (stone[v] - .5f) + 1.1f * (crag[v] - .5f) + .10f * wave(z * .035f + 14 * n1 + 5 * n2))); rk = lerp(rk, rgb(.60f, .33f, .16f), clamp01(smooth(.3f, .7f, dr) + W(BAD))); rk = lerp(rk, rgb(.66f, .63f, .55f), z < 260 ? .75f * clamp01(W(SHORE) * 1.5f) : 0.f);
             rk = lerp(rk, rgb(.70f, .67f, .585f), clamp01(W(CHALK)) * smooth(2.45f, 1.4f, co) * smooth(700, 450, z)); k = lerp(k, rk, rock);
@@ -213,7 +225,7 @@ struct Map {
         if (plant) ERO_IVDEP for (int v = 0; v < c; v++) { const float z = H[v], co = b.coast[v], warm = b.w[WARM][v], dn = dn_[v], con = con_[v], savanna = sav_[v], room = room_[v], bare = bare_[v], rock = rock_[v], snow = snow_[v], beach = beach_[v]; const V3 wood{LR[v], LG[v], LB[v]}; float* o = plant + PLANTS * v; auto even = [](float x) { return clamp01(.5f + (x - .5f) * 1.9f); }; float h1 = even(h1_[v]), h2 = even(h2_[v]), dry = room * (z < 0 ? 0.f : 1.f);
                 float stand = dn > 0 ? dn * 1.12f - h1 : -.5f; o[OAK] = .5f + std::min(stand, h2 - con); o[PINE] = .5f + std::min(stand, con - h2);
                 o[BAOBAB] = .5f + std::min(savanna - .5f, std::min((warm - 14) * .1f, .55f - h1)); o[PALM] = .5f + std::min(std::min((warm - 19) * .1f, .42f - h1), std::min(std::min(z - 2.2f, 16 - z) * .1f, std::min((1.3f - co) * .5f, dry - .5f)));
-                o[GREEN] = .5f + std::min(std::min(.55f - bare, .45f - rock), std::min(.4f - snow, .45f - beach)); o[COVER] = smooth(.12f, .45f, dn); o[LEAFR] = tone(wood.x); o[LEAFG] = tone(wood.y); o[LEAFB] = tone(wood.z); o[CONIFER] = con; o[DENSE] = dn; }
+                o[GREEN] = .5f + std::min(std::min(.55f - bare, .45f - rock), std::min(.4f - snow, .45f - beach)); o[COVER] = smooth(.12f, .45f, dn); o[LEAFR] = tone(wood.x); o[LEAFG] = tone(wood.y); o[LEAFB] = tone(wood.z); o[CONIFER] = con; o[DENSE] = dn; o[SHADER] = TR[v]; o[SHADEG] = TG[v]; o[SHADEB] = TB[v]; }
         // icebergs drift with the cold currents, far beyond the sea ice, in swarms; not where they would run aground
         if (plant) for (int v = 0; v < c; v++) { float g = 0; if (H[v] < -120 && b.w[WARM][v] < 8) g = .5f + std::min((5 - seaTemperature(b, v)) * .2f, 1.6f * (vn(At{b.x[v], b.y[v], b.z[v], b.o}, 30000, 805) - .55f)); plant[PLANTS * v + BERG] = g; }
     }

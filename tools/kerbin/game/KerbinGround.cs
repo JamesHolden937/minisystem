@@ -19,7 +19,7 @@ using UnityEngine;
 
 namespace MiniSystem
 {
-    static unsafe class KerbinNative
+    public static unsafe class KerbinNative
     {
         [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr LoadLibraryW(string path);
         [DllImport("kernel32", CharSet = CharSet.Ansi, SetLastError = true)] static extern IntPtr GetProcAddress(IntPtr library, string name);
@@ -30,6 +30,8 @@ namespace MiniSystem
         [UnmanagedFunctionPointer(CallingConvention.Winapi)] public delegate void GroundFn(double* dir, int count, float far, double* height, float* rgba, float* plant);
         [UnmanagedFunctionPointer(CallingConvention.Winapi)] public delegate void WoodsFn(double* dir, int step, int share, float* woods);
         [UnmanagedFunctionPointer(CallingConvention.Winapi)] public delegate int IceFn(double* dir, int count, float* ice);
+        [UnmanagedFunctionPointer(CallingConvention.Winapi)] public delegate void TintFn(float strength);
+        public static TintFn Tint;             // for tools/farm (KerbinTrees.cs: Retint)
         public static IceFn Ice;
         public static WoodsFn Woods;
         public static GroundFn Ground;          // null = not loaded: Kerbin is then a smooth ball, and the log says why
@@ -49,6 +51,7 @@ namespace MiniSystem
                 if (view == IntPtr.Zero) throw new Exception("ground.bin cannot be mapped, Windows error " + Marshal.GetLastWin32Error());
                 if (Marshal.GetDelegateForFunctionPointer<OpenFn>(GetProcAddress(lib, "kerbinOpen"))((void*)view, (ulong)size) != 1) throw new Exception("ground.bin is damaged");
                 Woods = Marshal.GetDelegateForFunctionPointer<WoodsFn>(GetProcAddress(lib, "kerbinWoods"));
+                Tint = Marshal.GetDelegateForFunctionPointer<TintFn>(GetProcAddress(lib, "kerbinTint"));
                 Ice = Marshal.GetDelegateForFunctionPointer<IceFn>(GetProcAddress(lib, "kerbinIce"));
                 Ground = Marshal.GetDelegateForFunctionPointer<GroundFn>(GetProcAddress(lib, "kerbinGround"));
                 Debug.Log($"[MiniSystem] Kerbin ground loaded: {size >> 20} MB mapped");
@@ -60,8 +63,9 @@ namespace MiniSystem
     /// What grows at each of a quad's 225 vertices, written by the worker threads while the quad is built. Memory is kept and used again, never given back.
     public static unsafe class KerbinPlants
     {
-        public const int Side = 15, Count = Side * Side, Values = 12;      // kerbinMap.h: Plant
-        public const int Oak = 0, Pine = 1, Palm = 2, Baobab = 3, Green = 4, Cover = 5, Leaf = 6, Conifer = 9, Dense = 10, Berg = 11;
+        public const int Side = 15, Count = Side * Side;
+        public static readonly int Values = 15;      // kerbinMap.h: Plant. Not const: other DLLs (../../ground) would keep the old number till rebuilt
+        public const int Oak = 0, Pine = 1, Palm = 2, Baobab = 3, Green = 4, Cover = 5, Leaf = 6, Conifer = 9, Dense = 10, Berg = 11, Shade = 12;
         static readonly Dictionary<PQ, IntPtr> used = new Dictionary<PQ, IntPtr>(); static readonly Stack<IntPtr> free = new Stack<IntPtr>();
         public static float* Of(PQ quad) { return used.TryGetValue(quad, out IntPtr p) ? (float*)p : null; }
         internal static float* Take(PQ quad)

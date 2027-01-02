@@ -267,6 +267,9 @@ tools/farm/kerbinDlss.py OUT KM NORTH_KM [CASE..]          # the same view with 
 - **Trees smeared by DLSS in flight** (`tools/planetMotion/`): above 5 m/s KSP holds the craft still and moves the planet. Terrain tiles report that motion, but Parallax's trees (`DrawMeshInstancedIndirect`) report none, so DLSS and TAA took them for standing
   still. `MiniSystemPlanetMotion.dll` writes the motion of everything solid, except inside a box round each craft, from the depth and the planet's movement. Not only Kerbin: every body with scatters.
   - Proof: `KerbinProbe.grab` reads the motion DLSS is given. Off: 31 % of the right half (the wood) at zero while the ground beside it moves. On: ground within .07 px of Unity's own, trees with it. Four photos each at 200 m/s: near trees 8.0 -> 11.2, middle 6.3 -> 7.5 in fine contrast.
+- **Leaf tint per land** (2027-01-01, strength 1.0 = B installed as recommended, the user has not judged it; user: far trees "look unnaturally green", vary with biome): `SHADER..B` in `kerbinMap.h` (biome weights, dryness, warmth, wet, height, groves), at `TREE_TINT` / `CanopyMesh.Strength`.
+  Near trees take it through Parallax's `coloredByTerrain` with our own colour buffer (`KerbinTrees.cs`, `Tinted`), canopy by UV2, the painted wood in the mesh colour. `KerbinProbe.tint s=` changes it live (ground: after a reload).
+  The orbit map (`export.py orbit`) is still the old green. `Values` went 12 -> 15: `MiniSystemGround.dll` must be rebuilt with the kerbin DLLs, or the ground gets stripes.
 
 ### Woods that vanished on approach (2026-12-25)
 - User, flying at about 400 m/s: "some of the canopy trees just disappear as I got close". **Not speed**: standing still a quarter of the wooded tiles near the camera held no trees either.

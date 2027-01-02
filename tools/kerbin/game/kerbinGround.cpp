@@ -5,6 +5,7 @@
 static kerbin::Map MAP;
 API int kerbinOpen(const void* file, unsigned long long size) { return MAP.open(file, size); }       // the file, mapped into memory; it must stay there. 1 = it looks right
 API void kerbinGround(const double* dir, int count, float far, double* height, float* rgba, float* plant) { kerbin::ground(MAP, dir, count, far, height, rgba, plant); }
+API void kerbinTint(float strength) { kerbin::TREE_TINT = strength; }
 API void kerbinWoods(const double* dir, int step, int share, float* woods) { kerbin::woods(MAP, dir, step, woods, share != 0); }
 API int kerbinIce(const double* dir, int count, float* out) { return kerbin::seaIce(MAP, dir, count, out); }
 extern "C" { int _fltused = 0;                       // what the compiler expects from a C runtime

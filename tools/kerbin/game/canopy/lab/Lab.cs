@@ -75,8 +75,8 @@ public static unsafe class Lab
                 float d = new Vector2((I + 28 - N / 2) * step - X, (J + 28 - N / 2) * step - Z).magnitude; int s = d < 3300 ? 1 : d < 6500 ? 2 : 4;
                 for (int jj = J; jj < J + 56; jj += 14 * s) for (int ii = I; ii < I + 56; ii += 14 * s)
                 {
-                    var p = new List<Vector3>(); var n = new List<Vector3>(); var c = new List<Color>(); var up = new Vector3[225]; var uv = new Vector2[225]; var flip = new float[225]; var w = new float[225 * 12]; int o = 0;
-                    for (int j = 0; j < 15; j++) for (int i = 0; i < 15; i++, o++) { int y = jj + j * s, x = ii + i * s; p.Add(At(y, x)); n.Add(Up(y, x)); c.Add(new Color(V(y, x, 1) * .92f, V(y, x, 2) * .92f, V(y, x, 3) * .92f)); up[o] = Vector3.up; uv[o] = new Vector2((x - N / 2) * step, (y - N / 2) * step) / (float)CanopyMesh.Tile; flip[o] = -1; for (int k = 0; k < 12; k++) w[o * 12 + k] = V(y, x, 5 + k); }
+                    var p = new List<Vector3>(); var n = new List<Vector3>(); var c = new List<Color>(); var up = new Vector3[225]; var uv = new Vector2[225]; var flip = new float[225]; var w = new float[225 * CanopyMesh.Values]; int o = 0;
+                    for (int j = 0; j < 15; j++) for (int i = 0; i < 15; i++, o++) { int y = jj + j * s, x = ii + i * s; p.Add(At(y, x)); n.Add(Up(y, x)); c.Add(new Color(V(y, x, 1) * .92f, V(y, x, 2) * .92f, V(y, x, 3) * .92f)); up[o] = Vector3.up; uv[o] = new Vector2((x - N / 2) * step, (y - N / 2) * step) / (float)CanopyMesh.Tile; flip[o] = -1; for (int k = 0; k < CanopyMesh.Values; k++) w[o * CanopyMesh.Values + k] = k < 12 ? V(y, x, 5 + k) : 1;        // no tint in the lab }
                     var m = new Mesh(); m.SetVertices(p); m.SetNormals(n); m.SetColors(c); m.SetTriangles(tri, 0); land.Add(m);
                     fixed (float* f = w) if (d > 1500 && CanopyMesh.Any(f, s * step)) { var h = CanopyMesh.Build(p, n, up, uv, Vector3.right, flip, f, tri.ToArray(), s * step, LeafLight); skin.Add(h); tris += (int)h.GetIndexCount(0) / 3; }
                 }

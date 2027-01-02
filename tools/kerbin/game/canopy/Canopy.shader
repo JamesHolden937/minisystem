@@ -18,7 +18,8 @@ Shader "MiniSystem/Canopy"
         #pragma surface surf StandardSpecular vertex:vert exclude_path:prepass noforwardadd nolightmap nodynlightmap nodirlightmap nometa
         #pragma target 4.0
         sampler2D _Broad, _Needle, _BroadN, _NeedleN; sampler2D_float _Woods; float4 _Range, _Map;
-        struct Input { float4 crown; float3 place; float4 wood : COLOR; float3 worldPos; };
+        float _TreeTint;
+        struct Input { float4 crown; float3 place; float3 tint; float4 wood : COLOR; float3 worldPos; };
         // two noises, each spread evenly over 0..1 and turned against the other so that their tiles never fall together; the sum is spread evenly again.
         // All factors are 64ths: a quad's uv starts at a multiple of 64 (KerbinGround.cs), so the noise runs on unbroken from quad to quad
         float even(float2 u, float4 a, float4 b) { float s = tex2Dbias(_BroadN, float4(dot(u, float2(a.x, -a.y)), dot(u, a.yx), 0, -2)).a + tex2Dbias(_NeedleN, float4(dot(u, b.xy), dot(u, float2(-b.y, b.x)), 0, -2)).a; return s < 1 ? s * s * .5 : 1 - (2 - s) * (2 - s) * .5; }
@@ -30,7 +31,7 @@ Shader "MiniSystem/Canopy"
             float l = clamp(log2(max(pixel * least, 8) / 8), 0, 9), t = frac(l), x = lerp(cell(uv, floor(l), seed), cell(uv, floor(l) + 1, seed), t), m = min(t, 1 - t);
             return m < .001 ? x : x < m ? x * x / (2 * m * (1 - m)) : x < 1 - m ? (x - .5 * m) / (1 - m) : 1 - (1 - x) * (1 - x) / (2 * m * (1 - m));
         }
-        void vert(inout appdata_full v, out Input o) { UNITY_INITIALIZE_OUTPUT(Input, o); o.crown = v.texcoord; o.place = v.texcoord1.xyz; }
+        void vert(inout appdata_full v, out Input o) { UNITY_INITIALIZE_OUTPUT(Input, o); o.crown = v.texcoord; o.place = v.texcoord1.xyz; o.tint = lerp(1, v.texcoord2.xyz, _TreeTint); v.color.rgb *= o.tint / max(v.texcoord2.xyz, .05); }
         void surf(Input i, inout SurfaceOutputStandardSpecular o)
         {
             float2 uv = i.crown.xy; float pixel = max(length(ddx(uv)), length(ddy(uv))) * 512, away = distance(_WorldSpaceCameraPos, i.worldPos); clip(smoothstep(_Range.x, _Range.y, away) - chance(uv, pixel, 4, 1) - .001);
@@ -43,7 +44,7 @@ Shader "MiniSystem/Canopy"
             float4 c = needle ? tex2D(_Needle, uv) : tex2D(_Broad, uv); if (needle) n = m;
             clip(c.a - i.crown.z);
             float3 mean = needle ? tex2Dlod(_Needle, float4(uv, 0, 12)).rgb : tex2Dlod(_Broad, float4(uv, 0, 12)).rgb;          // far off the wood takes on the map's colour, which is also what orbit shows
-            c.rgb *= lerp(1, i.wood.rgb / max(mean, .02), _Map.z * smoothstep(_Map.x, _Map.y, away));
+            c.rgb *= i.tint * lerp(1, i.wood.rgb / max(mean * i.tint, .02), _Map.z * smoothstep(_Map.x, _Map.y, away));
             c.rgb *= needle ? float3(.90, .87, .92) : float3(.89, .88, .89);        // measured against single trees, lab/compare.py
             float2 s = (n.rg * 2 - 1) * .6; o.Normal = normalize(float3(s, sqrt(saturate(1 - dot(s, s))) + .15));
             // after rain EVE lays puddles, mirrors of a white sky, on all that faces straight up: no crown may (flat pictures of trees: KerbinTrees.cs, Dry). Leaning each patch another way leaves the light as it is
