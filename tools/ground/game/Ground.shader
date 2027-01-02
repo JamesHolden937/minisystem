@@ -77,6 +77,10 @@ Shader "MiniSystem/Ground"
             [branch] if (q.z > 0) { t = Pic(A, B, p.xy, dx.xy, dy.xy, 0, W, _GrH[h + 2]); az = t.a; bz = t.b.zw; gz = float3(t.b.xy, 0); }
             float3 e = q + .6 * float3(ax.w, ay.w, az.w) * (q > 0); q *= max(e - max(e.x, max(e.y, e.z)) + .3, 0); q /= dot(q, 1); a = q.x * ax + q.y * ay + q.z * az; b = q.x * bx + q.y * by + q.z * bz; g = q.x * gx + q.y * gy + q.z * gz;          // here too the higher covers the lower: a mean of two pictures is a blur
         }
+        // from far off (frag, Rock): WILD how far ribs and beds stray from regular, RIBS how strong the ribs, CALM how much of the large picture's blotches they replace
+        #define WILD 1.5
+        #define RIBS .65
+        #define CALM .1
         G Rock(float3 p, float alt, float3 n, float steep, float3 dx, float3 dy)
         {
             // close: the rock's picture (4 m) on the cliff's (64 m); far: the cliff's on itself 6 times as large
@@ -85,7 +89,8 @@ Shader "MiniSystem/Ground"
             [branch] if (near > 0) { RockAt(_RockA, _RockB, p, n, dx, dy, _RockM.x, 0, g, a, b); a = lerp(.5, a, near); b = lerp(float2(.14, .85), b, near); g *= near;
                 float fine = 1 - smoothstep(.003, .010, sqrt(length(dx) * length(dy))); [branch] if (fine > 0) { float3 g4; float4 a4; float2 b4; RockAt(_RockA, _RockB, p, n, dx, dy, _RockM.x / 7, 10, g4, a4, b4); a.rgb *= lerp(1, a4.rgb * 2, .7 * fine); g += g4 * 1.1 * fine; b.y *= lerp(1, b4.y, .5 * fine); } }          // grain, within some 3 m
             float4 be = Beds(p, alt, w, t); o.c = _RockC * a.rgb * 2 * lerp(1, a2.rgb * 2, .85); o.g = g2 + be.xyz; o.sky = b.y * b2.y;
-            [branch] if (far > 0) { RockAt(_CliffA, _CliffB, p, n, dx, dy, _CliffM.x * 6, 7, g3, a3, b3); o.c *= lerp(1, a3.rgb * 2, .55 * far); o.g += g3 * far; o.sky *= lerp(1, b3.y, .8 * far); o.g *= lerp(1, .65, far); }
+            float calm = smoothstep(1.5, 5, w);          // a pixel some m: the large picture, which lies any way round, gives way to the ribs and strata of frag
+            [branch] if (far > 0) { RockAt(_CliffA, _CliffB, p, n, dx, dy, _CliffM.x * 6, 7, g3, a3, b3); o.c *= lerp(1, a3.rgb * 2, .55 * far * (1 - .45 * CALM * calm)); o.g += g3 * far * (1 - .55 * CALM * calm); o.sky *= lerp(1, b3.y, .8 * far); o.g *= lerp(1, .65, far); }
             float e = smoothstep(-.45, .55, N3(p, float3(13, 7, 13), 6) + .5 * N3(p, float3(3.1, 2, 3.1), 7)); o.c *= 1 + BedsK * t; o.own = g * lerp(.7, 1.25, e); o.g += o.own; o.up = .8 * (a.w - .5) * _RockM.y;          // e: broken or worn smooth
             o.h = o.up + (a2.w - .55) * up; o.s = lerp(b.x, b2.x, .4); return o;          // where one can stand the cliff's great steps are drawn, not raised: feet and wheels stand on the game's flat ground
         }
@@ -139,6 +144,19 @@ Shader "MiniSystem/Ground"
                 }
                 float moor = Moor(alt, kind), crag = Crag(p, w, steep, moor, b); float t = max(max(Rocky(steep, b), (Stony(i.c) + .25 * b.y - .5) * 5), crag) + 1.5 * f0 * (v0.w - .6) + 1.7 * f1 * (v1.w - .6) + .8 * f2 * (v2.w - .6); G o = Look(p, alt, n, steep, t, dx, dy, rock);          // rock stands out on the ribs, turf climbs in the channels
                 { float fray = .55 * clamp(o.h, -.5, .5) * rock + .16 * b.z + .10 * b.y; fray *= lerp(1, .25, smoothstep(100, 1500, d)); v0.w = saturate(v0.w + fray); v1.w = saturate(v1.w + fray); }          // no straight edges to a channel's bed
+                // from far off the roughness is the mountain's build: ribs down the fall line (68 and 19 m apart, the finer running into the coarser) and level beds some 90 m thick
+                float far = smoothstep(1.5, 5, w) * rock * smoothstep(.985, .90, steep);
+                [branch] if (far > 0)
+                {
+                    // pushed about, so spacing and width change and the ribs wander; each size dies out in places of its own
+                    float n0 = N2(p, 170, 0), n1 = N2(p, 47, 1), n3 = N3(p, float3(70, 40, 70), 4); float3 q = p + WILD * float3(30 * n0 + 12 * n1, 0, 28 * n3 + 5 * N3(p, float3(11, 8, 11), 5));
+                    float4 r1 = Gully(q, m, 170, 2.5, 0, 1), r2 = Gully(q, m - r1.xyz * 14, 47, 2.5, 1, 1);
+                    float ribs = far * RIBS, gap = saturate(.75 * WILD);
+                    float k1 = ribs * FADE(68) * (1 - f1) * lerp(1, 1.6 * smoothstep(-.45, .45, .8 * n0 + .6 * n1), gap), k2 = ribs * FADE(19) * lerp(1, 1.6 * smoothstep(-.4, .45, n3 - .6 * n0), gap);
+                    float at = (alt + WILD * (110 * N2(p, 2600, 9) + 30 * n0 + 10 * n1)) / 90 + .9 * N2(p, 800, 10) + .3 * n3, i0 = floor(at), t = saturate((at - i0) / .25), a0 = R4(H1(asuint(int3(i0 - 1, 21, 0)))).x, a1 = R4(H1(asuint(int3(i0, 21, 0)))).x, beds = far * FADE(36) * lerp(1, 1.5 * smoothstep(-.35, .45, n3 - .7 * n0 + .5 * N2(p, 800, 10)), gap);
+                    o.g += r1.xyz * 10 * k1 + r2.xyz * 3 * k2; o.g.y += clamp((a1 - a0) * 5 * t * (1 - t), -1, 1) * beds;
+                    o.c *= lerp(1, lerp(.72, 1.2, r1.w), k1) * lerp(1, lerp(.82, 1.12, r2.w), k2) * (1 + .7 * (lerp(a0, a1, t * t * (3 - 2 * t)) - .5) * beds);
+                }
                 // sides of the bumps: the picture lies lie there and would be drawn out into streaks, so it is laid on again from the side
                 float3 q = p + n * o.up * Far(d), qx = ddx(q), qy = ddy(q), og = o.own - n * dot(o.own, n); float side = rock * smoothstep(.55, 1.3, length(og)) * saturate(2 - d / 15); [branch] if (side > 0) { float3 sg; float4 sa; float2 sb; RockAt(_RockA, _RockB, q, normalize(n - og), qx, qy, _RockM.x, 0, sg, sa, sb); o.c = lerp(o.c, _RockC * sa.rgb * 2 * lerp(1, o.c / _RockC, .25), side); o.g += .5 * side * sg; }
                 float grass = smoothstep(.42, .58, i.c.a + .12 * b.y), full = lerp(.45 * grass, 1, rock); f0 *= full; f1 *= full; f2 *= full; float3 cutg = v0.xyz * 28 * f0 + v1.xyz * 11 * f1 + v2.xyz * 3 * f2;
