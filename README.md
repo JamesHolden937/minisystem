@@ -18,6 +18,7 @@ GitHub Pages. Gilly and Minmus orbit the Sun in this design and are not on it.
 | `MiniSystemTerrain.cfg`, `MiniSystemOrbit.cfg` | terrain and orbit-view meshes at the new size | `tools/terrainScale.py` |
 | `MiniSystemKerbin.cfg`, `Plugins/MiniSystemKerbin{Ground,Trees}.dll`, `PluginData/Kerbin/` | our own Kerbin: ground, colours, biomes, where which tree stands, distant woods, sea ice | `tools/kerbin/game/` (`notes/kerbin.md`, "In the game") |
 | `Plugins/MiniSystemPlanetMotion.dll`, `PluginData/motion.bundle` | trees stay sharp in flight under DLSS and TAA, on every body | `tools/planetMotion/build.sh` (`notes/kerbin.md`, "Greens, woods, flight blur") |
+| `Plugins/MiniSystemCloudAccum.dll`, `PluginData/cloudaccum.bundle` | volumetric clouds without stair-stepped edges in flight (our accumulation of the sparse rays, in place of Scatterer's) | `tools/cloudAccum/build.sh` (`notes/weather.md`, "Pixelation") |
 | `MiniSystemKerbinLandClass.cfg` | stock's land classes no longer add their colour to our ground (white beaches) | by hand |
 | `MiniSystemAir.cfg` | Kerbin's middle latitudes milder, so that stock's green land lies above freezing | `tools/kerbin/air.py cfg` |
 | `MiniSystemMun.cfg`, `PluginData/Mun`, `MiniSystemMunGround.dll` | our own Mun instead of TPR's: ground, orbit maps, biomes, shadow on its night side | `tools/procMun.py`, `tools/munpqs/{export.py,plugin/build.sh,plugin/night/build.sh}` |
