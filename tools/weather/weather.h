@@ -17,6 +17,7 @@ constexpr int G = 3;                                        // ghost rows and co
 struct Knobs {
     float ld = 200e3f;                                      // m, size of storms (deformation radius) at 45 degrees
     float warm = 6 * 86400.f, drag = 100000, high = 40 * 86400.f;     // s: sun restores the temperature fall; ground slows the lower air; and the upper
+    float pace = 1;                                          // the weather's clock runs this many times the game's: the sun and what follows it (mist, ground, snow, dust) keep the game's
     float misty = 4;                                        // K, how early mist begins to form: more is more
     float gather = .72f;                                    // share of the trade winds' meeting that gathers water
     float deep = 4000;                                      // m, depth of the damp air
@@ -278,7 +279,7 @@ struct Weather {
 
     // sea breeze: by day towards the land, by night, weaker, away from it. Sum of the sine and cosine of the longitude, so that no point needs its own
     void breeze() {
-        const double t = -time / SOLAR; const float n = 2 * PI * (float)(t - (long long)t) + 1.05f; for (int i = 0; i < W; i++) { const float h = cosf(2 * PI * ((i + .5f) / W - .5f) - n); work[i] = 5 * (h > 0 ? h : .4f * h); }
+        const double t = -time / K.pace / SOLAR; const float n = 2 * PI * (float)(t - (long long)t) + 1.05f; for (int i = 0; i < W; i++) { const float h = cosf(2 * PI * ((i + .5f) / W - .5f) - n); work[i] = 5 * (h > 0 ? h : .4f * h); }
         for (int j = 0; j < H; j++) { const size_t o = (size_t)j * W; const float g = clamp(warmth[j] / 12, 0, 1); for (int i = 0; i < W; i++) { const size_t c = o + i; const float k = g * work[i]; t1[c] += k * bx[c]; t2[c] += k * by[c]; div[c] += .5f * k * bdiv[c]; } }
     }
 
@@ -311,11 +312,11 @@ struct Weather {
 
     // ---- the ground and the air on it: warmth of the hour, mist, dust, snow, lightning -----------------------------------------------------------------------------------------
     void ground(const float* u, const float* v, float dt) {
-        const double t = -time / SOLAR; const float n = 2 * PI * (float)(t - (long long)t), hr = dt / 3600; for (int i = 0; i < W; i++) work[i] = cosf(2 * PI * ((i + .5f) / W - .5f) - n);      // 1 at noon, -1 at midnight
+        const double t = -time / K.pace / SOLAR; const float n = 2 * PI * (float)(t - (long long)t), hr = dt / K.pace / 3600; for (int i = 0; i < W; i++) work[i] = cosf(2 * PI * ((i + .5f) / W - .5f) - n);      // 1 at noon, -1 at midnight
         for (int j = 0; j < H; j++) { const size_t o = (size_t)j * W; const float amp = swing[j], mean0 = warmth[j];
 #pragma clang loop vectorize(assume_safety)
             for (int i = 0; i < W; i++) { const size_t c = o + i; const float land = 1 - sea[c], sun = work[i], rh = w[c] / full[c], wind = .55f * sqrtf(u[c] * u[c] + v[c] * v[c]);          // of 10 m height
-                skin[c] += (land * 2 * amp * (1 - .7f * low[c]) * sun - skin[c]) * std::min(dt / 9000, 1.f);                                                     // lags the sun by a sixth of a day
+                skin[c] += (land * 2 * amp * (1 - .7f * low[c]) * sun - skin[c]) * std::min(dt / K.pace / 9000, 1.f);                                                     // lags the sun by a sixth of a day
                 const float soil = ramp(fell[c], .5f, 5), damp1 = clamp(.44f + .55f * rh + land * .1f * soil + .1f * sea[c], .1f, 1), dry = 20 * (1 - damp1);      // K the air must cool by before mist forms
                 // land: the clear, calm night cools damp air. sea: mild damp air drifts over colder water; without that chill no mist, however damp
                 const float cooled = -skin[c] * (1 - .4f * ramp(wind, 1.5f, 7)), chilled = clamp(-(u[c] * sx[c] + v[c] * sy[c]) * 30000, 0, 6) - .45f * sst[c];
@@ -331,7 +332,7 @@ struct Weather {
 
     // ---- water: evaporates, rises, rains ------------------------------------------------------------------------------------------------------------------------------------
     void water(const float* u, const float* v, const float* freely, float dt) {
-        const double noon = -time / SOLAR; const uint32_t turn = (uint32_t)(time / dt) * 2654435761u; const float day = 1 / (float)DAY, eg = level == 3 ? 1 : 0;
+        const double noon = -time / K.pace / SOLAR; const uint32_t turn = (uint32_t)(time / dt) * 2654435761u; const float day = 1 / (float)DAY, eg = level == 3 ? 1 : 0;
         for (int j = 0; j < H; j++) { const size_t o = (size_t)j * W; const float sun0 = 5.5f * powf(cosl[j], 1.3f), ice0 = 1 - ramp(-warmth[j], 1, 6);
 #pragma clang loop vectorize(assume_safety)
             for (int i = 0; i < W; i++) { const size_t c = o + i;
@@ -347,7 +348,7 @@ struct Weather {
             } }
     }
     void clouds(const float* u, const float* v, float dt) {   // what the eye sees, from the state of the air
-        const double noon = -time / SOLAR;
+        const double noon = -time / K.pace / SOLAR;
         for (int j = 0; j < H; j++) { const size_t o = (size_t)j * W;
 #pragma clang loop vectorize(assume_safety)
             for (int i = 0; i < W; i++) { const size_t c = o + i; const float rh = level == 1 ? damp[c] * 1.15f : w[c] / full[c], land = 1 - sea[c];

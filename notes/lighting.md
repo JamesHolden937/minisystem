@@ -45,6 +45,7 @@ Same views off and on; pictures in `logs/lighting/tour/` (not in git), numbers i
 - Not checked: other planets, cockpit, a whole flight through the change of limit.
 
 - **Map view and tracking station at 1x** (2027-01-01, installed; "a lot of overexposure"): the limit came from the air at the *flight* camera, so a craft in the air let the map open to 6x and a small planet on black burnt white. The limit stays in the TUFX profile between scenes, so the space center sets 6x again. Not checked: other planets, editor, map at night or in storm. Pictures `logs/firstflight/eye_sheet.jpg`.
+- **Sparks near a flying plane** (2027-01-01): Natural Light's wingtip strobes, drawn well off the wing (a double flash every 1.2 s, in daylight too). `navlights = False` in the live `Keystone/PluginData/NaturalLight.cfg`, which also takes the red, green and beacon lamps. Old cfg: `backups/before-mist-pace/`.
 - **Grey swirls in the sky** ("weird splotchy patterns"): Natural Light's procedural nebulae, `deep = True` in `GameData/Keystone/PluginData/NaturalLight.cfg` (`skyglow` strength, `skyseed` pattern), not the skybox. Faint at 1x. Left on; turning them off was offered.
 
 ## Tried and dropped: contact shadows, bounce light (commit 6e3212c)

@@ -2,7 +2,10 @@
 
 Only the current state and the next step. Docs by topic: `CLAUDE.md`. Finished work and its undo: `notes/journal.md`. Everything else open: `notes/open.md`.
 
-## State (2027-01-01, late): first-flight findings fixed and installed, the user is testing
+## State (2027-01-01, later): three findings from testing fixed and installed, not judged
+Mist thinner, large weather 6x faster (`pace`), Natural Light's strobes off (`notes/weather.md`, `notes/lighting.md`). Undo: `backups/before-mist-pace/`.
+
+## Before: first-flight findings
 Installed and not yet judged in the live game: map view exposure, blue snow under cloud, mountain rock from afar (option C), weather (KSC cloud/rain, tower curtains,
 heights per place), our own cloud accumulation (`tools/cloudAccum/`), tree colour B (picked by default). Undo: `backups/before-{map-eye,ground-c,weather-towers,trees}/`,
 `backups/2027-01-01-before-cloudAccum`. `logs/firstflight/` has the screenshots and comparisons.

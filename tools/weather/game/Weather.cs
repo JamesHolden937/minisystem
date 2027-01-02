@@ -11,17 +11,17 @@ namespace MiniSystem
         public class Step { public double T; public byte[] Air, Wind; public float[] U, V, Tall, Base, Top; }        // the pictures; wind and towers once more as numbers; heights of the clouds' base and of the storms' tops, m above the sea
         [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr LoadLibraryW(string path);
         [DllImport("kernel32", CharSet = CharSet.Ansi, SetLastError = true)] static extern IntPtr GetProcAddress(IntPtr library, string name);
-        delegate long NeedFn(void* a); delegate int OpenFn(void* a, long n, void* m); delegate void ResetFn(uint s, double t); delegate int StepFn(float dt); delegate double TimeFn(); delegate long PackedFn(); delegate void PackFn(void* a); delegate int UnpackFn(void* a, long n); delegate void OutFn(void* a, void* b); delegate void HeightsFn(float* a, float* b); delegate void ClockFn(double t);
-        NeedFn need; OpenFn open; ResetFn reset; StepFn step; TimeFn time; PackedFn packed; PackFn pack; UnpackFn unpack; OutFn put; ClockFn clock; HeightsFn heights;
+        delegate long NeedFn(void* a); delegate int OpenFn(void* a, long n, void* m); delegate void ResetFn(uint s, double t); delegate int StepFn(float dt); delegate double TimeFn(); delegate long PackedFn(); delegate void PackFn(void* a); delegate int UnpackFn(void* a, long n); delegate void OutFn(void* a, void* b); delegate void HeightsFn(float* a, float* b); delegate void ClockFn(double t); delegate void PaceFn(float p);
+        NeedFn need; OpenFn open; ResetFn reset; StepFn step; TimeFn time; PackedFn packed; PackFn pack; UnpackFn unpack; OutFn put; ClockFn clock; HeightsFn heights; PaceFn setPace; readonly float pace;
         public readonly int W, H; public volatile bool Quit; public string Error; public double StepMs; public int Broken; public long Count; public string Said = "", Saved = "";
         readonly object gate = new object(); readonly AutoResetEvent wake = new AutoResetEvent(false); readonly Queue<Step> done = new Queue<Step>(), pool = new Queue<Step>(); double want = double.MinValue, start = double.NaN, keep; string folder, save; readonly byte[] input;
 
-        public WeatherThread(string dir)
+        public WeatherThread(string dir, float pace)
         {
             input = File.ReadAllBytes(Path.Combine(dir, "sim.bin")); W = BitConverter.ToInt32(input, 0); H = BitConverter.ToInt32(input, 4);
             IntPtr lib = LoadLibraryW(Path.GetFullPath(Path.Combine(dir, "weather.dll"))); if (lib == IntPtr.Zero) throw new Exception("weather.dll does not load, error " + Marshal.GetLastWin32Error());
             T Get<T>(string n) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(GetProcAddress(lib, n));
-            need = Get<NeedFn>("wxNeed"); open = Get<OpenFn>("wxOpen"); reset = Get<ResetFn>("wxReset"); step = Get<StepFn>("wxStep"); time = Get<TimeFn>("wxTime"); packed = Get<PackedFn>("wxPacked"); pack = Get<PackFn>("wxPack"); unpack = Get<UnpackFn>("wxUnpack"); put = Get<OutFn>("wxOut"); clock = Get<ClockFn>("wxClock"); heights = Get<HeightsFn>("wxHeights");
+            need = Get<NeedFn>("wxNeed"); open = Get<OpenFn>("wxOpen"); reset = Get<ResetFn>("wxReset"); step = Get<StepFn>("wxStep"); time = Get<TimeFn>("wxTime"); packed = Get<PackedFn>("wxPacked"); pack = Get<PackFn>("wxPack"); unpack = Get<UnpackFn>("wxUnpack"); put = Get<OutFn>("wxOut"); clock = Get<ClockFn>("wxClock"); heights = Get<HeightsFn>("wxHeights"); setPace = Get<PaceFn>("wxPace"); this.pace = pace;
             new Thread(Run) { IsBackground = true, Priority = System.Threading.ThreadPriority.BelowNormal, Name = "MiniSystem weather" }.Start();
         }
         public void Begin(double t, string saves) { lock (gate) { start = t; folder = saves; want = t; while (done.Count > 0) pool.Enqueue(done.Dequeue()); } wake.Set(); }        // another game, or a jump in time
@@ -36,7 +36,7 @@ namespace MiniSystem
             {
                 fixed (byte* p = input)
                 {
-                    long n = need(p); byte* m = (byte*)Marshal.AllocHGlobal((IntPtr)(n + 64)); m += (64 - (long)m % 64) % 64; for (long i = 0; i < n / 8; i++) ((long*)m)[i] = 0; if (open(p, input.Length, m) != 1) throw new Exception("sim.bin is damaged");
+                    long n = need(p); byte* m = (byte*)Marshal.AllocHGlobal((IntPtr)(n + 64)); m += (64 - (long)m % 64) % 64; for (long i = 0; i < n / 8; i++) ((long*)m)[i] = 0; if (open(p, input.Length, m) != 1) throw new Exception("sim.bin is damaged"); setPace(pace);       // after open, which sets every knob anew
                 }
                 var watch = new System.Diagnostics.Stopwatch(); bool ready = false; double last = double.MinValue;
                 while (!Quit)
@@ -188,13 +188,13 @@ namespace MiniSystem
             try
             {
                 var c = GameDatabase.Instance.GetConfigNodes("MINISYSTEM_WEATHER").FirstOrDefault(); if (c == null || c.GetValue("enabled") == "false") { Destroy(this); return; }
-                void Num(string k, ref float v) { if (c.HasValue(k)) v = float.Parse(c.GetValue(k), System.Globalization.CultureInfo.InvariantCulture); } float w = width; Num("mapWidth", ref w); width = Mathf.Clamp((int)w, 2048, 16384); Num("cover", ref cover); Num("softness", ref soft); Num("fairWeather", ref sky.x); Num("groups", ref mood); Num("highCloud", ref shield); Num("mountains", ref mountains); Num("height", ref tallness); Num("levels", ref levels); Num("rollCalm", ref roll.x); Num("rollGale", ref roll.y);
+                void Num(string k, ref float v) { if (c.HasValue(k)) v = float.Parse(c.GetValue(k), System.Globalization.CultureInfo.InvariantCulture); } float w = width; Num("mapWidth", ref w); width = Mathf.Clamp((int)w, 2048, 16384); Num("cover", ref cover); Num("pace", ref pace); pace = Mathf.Clamp(pace, 1, 30); Num("softness", ref soft); Num("fairWeather", ref sky.x); Num("groups", ref mood); Num("highCloud", ref shield); Num("mountains", ref mountains); Num("height", ref tallness); Num("levels", ref levels); Num("rollCalm", ref roll.x); Num("rollGale", ref roll.y);
                 string[] names = { "low", "towers", "rain", "mist", "snow", "high" }; for (int i = 0; i < 6; i++) foreach (string v in c.GetValues(names[i])) role["EVE Clouds: " + v] = i;
                 body = FlightGlobals.Bodies.First(b => b.name == (c.GetValue("body") ?? "Kerbin")); string dir = Path.Combine(KSPUtil.ApplicationRootPath, "GameData/MiniSystem/PluginData/Weather");
                 var bundle = AssetBundle.LoadFromFile(Path.Combine(dir, "weather.bundle")); var shader = bundle.LoadAllAssets<Shader>().First(); bundle.Unload(false); if (!shader.isSupported) throw new Exception("the shader does not run here"); mat = new Material(shader);
                 tiles = new Texture2DArray(1024, 1024, 9, TextureFormat.RG16, true, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 1 }; var raw = File.ReadAllBytes(Path.Combine(dir, "tiles.bin")); const int one = 1024 * 1024 * 2; for (int i = 0; i < 9; i++) tiles.SetPixelData(raw, 0, i, i * one); tiles.Apply(true, true);
                 ground = Tex(4096, 2048, TextureFormat.RGHalf, true); ground.SetPixelData(File.ReadAllBytes(Path.Combine(dir, "ground.bin")), 0); ground.Apply(true, true);
-                sim = new WeatherThread(dir); for (int i = 0; i < 2; i++) { air[i] = Tex(sim.W, sim.H, TextureFormat.RGBAHalf, false); wind[i] = Tex(sim.W, sim.H, TextureFormat.RGBAHalf, false); }
+                sim = new WeatherThread(dir, pace); for (int i = 0; i < 2; i++) { air[i] = Tex(sim.W, sim.H, TextureFormat.RGBAHalf, false); wind[i] = Tex(sim.W, sim.H, TextureFormat.RGBAHalf, false); }
                 small = RT("small", 1024, 512, GraphicsFormat.R8G8B8A8_UNorm); smallRain = RT("small rain", 1024, 512, GraphicsFormat.R8G8B8A8_UNorm);
                 Moment One(string n) => new Moment { Low = RT(n + " low", width, width / 2, GraphicsFormat.R8G8_UNorm), Towers = RT(n + " towers", 4096, 2048, GraphicsFormat.R8G8_UNorm), Air = RT(n + " air", 1024, 512, GraphicsFormat.R16G16B16A16_SFloat), Wind = RT(n + " wind", 1024, 512, GraphicsFormat.R16G16B16A16_SFloat) };
                 older = One("set 1"); newer = One("set 2"); coming = One("set 3"); map[0] = RT("low", width, width / 2, GraphicsFormat.R8G8_UNorm); map[1] = RT("towers", width, width / 2, GraphicsFormat.R8G8_UNorm); map[2] = RT("rain", 2048, 1024, GraphicsFormat.R8G8B8A8_UNorm); map[3] = RT("mist", 4096, 2048, GraphicsFormat.R8G8_UNorm); map[4] = RT("high", 4096, 2048, GraphicsFormat.R8G8_UNorm);
@@ -218,7 +218,7 @@ namespace MiniSystem
         void OnSave(ConfigNode n) { if (begun) sim.Save(Folder); }
 
         // ---- the frame the clouds live in: it turns with the wind at the camera, so that EVE's fine noise, which is fixed to it, moves with the clouds there ------------------------------------------
-        QuaternionD turn = QuaternionD.identity; Vector3d omega; double ut = double.NaN, shift; int frame = -1; bool begun; string game; double rate = 1, perFrame, warp = 1;
+        QuaternionD turn = QuaternionD.identity; Vector3d omega; double ut = double.NaN, shift; int frame = -1; bool begun; string game; double rate = 1, perFrame, warp = 1; float pace = 1;       // pace: weather seconds for each of the game's; every T is in the weather's
         static bool Live => HighLogic.LoadedScene == GameScenes.FLIGHT || HighLogic.LoadedScene == GameScenes.SPACECENTER || HighLogic.LoadedScene == GameScenes.TRACKSTATION;
         static QuaternionD Spin(Vector3d w, double dt) { double a = w.magnitude * dt; return a == 0 ? QuaternionD.identity : QuaternionD.AngleAxis(a * 180 / Math.PI, w.normalized); }
 
@@ -228,10 +228,10 @@ namespace MiniSystem
             if (sim.Error != null) { Debug.LogError(TAG + sim.Error); sim.Error = null; }
             if (!begun || game != HighLogic.SaveFolder || t < ut - 1 || t - ut > Math.Max(600, Time.unscaledDeltaTime * 4 * Math.Max(TimeWarp.CurrentRate, warp)))        // another save is a jump, too, when it is only hours later: taken for time warp it sent the simulation days ahead, and it cannot go back
             {
-                double lon = body.GetLongitude(Planetarium.fetch.Sun.position); shift = (((-lon / 360 * SOLAR - t) % SOLAR) + SOLAR) % SOLAR; begun = true; game = HighLogic.SaveFolder; foreach (var s in steps) sim.Return(s); steps.Clear(); at[0] = at[1] = null; if (work != null) { try { work.Wait(); } catch { } work = null; } tracks.Forget(); stage = -1;  ut = t; sim.Begin(t + shift, Folder);
+                double lon = body.GetLongitude(Planetarium.fetch.Sun.position); shift = (((-lon / 360 * SOLAR - t) % SOLAR) + SOLAR) % SOLAR; begun = true; game = HighLogic.SaveFolder; foreach (var s in steps) sim.Return(s); steps.Clear(); at[0] = at[1] = null; if (work != null) { try { work.Wait(); } catch { } work = null; } tracks.Forget(); stage = -1;  ut = t; sim.Begin((t + shift) * pace, Folder);
             }
             warp = TimeWarp.CurrentRate; double dt = t - ut; ut = t; perFrame = dt == 0 || dt > perFrame * 3 || dt < perFrame / 3 ? dt : perFrame + (dt - perFrame) * .1; rate = perFrame / Math.Max(Time.deltaTime, .001f) * Math.Max(Time.timeScale, .01f);
-            Tr = Sphere(any).transform.worldToLocalMatrix; Axes(); omega = Vector3d.Lerp(omega, Wanted(), 1 - Math.Exp(-Time.unscaledDeltaTime / 1.5)); turn = Spin(omega, dt) * turn;
+            Tr = Sphere(any).transform.worldToLocalMatrix; Axes(); omega = Vector3d.Lerp(omega, Wanted(), 1 - Math.Exp(-Time.unscaledDeltaTime / 1.5)); turn = Spin(omega, dt * pace) * turn;
             for (WeatherThread.Step s; (s = sim.Next()) != null;) { steps.Add(s); while (steps.Count > 6) { var o = steps.FirstOrDefault(x => x != at[0] && x != at[1] && x != wa && x != wb); steps.Remove(o); sim.Return(o); } } Draw();
         }
         Matrix4x4 Tr; Vector3d ax, ay, az;                            // geographic axes (lat 0 lon 0, the north pole, lat 0 lon 90) in the planet's frame
@@ -243,7 +243,7 @@ namespace MiniSystem
             Vector2 u = WindAt(lat, lon); double la = lat * Math.PI / 180, lo = (lon - 180) * Math.PI / 180; Vector3d g = ax * (Math.Cos(la) * Math.Cos(lo)) + ay * Math.Sin(la) + az * (Math.Cos(la) * Math.Sin(lo)), e = az * Math.Cos(lo) - ax * Math.Sin(lo), n = ay * Math.Cos(la) - (ax * Math.Cos(lo) + az * Math.Sin(lo)) * Math.Sin(la);
             return Vector3d.Cross(g, e * u.x + n * u.y) / body.Radius * (1 - Mathf.Clamp01((float)(high - 90000) / 90000));
         }
-        WeatherThread.Step Nearest() { WeatherThread.Step n = steps[0]; foreach (var s in steps) if (Math.Abs(s.T - ut - shift) < Math.Abs(n.T - ut - shift)) n = s; return n; }
+        WeatherThread.Step Nearest() { WeatherThread.Step n = steps[0]; foreach (var s in steps) if (Math.Abs(s.T - (ut + shift) * pace) < Math.Abs(n.T - (ut + shift) * pace)) n = s; return n; }
         public Vector2 WindAt(double lat, double lon360)
         {
             var s = Nearest(); float x = (float)(lon360 / 360 * sim.W - .5), y = Mathf.Clamp((float)((90 - lat) / 180 * sim.H - .5), 0, sim.H - 1.001f); int i = Mathf.FloorToInt(x), j = (int)y; x -= i; y -= j;
@@ -334,13 +334,13 @@ namespace MiniSystem
         void Axis(QuaternionD q, Vector4[] to) { q = QuaternionD.Inverse(q); for (int i = 0; i < 3; i++) { Vector3d v = q * (i == 0 ? ax : i == 1 ? ay : az); to[i] = new Vector4((float)v.x, (float)v.y, (float)v.z); } }
         void Draw()
         {
-            var old = RenderTexture.active; double T = ut + shift; int low = rate < 20 ? 32 : rate < 200 ? 16 : rate < 2000 ? 8 : 4, top = Math.Max(2, low / 4);
+            var old = RenderTexture.active; double T = (ut + shift) * pace; int low = rate < 20 ? 32 : rate < 200 ? 16 : rate < 2000 ? 8 : 4, top = Math.Max(2, low / 4);
             if (stage < 0 && work == null)
             {
-                double ahead = perFrame * (low + top + 7); goal = T + ahead; sim.Want(goal + Math.Max(900, 2 * ahead)); if (shown && Math.Abs(goal - drawn) < .05) goto present;
+                double ahead = perFrame * pace * (low + top + 7); goal = T + ahead; sim.Want(goal + Math.Max(900, 2 * ahead)); if (shown && Math.Abs(goal - drawn) < .05) goto present;
                 WeatherThread.Step a = null, b = null; foreach (var s in steps.OrderBy(x => x.T)) if (s.T <= goal) a = s; else { b = s; break; }
-                if (b == null && a != null && rate > 500) { b = a; a = steps.Where(x => x.T < b.T).OrderByDescending(x => x.T).FirstOrDefault(); goal = Math.Min(goal, b.T); }                                      // the simulation is behind in time warp: show the newest it has
-                if (a != null && b != null && rate < 500 && b.T - a.T > 7200) { begun = false; Debug.LogWarning(TAG + "the simulation is " + ((b.T - T) / 3600).ToString("F0") + " h ahead: started again"); goto present; }
+                if (b == null && a != null && rate * pace > 500) { b = a; a = steps.Where(x => x.T < b.T).OrderByDescending(x => x.T).FirstOrDefault(); goal = Math.Min(goal, b.T); }                                      // the simulation is behind in time warp: show the newest it has
+                if (a != null && b != null && rate * pace < 500 && b.T - a.T > 7200) { begun = false; Debug.LogWarning(TAG + "the simulation is " + ((b.T - T) / 3600).ToString("F0") + " h ahead: started again"); goto present; }
                 if (a == null || b == null) goto present; slices = low; wa = a; wb = b; double t = goal, up = high; var g = new Vector3((float)Vector3d.Dot(eye, ax), (float)Vector3d.Dot(eye, ay), (float)Vector3d.Dot(eye, az)); work = Task.Run(() => { tracks.Go(a, b, t); rises = Heights(a, b, t, g, up); }); began = Time.realtimeSinceStartup;
             }
             else if (stage < 0 && work.IsCompleted)
@@ -355,7 +355,7 @@ namespace MiniSystem
                 if (k == 0) { mat.SetTexture("_Air0", air[0]); mat.SetTexture("_Wind0", wind[0]); mat.SetTexture("_Air1", air[1]); mat.SetTexture("_Wind1", wind[1]); mat.SetVector("_Size", new Vector4(1f / coming.Air.width, 1f / coming.Air.height, 0)); cb.Clear(); cb.SetRenderTarget(new RenderTargetIdentifier[] { coming.Air, coming.Wind }, coming.Air.depthBuffer); cb.DrawProcedural(Matrix4x4.identity, mat, 0, MeshTopology.Triangles, 3); Graphics.ExecuteCommandBuffer(cb); }
                 else if (k <= slices) Pass(1, coming.Low, Slice(coming.Low, k - 1, slices));
                 else if (k <= slices + top) Pass(2, coming.Towers, Slice(coming.Towers, k - slices - 1, top));
-                else if (k < slices + top + 14 && goal > T + perFrame / 2) { }                      // early: wait for the moment the set is for
+                else if (k < slices + top + 14 && goal > T + perFrame * pace / 2) { }                      // early: wait for the moment the set is for
                 else
                 {
                     var o = older; older = newer; newer = coming; coming = o; stage = -1; drawn = goal; cycle = Time.realtimeSinceStartup - began; whole = !shown; shown = true; fresh = true; if (Sets++ == 0) Debug.Log(TAG + "first maps shown; " + sim.Said);
@@ -412,7 +412,7 @@ namespace MiniSystem
         static int Role(CloudsPQS c) { var me = Me; if (me == null) return -1; if (!me.layers.TryGetValue(c, out int r)) { r = me.role.TryGetValue(c.gameObject.name, out int x) ? x : -1; if (me.layers.Count > 200) me.layers.Clear(); me.layers[c] = r; } return r; }
         static void BeforeUpdate(CloudsPQS __instance)
         {
-            int r = Role(__instance); if (r < 0 || !Live || Sphere(__instance) == null || !Me.on) return; Me.Frame(__instance); if (!Me.Ready) return; Period(__instance) = Me.omega / (2 * Math.PI); var v = Volume(__instance);
+            int r = Role(__instance); if (r < 0 || !Live || Sphere(__instance) == null || !Me.on) return; Me.Frame(__instance); if (!Me.Ready) return; Period(__instance) = Me.omega * Me.pace / (2 * Math.PI); var v = Volume(__instance);
             if (v != null) { if (Me.volumes.Count > 100) Me.volumes.Clear(); Me.volumes[v] = r; }
         }
         static bool Rotation(CloudsPQS __instance, ref QuaternionD mainRotationQ, ref Matrix4x4 mainRotationMatrix)
@@ -446,7 +446,7 @@ namespace MiniSystem
         }
 #if TUNE
         readonly Dictionary<Material, Material> painted = new Dictionary<Material, Material>();        // the painted maps, for comparison: Weather.set on=0
-        string State() { var s = steps.Count > 0 ? steps[steps.Count - 1] : null; return $"ready={Ready} sets={Sets} cycle={cycle:F2}s steps={sim.Count} stepMs={sim.StepMs:F1} broken={sim.Broken} ut={ut:F0} T={ut + shift:F0} drawn={drawn:F0} newest={s?.T:F0} rate={rate:F1} omega={omega.magnitude * body.Radius:F1}m/s layers={layers.Count(x => x.Value >= 0)} base={baseNow:F0} top={topNow:F0} seen={seenLow:F0}..{seenHigh:F0},{seenTop:F0} bolts={AccessTools.Field(typeof(Lightning), "currentCount").GetValue(volumes.Where(x => x.Value == 2).Select(x => Bolts(x.Key)).FirstOrDefault())} bias={far[0].mipMapBias:F2} said={sim.Said} saved={sim.Saved}"; }
+        string State() { var s = steps.Count > 0 ? steps[steps.Count - 1] : null; return $"ready={Ready} sets={Sets} cycle={cycle:F2}s steps={sim.Count} stepMs={sim.StepMs:F1} broken={sim.Broken} ut={ut:F0} T={(ut + shift) * pace:F0} drawn={drawn:F0} newest={s?.T:F0} rate={rate:F1} omega={omega.magnitude * body.Radius:F1}m/s layers={layers.Count(x => x.Value >= 0)} base={baseNow:F0} top={topNow:F0} seen={seenLow:F0}..{seenHigh:F0},{seenTop:F0} bolts={AccessTools.Field(typeof(Lightning), "currentCount").GetValue(volumes.Where(x => x.Value == 2).Select(x => Bolts(x.Key)).FirstOrDefault())} bias={far[0].mipMapBias:F2} said={sim.Said} saved={sim.Saved}"; }
         string Set(Dictionary<string, string> a) { float N(string k, float v) => a.TryGetValue(k, out string s) ? float.Parse(s, System.Globalization.CultureInfo.InvariantCulture) : v; cover = N("cover", cover); soft = N("softness", soft); mountains = N("mountains", mountains); tallness = N("height", tallness); levels = N("levels", levels); roll = new Vector2(N("rollCalm", roll.x), N("rollGale", roll.y)); on = N("on", on ? 1 : 0) > 0; steady = N("steady", steady ? 1 : 0) > 0; light = new Vector4(N("shadow", light.x), N("relief", light.y), N("tall", light.z), N("veil", light.w)); white = N("white", white); shape = new Vector4(N("anvil", shape.x), N("column", shape.y), N("most", shape.z), N("wide", shape.w)); sky = new Vector4(N("fair", sky.x), N("full", sky.y), N("thin", sky.z), N("clumps", sky.w)); mood = N("groups", mood); shield = N("high", shield); drawn = double.NaN; return $"cover={cover} softness={soft} mountains={mountains} height={tallness} on={on}"; }
         // changes one of the towers' kinds of cloud while the game runs: Weather.kind of=core density=.003 baseNoiseTiling=4000 noiseEdgeHardness=.9 curve=height:value:in:out;...   what is found goes into MiniSystemWeather.cfg
         string Kind(Dictionary<string, string> a)

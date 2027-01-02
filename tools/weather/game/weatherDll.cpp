@@ -9,6 +9,7 @@ API void wxReset(unsigned seed, double time) { W.reset(seed); W.time = time; }
 static void quick() { unsigned m; __asm__ volatile("stmxcsr %0" : "=m"(m)); m |= 0x8040; __asm__ volatile("ldmxcsr %0" : : "m"(m)); }        // numbers next to zero count as zero, as in the offline build
 API int wxStep(float dt) { quick(); W.step(dt); return W.calmed; }
 API double wxTime() { return W.time; }
+API void wxPace(float pace) { W.K.pace = pace; }
 API void wxClock(double time) { W.time = time; }
 API long long wxPacked() { return W.packed(); }
 API void wxPack(void* to) { W.pack(to); }
