@@ -198,7 +198,7 @@ namespace MiniSystem
                 small = RT("small", 1024, 512, GraphicsFormat.R8G8B8A8_UNorm); smallRain = RT("small rain", 1024, 512, GraphicsFormat.R8G8B8A8_UNorm);
                 Moment One(string n) => new Moment { Low = RT(n + " low", width, width / 2, GraphicsFormat.R8G8_UNorm), Towers = RT(n + " towers", 4096, 2048, GraphicsFormat.R8G8_UNorm), Air = RT(n + " air", 1024, 512, GraphicsFormat.R16G16B16A16_SFloat), Wind = RT(n + " wind", 1024, 512, GraphicsFormat.R16G16B16A16_SFloat) };
                 older = One("set 1"); newer = One("set 2"); coming = One("set 3"); map[0] = RT("low", width, width / 2, GraphicsFormat.R8G8_UNorm); map[1] = RT("towers", width, width / 2, GraphicsFormat.R8G8_UNorm); map[2] = RT("rain", 2048, 1024, GraphicsFormat.R8G8B8A8_UNorm); map[3] = RT("mist", 4096, 2048, GraphicsFormat.R8G8_UNorm); map[4] = RT("high", 4096, 2048, GraphicsFormat.R8G8_UNorm);
-                RenderTexture Kinds(int i, RenderTexture like) { var t = RT("kinds", like.width, like.height, GraphicsFormat.R16_UNorm); t.filterMode = FilterMode.Point; return t; } for (int i = 0; i < 3; i++) kind[i] = Kinds(i, map[i]); kind[5] = Kinds(5, map[4]); rise = Tex(sim.W, sim.H, TextureFormat.RGFloat, false);
+                RenderTexture Kinds(int i, RenderTexture like) { var t = RT("kinds", like.width, like.height, GraphicsFormat.R16_UNorm); t.filterMode = i == 1 || i == 2 ? FilterMode.Bilinear : FilterMode.Point; return t; } for (int i = 0; i < 3; i++) kind[i] = Kinds(i, map[i]); kind[5] = Kinds(5, map[4]); rise = Tex(sim.W, sim.H, TextureFormat.RGFloat, false);
                 far[0] = Far3("far low", width, GraphicsFormat.R8G8B8A8_UNorm); far[1] = Far3("far towers", 4096, GraphicsFormat.R8G8B8A8_UNorm); far[2] = Far3("tops", 4096, GraphicsFormat.R8_UNorm); far[3] = Far3("far high", 4096, GraphicsFormat.R8G8B8A8_UNorm); tracks = new Tracks(sim.W, sim.H);
                 mat.SetTexture("_Tiles", tiles); mat.SetTexture("_Ground", ground); cb = new CommandBuffer { name = "MiniSystem weather" }; Me = this; DontDestroyOnLoad(gameObject);
                 var h = new Harmony("MiniSystem.Weather"); HarmonyMethod M(string n) => new HarmonyMethod(typeof(Weather), n);
@@ -253,16 +253,17 @@ namespace MiniSystem
         // ---- how high the clouds stand. EVE gives a layer one height for the whole planet. Here every cloud has that of its own place: the kind map says which column of a table to use, the table (shader, "Table") holds
         // clouds of every base, top and shape, and the layer reaches from the lowest to the highest cloud in view
         const float BASE = 1750, TOP = 11450;                         // of EVE's low clouds and towers, m above the sea
-        static readonly int[] KINDS = { 64 * 256, 8 * 64 * 32, 64 * 64, 0, 0, 128 * 32 }, MAIN_KIND = { 1, 2, 1, 0, 0, 0 };      // columns of the table; the kind whose noise the layer takes
+        static readonly int[] KINDS = { 64 * 256, 256, 64, 0, 0, 128 * 32 }, MAIN_KIND = { 1, 2, 1, 0, 0, 0 };      // columns of the table; the kind whose noise the layer takes
         float baseNow = BASE, topNow = TOP, seenLow = BASE, seenHigh = BASE, seenTop = TOP; Texture2D rise; readonly RenderTexture[] kind = new RenderTexture[6];
-        class Table { public RenderTexture Curve, Sums; public Vector2 Shell; public Vector4[] Kinds; public float[] White; public Texture From; } readonly Dictionary<CloudsRaymarchedVolume, Table> tables = new Dictionary<CloudsRaymarchedVolume, Table>();
+        class Table { public RenderTexture Curve, Sums; public Vector2 Shell, One; public Vector4[] Kinds; public float[] White; public Texture From; } readonly Dictionary<CloudsRaymarchedVolume, Table> tables = new Dictionary<CloudsRaymarchedVolume, Table>();
         class Rises { public float[] Field; public float Base, Top, Low, High, Tops; } Rises rises;
         // on a thread of the pool: heights at time t, 0 at levels = 0 the same everywhere; at the camera; the lowest and highest in view
         Rises Heights(WeatherThread.Step a, WeatherThread.Step b, double t, Vector3 g, double height)
         {
             int W = sim.W, H = sim.H; var o = new Rises { Field = new float[W * H * 2], Low = 1e9f }; float s = Mathf.Clamp01((float)((t - a.T) / (b.T - a.T))); for (int c = 0; c < W * H; c++) { o.Field[2 * c] = Mathf.Lerp(BASE, Mathf.Lerp(a.Base[c], b.Base[c], s), levels); o.Field[2 * c + 1] = Mathf.Lerp(TOP, Mathf.Lerp(a.Top[c], b.Top[c], s), levels); }
-            double r = body.Radius, reach = Math.Min(Math.Acos(r / (r + Math.Max(height, 0))) + Math.Acos(r / (r + 13000)) + .1, Math.PI); float most = Mathf.Cos((float)reach), near = -2;
-            for (int j = 0; j < H; j++) { float la = Mathf.PI * (j + .5f) / H, y = Mathf.Cos(la), q = Mathf.Sin(la); for (int i = 0; i < W; i++) { float lo = 2 * Mathf.PI * ((i + .5f) / W - .5f), d = g.y * y + q * (g.x * Mathf.Cos(lo) + g.z * Mathf.Sin(lo)); if (d < most) continue; float x = o.Field[2 * (j * W + i)], z = o.Field[2 * (j * W + i) + 1]; if (x < o.Low) o.Low = x; if (x > o.High) o.High = x; if (z > o.Tops) o.Tops = z; if (d > near) { near = d; o.Base = x; o.Top = z; } } }
+            double r = body.Radius, reach = Math.Min(Math.Acos(r / (r + Math.Max(height, 0))) + Math.Acos(r / (r + 13000)) + .1, Math.PI); float most = Mathf.Cos((float)reach);
+            for (int j = 0; j < H; j++) { float la = Mathf.PI * (j + .5f) / H, y = Mathf.Cos(la), q = Mathf.Sin(la); for (int i = 0; i < W; i++) { float lo = 2 * Mathf.PI * ((i + .5f) / W - .5f), d = g.y * y + q * (g.x * Mathf.Cos(lo) + g.z * Mathf.Sin(lo)); if (d < most) continue; float x = o.Field[2 * (j * W + i)], z = o.Field[2 * (j * W + i) + 1]; if (x < o.Low) o.Low = x; if (x > o.High) o.High = x; if (z > o.Tops) o.Tops = z; } }
+            { float x = (Mathf.Atan2(g.z, g.x) / (2 * Mathf.PI) + .5f) * W - .5f, y = Mathf.Clamp(Mathf.Acos(Mathf.Clamp(g.y, -1, 1)) / Mathf.PI * H - .5f, 0, H - 1.001f); int i = Mathf.FloorToInt(x), j = (int)y; x -= i; y -= j; float V(int p, int q, int c) => o.Field[2 * (q * W + (p + W) % W) + c]; float At(int c) => Mathf.Lerp(Mathf.Lerp(V(i, j, c), V(i + 1, j, c), x), Mathf.Lerp(V(i, j + 1, c), V(i + 1, j + 1, c), x), y); o.Base = At(0); o.Top = At(1); }
             return o;
         }
         void Raise() { var o = rises; rises = null; if (o == null) return; rise.SetPixelData(o.Field, 0); rise.Apply(false); mat.SetTexture("_Rise", rise); baseNow = o.Base; topNow = o.Top; seenLow = o.Low; seenHigh = o.High; seenTop = o.Tops; }
@@ -272,9 +273,9 @@ namespace MiniSystem
         static readonly AccessTools.FieldRef<CloudsRaymarchedVolume, Lightning> Bolts = AccessTools.FieldRefAccess<CloudsRaymarchedVolume, Lightning>("lightning"); static readonly AccessTools.FieldRef<Lightning, float> Strike = AccessTools.FieldRefAccess<Lightning, float>("spawnDistanceFromParent"); static readonly AccessTools.FieldRef<CloudsRaymarchedVolume, Texture2D> SumsOf = AccessTools.FieldRefAccess<CloudsRaymarchedVolume, Texture2D>("accumulatedVerticalCoverageTexture");
         void Place(CloudsRaymarchedVolume v, int r, Material shadow)
         {
-            if (r == 3) return; float R = (float)body.Radius; Vector2 z = Span(r, baseNow, topNow); if (r != 4) { z.x = Span(r, seenLow - (r == 1 ? 280 : 70), topNow).x; if (r == 5) z.x = 3400; z.y = Span(r, seenHigh + (r == 1 ? 280 : 70), seenTop + 210).y; z.x = Mathf.Floor(z.x / 200) * 200; z.y = Mathf.Ceil(z.y / 200) * 200; }
+            if (r == 3) return; float R = (float)body.Radius; Vector2 one = new Vector2(Mathf.Round(baseNow / 100) * 100, Mathf.Round(topNow / 100) * 100), z = Span(r, baseNow, topNow); if (r == 1 || r == 2) { z = Span(r, one.x, one.y); z.x = Mathf.Floor(z.x / 200) * 200; z.y = Mathf.Ceil(z.y / 200) * 200; } else if (r != 4) { z.x = Span(r, seenLow - (r == 1 ? 280 : 70), topNow).x; if (r == 5) z.x = 3400; z.y = Span(r, seenHigh + (r == 1 ? 280 : 70), seenTop + 210).y; z.x = Mathf.Floor(z.x / 200) * 200; z.y = Mathf.Ceil(z.y / 200) * 200; }
             var bolts = Bolts(v); if (bolts != null) Strike(bolts) = R + baseNow + 250;           // inside the layer of rain, or EVE makes none
-            Inner(v) = R + z.x; Outer(v) = R + z.y; Table t = null; if (r != 4) t = Draw(v, r, z);
+            Inner(v) = R + z.x; Outer(v) = R + z.y; Table t = null; if (r != 4) t = Draw(v, r, z, r == 1 || r == 2 ? one : Vector2.zero);
             foreach (var m in new[] { v.RaymarchedCloudMaterial, v.ReflectionProbeRaymarchedCloudMaterial, shadow }) if (m != null)
             {
                 m.SetFloat(INNER, R + z.x); m.SetFloat(OUTER, R + z.y); m.SetFloat(THICK, z.y - z.x); m.SetFloat(THIN, 1 / (z.y - z.x)); if (t == null) continue;
@@ -305,18 +306,18 @@ namespace MiniSystem
         {
             m.SetInt(KINDCOUNT, 2); foreach (string k in m.shaderKeywords) if (k.EndsWith("_SINGLE_NOISE_SCALE_ON")) { m.DisableKeyword(k); m.EnableKeyword(k.Substring(0, k.Length - 2) + "OFF"); }
         }
-        Table Draw(CloudsRaymarchedVolume v, int r, Vector2 z)
+        Table Draw(CloudsRaymarchedVolume v, int r, Vector2 z, Vector2 one)
         {
             if (!tables.TryGetValue(v, out var t))
             {
                 if (tables.Count > 20) { foreach (var x in tables.Values) { x.Curve.Release(); x.Sums.Release(); } tables.Clear(); }
                 tables[v] = t = new Table { Curve = RT("table", KINDS[r], 512, GraphicsFormat.R16G16_SFloat), Sums = RT("sums", KINDS[r], 128, GraphicsFormat.R16_SFloat) }; t.Curve.wrapModeU = t.Sums.wrapModeU = TextureWrapMode.Clamp;
             }
-            if (t.From == Curves(v) && t.Shell == z) return t; var old = RenderTexture.active; var c = v.CloudTypes; float most = c.Max(x => x.Density); var one = c[Math.Min(MAIN_KIND[r], c.Count - 1)]; var dense = new float[12]; for (int i = 0; i < 12; i++) dense[i] = c[Math.Min(i, c.Count - 1)].Density;
-            t.Kinds = Enumerable.Repeat(new Vector4(most, 1 / one.BaseNoiseTiling, Mathf.Clamp(1 - one.NoiseEdgeHardness, 1e-10f, 1), one.CurlNoiseStrength), c.Count).ToArray(); t.White = Enumerable.Repeat(one.MultipleScatteringBrightness, c.Count).ToArray();
+            if (t.From == Curves(v) && t.Shell == z && t.One == one) return t; if (t.One != one) t.From = null; mat.SetVector("_One", one); var old = RenderTexture.active; var c = v.CloudTypes; float most = c.Max(x => x.Density); var main = c[Math.Min(MAIN_KIND[r], c.Count - 1)]; var dense = new float[12]; for (int i = 0; i < 12; i++) dense[i] = c[Math.Min(i, c.Count - 1)].Density;
+            t.Kinds = Enumerable.Repeat(new Vector4(most, 1 / main.BaseNoiseTiling, Mathf.Clamp(1 - main.NoiseEdgeHardness, 1e-10f, 1), main.CurlNoiseStrength), c.Count).ToArray(); t.White = Enumerable.Repeat(main.MultipleScatteringBrightness, c.Count).ToArray();
             mat.SetTexture("_Curve", Curves(v)); mat.SetFloatArray("_Dense", dense); mat.SetInt("_Layer", r); mat.SetVector("_Shell", new Vector4(z.x, z.y, c.Count, most)); Pass(14, t.Curve);
             if (t.From != Curves(v)) { mat.SetTexture("_Sums", SumsOf(v)); mat.SetVector("_Shell", new Vector4(0, 0, c.Max(x => x.MaxAltitude) - c.Min(x => x.MinAltitude), 1)); Pass(15, t.Sums); }
-            t.From = Curves(v); t.Shell = z; RenderTexture.active = old; return t;
+            t.From = Curves(v); t.Shell = z; t.One = one; RenderTexture.active = old; return t;
         }
 
         // ---- drawing: one set of maps for a moment a little ahead, a slice each frame, shown when that moment has come ----------------------------------------------------------------------------------

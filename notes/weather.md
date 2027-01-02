@@ -35,9 +35,11 @@ Another mod's weather (Natural Weather) tried and read 2026-12-31, with what to 
 
 - **Settings for the player** (`MiniSystemWeather.cfg`, each explained there): `enabled`, `mapWidth`, `cover`, `fairWeather`, `groups`, `highCloud`, `softness`, `mountains`, `height`, `levels`.
 - **Sizes** follow the land's rule: small things real, large ones Earth / 4.25 (section "Sizes").
+- **Towers' and rain's kind maps hold the shape alone, filtered; one base and top for each of the two layers, those at the camera** (2027-01-01; "weird cloud tower artifacts": curtains with straight edges). The kind map with heights is read unfiltered, and shape changes
+  within a few km, so EVE drew every texel (1.15 km towers, 4.6 km rain) as a block from foot to top. Far towers therefore have the top of the camera's place. Low clouds and high cloud keep their own heights. Anything that varies within km must not go into an unfiltered map.
 - **Rolling and tall cumulus** (2026-12-31, section "Rolling by the wind"): billows rise at 2 to 12 m/s by the wind; the tall end of low cloud is drawn out (`lift()`).
 - **Clouds' resolution** is EVE's `temporalUpscaling`; the live game's own mod GpuSaver sets it, x12 since 2026-12-27.
-- **Heights** follow the air at each cloud's own place: base by dryness, tops by warmth, m above the sea (section "Heights, fog, SPVE's storms").
+- **Heights** follow the air (low and high cloud: at each cloud's own place; towers and rain: at the camera's): base by dryness, tops by warmth, m above the sea (section "Heights, fog, SPVE's storms").
 - **Not simulated:** a middle cloud layer, desert dust and lying snow in the game. SPVE's hurricanes, supercell, tornado and hail are taken out in `MiniSystemWeather.cfg`.
 - **Change something:** edit, `tools/weather/build.sh` (offline) and `game/build.sh` (game; `TUNE=1` for the farm only), boot kscale1, look at the globe beside the last version and at a flight view, then a release build (no `TUNE`) before anything goes to the live game.
 
