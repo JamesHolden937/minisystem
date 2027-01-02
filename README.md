@@ -21,6 +21,7 @@ GitHub Pages. Gilly and Minmus orbit the Sun in this design and are not on it.
 | `MiniSystemKerbinLandClass.cfg` | stock's land classes no longer add their colour to our ground (white beaches) | by hand |
 | `MiniSystemAir.cfg` | Kerbin's middle latitudes milder, so that stock's green land lies above freezing | `tools/kerbin/air.py cfg` |
 | `MiniSystemMun.cfg`, `PluginData/Mun`, `MiniSystemMunGround.dll` | our own Mun instead of TPR's: ground, orbit maps, biomes, shadow on its night side | `tools/procMun.py`, `tools/munpqs/{export.py,plugin/build.sh,plugin/night/build.sh}` |
+| `Plugins/MiniSystemGround.dll`, `PluginData/Ground/` | our own ground shader and grass on Kerbin (in flight, under 30 km), in place of Parallax's; without these three files Parallax's is back | `tools/ground/{pack,lines}.py`, `tools/ground/game/build.sh` (`notes/ground.md`) |
 | `MiniSystemParallax.cfg`, `PluginData/Parallax` | orbit-view maps baked from that terrain | `tools/bake/` |
 | `MiniSystemClouds.cfg`, `PluginData/Clouds` | painted cloud maps at stock kilometre scale (on Kerbin only until the live weather is ready, and in the main menu) | `tools/procClouds.py` |
 | `MiniSystemScatterer.cfg` | atmosphere scattering at the new size | `tools/genScatterer.py` |

@@ -1,7 +1,7 @@
 # The ground close up: our own shader instead of Parallax's (Kerbin first)
 
 Asked 2026-12-30: "finish kerbin first, throughly, as a proof of concept"; better ground close up; "a completely procedural high quality shader"; "should we make ground where there is grass scatter brown instead of green?"
-**State:** rock, cliffs, meadow, thick grass, far grassland and snow work in the test copy `~/KSP-RT`. Nothing in the live game, nor in the repo's `GameData/`. The user's verdict on the last round (snow, edges, grassland) is open.
+**State:** rock, cliffs, meadow, thick grass, far grassland and snow work in the test copy `~/KSP-RT`. **Installed in the live game 2027-01-01** for the user to test (release build, boot checked in the test copy). Undo: delete `Plugins/MiniSystemGround.dll` and `PluginData/Ground/`. The user's verdict on the last round (snow, edges, grassland) is open.
 
 ## How it works now
 - **Who draws what:** `MiniSystemGround.dll` puts our shader on Parallax's tiles: Kerbin, in flight, camera under 30 km; else Parallax's material is back. Parallax still cuts the tiles and draws its other plants; its two grasses are left out.

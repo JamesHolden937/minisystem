@@ -5,7 +5,7 @@ Only the current state and the next step. Docs by topic: `CLAUDE.md`. Finished w
 ## State (2026-12-31)
 The user's plan: **finish Kerbin first, as proof of concept, then the other bodies.** Order: ground, then waves.
 
-**Ground close up:** our own shader works in the test copy `~/KSP-RT` (rock, meadow, thick grass, far grassland, snow), not live. `notes/ground.md`.
+**Ground close up:** our own shader works (rock, meadow, thick grass, far grassland, snow), live since 2027-01-01. `notes/ground.md`.
 
 **Snow line wanders** (2026-12-31, test copy only; `notes/ground.md`, "The snow line wanders"): pictures sent, the user's verdict open. They asked whether large white areas vanish from orbit: no, orbit and above 30 km draw the map unchanged.
 **Installed 2026-12-31, not looked at by the user yet** (live game identical to the repo, `diff -r` empty): weather heights, fog and the fix for weather standing still (`notes/weather.md`, "Heights, fog, SPVE's storms"); the eye that opens in storms and at night (`notes/lighting.md`, "The eye").
@@ -21,7 +21,8 @@ The user's plan: **finish Kerbin first, as proof of concept, then the other bodi
 **Ice sheets redone** (2026-12-31, test copy only; `notes/ground.md`, "The ice sheets", with what is open): white, wind ridges, blue ice, crevasses. Then the dull grey and shelf front fixed (2026-12-31; the front's stock 30 m floor fix is **installed live**, not re-pinned in krpcLab's farm). Verdict open; `logs/ground/ice/front_{north,south}.jpg` sent. 2027-01-01: sheer front with big teeth on the north coast **chosen by the user "for now"** and installed live (kerbinGround.dll).
 
 ## Next
-0. **Highlands as Scottish moor with crags** (2027-01-01, test copy; `notes/ground.md`, "Upland moor"): pictures sent, the user's verdict open.
+0. **Our ground is installed live** (2027-01-01); the user is testing it.
+   **Highlands as Scottish moor with crags** (2027-01-01; `notes/ground.md`, "Upland moor"): pictures sent, the user's verdict open.
 1. **Start here: `notes/groundCompare.md`** (ground against Parallax, every biome; ice done, next worst: highlands speckled from above). The user's verdict open.
 2. The orbit snow (`git stash pop`; `Common.cginc`/`Ground.shader` have changed since, expect small conflicts).
 3. The points under "Open" and "Not checked" in `notes/ground.md`, rock outcrops with collision (offered), then installing the ground.
