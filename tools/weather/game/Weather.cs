@@ -253,7 +253,7 @@ namespace MiniSystem
         // ---- how high the clouds stand. EVE gives a layer one height for the whole planet. Here every cloud has that of its own place: the kind map says which column of a table to use, the table (shader, "Table") holds
         // clouds of every base, top and shape, and the layer reaches from the lowest to the highest cloud in view
         const float BASE = 1750, TOP = 11450;                         // of EVE's low clouds and towers, m above the sea
-        static readonly int[] KINDS = { 64 * 256, 256, 64, 0, 0, 128 * 32 }, MAIN_KIND = { 1, 2, 1, 0, 0, 0 };      // columns of the table; the kind whose noise the layer takes
+        static readonly int[] KINDS = { 64 * 256, 256, 64 * 2, 0, 0, 128 * 32 }, MAIN_KIND = { 1, 2, 1, 0, 0, 0 };      // columns of the table; the kind whose noise the layer takes
         float baseNow = BASE, topNow = TOP, seenLow = BASE, seenHigh = BASE, seenTop = TOP; Texture2D rise; readonly RenderTexture[] kind = new RenderTexture[6];
         class Table { public RenderTexture Curve, Sums; public Vector2 Shell, One; public Vector4[] Kinds; public float[] White; public Texture From; } readonly Dictionary<CloudsRaymarchedVolume, Table> tables = new Dictionary<CloudsRaymarchedVolume, Table>();
         class Rises { public float[] Field; public float Base, Top, Low, High, Tops; } Rises rises;
@@ -273,9 +273,9 @@ namespace MiniSystem
         static readonly AccessTools.FieldRef<CloudsRaymarchedVolume, Lightning> Bolts = AccessTools.FieldRefAccess<CloudsRaymarchedVolume, Lightning>("lightning"); static readonly AccessTools.FieldRef<Lightning, float> Strike = AccessTools.FieldRefAccess<Lightning, float>("spawnDistanceFromParent"); static readonly AccessTools.FieldRef<CloudsRaymarchedVolume, Texture2D> SumsOf = AccessTools.FieldRefAccess<CloudsRaymarchedVolume, Texture2D>("accumulatedVerticalCoverageTexture");
         void Place(CloudsRaymarchedVolume v, int r, Material shadow)
         {
-            if (r == 3) return; float R = (float)body.Radius; Vector2 one = new Vector2(Mathf.Round(baseNow / 100) * 100, Mathf.Round(topNow / 100) * 100), z = Span(r, baseNow, topNow); if (r == 1 || r == 2) { z = Span(r, one.x, one.y); z.x = Mathf.Floor(z.x / 200) * 200; z.y = Mathf.Ceil(z.y / 200) * 200; } else if (r != 4) { z.x = Span(r, seenLow - (r == 1 ? 280 : 70), topNow).x; if (r == 5) z.x = 3400; z.y = Span(r, seenHigh + (r == 1 ? 280 : 70), seenTop + 210).y; z.x = Mathf.Floor(z.x / 200) * 200; z.y = Mathf.Ceil(z.y / 200) * 200; }
+            if (r == 3) return; float R = (float)body.Radius; Vector2 one = new Vector2(Mathf.Round(baseNow / 100) * 100, Mathf.Round(topNow / 100) * 100), z = Span(r, baseNow, topNow); if (r != 4) { z.x = r == 1 ? one.x : Span(r, seenLow - 70, topNow).x; if (r == 5) z.x = 3400; z.y = Span(r, r == 1 ? one.x : seenHigh + 70, seenTop + 210).y; z.x = Mathf.Floor(z.x / 200) * 200; z.y = Mathf.Ceil(z.y / 200) * 200; }
             var bolts = Bolts(v); if (bolts != null) Strike(bolts) = R + baseNow + 250;           // inside the layer of rain, or EVE makes none
-            Inner(v) = R + z.x; Outer(v) = R + z.y; Table t = null; if (r != 4) t = Draw(v, r, z, r == 1 || r == 2 ? one : Vector2.zero);
+            Inner(v) = R + z.x; Outer(v) = R + z.y; Table t = null; if (r != 4) t = Draw(v, r, z, r == 1 ? new Vector2(one.x, 0) : Vector2.zero);
             foreach (var m in new[] { v.RaymarchedCloudMaterial, v.ReflectionProbeRaymarchedCloudMaterial, shadow }) if (m != null)
             {
                 m.SetFloat(INNER, R + z.x); m.SetFloat(OUTER, R + z.y); m.SetFloat(THICK, z.y - z.x); m.SetFloat(THIN, 1 / (z.y - z.x)); if (t == null) continue;

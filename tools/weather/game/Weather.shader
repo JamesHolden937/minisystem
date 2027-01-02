@@ -152,19 +152,24 @@ Shader "MiniSystem/Weather"
     }
     // ---- each cloud at the height of its own place. EVE has one height for a layer; what stands where is read from a table by the cloud's kind. So the kind map holds a number for base, top and shape together, and the
     // table (pass "Table") has a column for each. Neighbouring numbers mean different clouds: there the kind map is not filtered. Layers: 0 low clouds, 1 towers, 2 rain, 5 high cloud
-    // Towers and rain hold the shape alone, filtered, and have one base and top (_One, those at the camera): shape changes within a few km, and EVE read every unfiltered texel of it as a block from foot to top (curtains with straight edges)
+    // Towers and rain are filtered: their number runs along one quantity that changes evenly, and EVE reads between two columns. Unfiltered, every texel of a changing number stood as a block from foot to top (curtains with straight
+    // edges). Towers: the number is the top of the storms at that place; all have one shape (TOWER) and the base at the camera (_One, hidden in the low clouds). Rain: the number is the base there; rain and thunder are one density, and
+    // snow has a second row, run the other way round so that the two meet in one base and not across all of them
+    #define TOWER .88       // between edge (an anvil only: at .75 mushrooms on stalks) and core (a column: at 1 flat-walled drums)
     sampler2D _Rise;                                       // base of the clouds, tops of storms, m above the sea, 512 x 256
     sampler2D _Curve, _Sums; float4 _Shell; float _Dense[12]; int _Layer; float4 _One;      // EVE's own table; its sums; the layer from, to (m), kinds, densest; density of each kind; base and top of towers and rain
-    int3 counts(int l) { return l == 0 ? int3(32, 64, 8) : l == 1 ? int3(1, 1, 256) : l == 2 ? int3(1, 1, 64) : int3(1, 128, 32); }       // steps of base, top, shape: 16384 at most. Neighbours a step apart stand like a cliff, so many steps for what is seen
+    int3 counts(int l) { return l == 0 ? int3(32, 64, 8) : l == 1 ? int3(1, 256, 1) : l == 2 ? int3(64, 2, 1) : int3(1, 128, 32); }       // steps of base, top, shape: 16384 at most. Neighbours a step apart stand like a cliff, so many steps for what is seen
     float2 span(int l, float a, float b)                   // from the steps to m above the sea
     {
-        const float low = l == 1 || l == 2 ? _One.x : 200 + a * (l == 0 ? 90 : 70), high = l == 1 ? _One.y : 5000 + b * (6500. / max(counts(l).y - 1, 1));
+        const float low = l == 1 ? _One.x : 200 + a * (l == 0 ? 90 : 70), high = 5000 + b * (6500. / max(counts(l).y - 1, 1));
         return l == 0 ? float2(low, low + 5700) : l == 1 ? float2(low, max(high, low + 3000)) : l == 2 ? float2(-20, low + 400) : float2(high - 1450, high + 50);
     }
     float code(int l, float shape, float3 g)
     {
-        const int3 n = counts(l); if (l == 1 || l == 2) return (saturate(shape) * (n.z - 1) + .5) / n.z;       // not rounded: EVE reads between two columns
-        const float2 z = tex2Dlod(_Rise, float4(uvOf(g), 0, 0)).xy; const float a = clamp(round((z.x - 200) / (l == 0 ? 90 : 70)), 0, n.x - 1), b = clamp(round((z.y - 5000) * ((n.y - 1) / 6500.)), 0, n.y - 1), s = round(saturate(shape) * (n.z - 1));
+        const int3 n = counts(l); const float2 z = tex2Dlod(_Rise, float4(uvOf(g), 0, 0)).xy;
+        if (l == 1) return (saturate((z.y - 5000) / 6500) * (n.y - 1) + .5) / n.y;       // not rounded, here and for rain: EVE reads between two columns
+        if (l == 2) { const float at = clamp((z.x - 200) / 70, 0, n.x - 1); return ((shape > .75 ? n.x + at : n.x - 1 - at) + .5) / (n.x * n.y); }
+        const float a = clamp(round((z.x - 200) / (l == 0 ? 90 : 70)), 0, n.x - 1), b = clamp(round((z.y - 5000) * ((n.y - 1) / 6500.)), 0, n.y - 1), s = round(saturate(shape) * (n.z - 1));
         // low clouds: base, shape (finer steps where most are: its square root), and the most significant digit is how fast the noise rolls here, by the wind. EVE's shader takes the kind's number as the share of the second of its two
         // noises (Weather.cs, Roll): the one rolling slowly or the one rolling fast
         if (l == 0)
@@ -175,7 +180,7 @@ Shader "MiniSystem/Weather"
         }
         return (a + n.x * (b + n.y * s) + .5) / (n.x * n.y * n.z);
     }
-    float3 decode(int l, float x) { const int3 n = counts(l); const int k = min((int)(x * (n.x * n.y * n.z)), n.x * n.y * n.z - 1); if (l == 0) { const float c = (float)((k / n.x) % n.y) / (n.y - 1); return float3(k % n.x, 0, c * c); } return float3(k % n.x, (k / n.x) % n.y, (float)(k / (n.x * n.y)) / (n.z - 1)); }
+    float3 decode(int l, float x) { const int3 n = counts(l); const int k = min((int)(x * (n.x * n.y * n.z)), n.x * n.y * n.z - 1); if (l == 1) return float3(0, k, TOWER); if (l == 2) return k < n.x ? float3(n.x - 1 - k, 0, .375) : float3(k - n.x, 0, 1); if (l == 0) { const float c = (float)((k / n.x) % n.y) / (n.y - 1); return float3(k % n.x, 0, c * c); } return float3(k % n.x, (k / n.x) % n.y, (float)(k / (n.x * n.y)) / (n.z - 1)); }
     struct Map { float4 a : SV_Target0; float4 b : SV_Target1; };
     Map both(float4 a, int l, float3 g) { Map o; o.a = a; o.b = code(l, a.y, g); return o; }
     ENDCG
