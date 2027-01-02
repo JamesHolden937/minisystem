@@ -29,6 +29,8 @@ struct Knobs {
     float crisp = .9f, broadly = .36f, even = .6f;                      // cloud: how much more by contrast with the air some 200 km round it; width of the ramp from clear to overcast; how much of the difference between latitudes the rank leaves out
     float want[6] = {-.5f, -.4f, -.04f, .28f, .47f, .27f};                      // cloudier (+) or clearer at latitude 7.5, 22.5 .. 82.5 than the simulation has it, in the units of its cloudiness; fitted (fitLat.py) so that latitudes come near the painted maps
     float pour = .9f, rate = 3.2f;                         // rain of air that rises or is nearly full: how fast, how suddenly
+    float lcl = .65f;                                        // humidity under which wind climbing a slope brings no rain
+    float burst = .6f;                                       // trade winds' meeting: how strongly they run together in a spell (between spells not at all). Steady, it rained at the space center 95 % of the time
 };
 
 static inline float clamp(float x, float a, float b) { return x < a ? a : x > b ? b : x; }
@@ -243,9 +245,11 @@ struct Weather {
     void trades(bool all) {                                  // into t1, t2 (winds), div; t3: how freely air rises there. all: at every latitude (levels 1, 2)
         for (int i = 0; i < W; i++) work[i] = where(i) / 9;
         for (int j = 0; j < H; j++) { const size_t o = (size_t)j * W; const float g = all ? 1 : tropic[j]; if (g == 0) { for (int i = 0; i < W; i++) t1[o + i] = t2[o + i] = div[o + i] = 0, t3[o + i] = 1; continue; }
+            const float days = (float)(time / DAY), tilt = 9 * (.5f - (j + .5f) / H) * PI; float* pulse = work + W;        // the meeting comes in spells: waves that travel west
+            for (int i = 0; i < W; i++) { const float l = 2 * PI * i / W; pulse[i] = K.burst * ramp(sinf(11 * l + 2.6f * days + tilt) + .8f * sinf(19 * l + 4.3f * days - 1.7f * tilt + 2), .4f, 1.6f); }
 #pragma clang loop vectorize(assume_safety)
             for (int i = 0; i < W; i++) { const size_t c = o + i; float b = work[i], s = std::max(-b, 0.f), n = std::max(b, 0.f), m = 1 - s - n;
-                t1[c] = g * (s * belt[0][0][c] + m * belt[1][0][c] + n * belt[2][0][c]); t2[c] = g * (s * belt[0][1][c] + m * belt[1][1][c] + n * belt[2][1][c]); div[c] = g * (s * belt[0][2][c] + m * belt[1][2][c] + n * belt[2][2][c]);
+                t1[c] = g * (s * belt[0][0][c] + m * belt[1][0][c] + n * belt[2][0][c]); t2[c] = g * (s * belt[0][1][c] + m * belt[1][1][c] + n * belt[2][1][c]); div[c] = g * (s * belt[0][2][c] + m * belt[1][2][c] + n * belt[2][2][c]); div[c] *= div[c] < 0 ? pulse[i] : 1;
                 t3[c] = 1 + g * (s * belt[0][3][c] + m * belt[1][3][c] + n * belt[2][3][c] - 1); } }
     }
     static float dice(uint32_t a) { a ^= a >> 15; a *= 0x2c1b3c6du; a ^= a >> 12; a *= 0x297a2d39u; a ^= a >> 15; return (a & 0xffffff) / 16777216.f; }
@@ -338,7 +342,7 @@ struct Weather {
                 uint32_t z = ((uint32_t)c + turn) * 0x2c1b3c6du; z ^= z >> 15; z *= 0x297a2d39u; z ^= z >> 13; const float luck = (int)(z & 0xffff) * (1.f / 65536) - .5f;
                 float W1 = w[c] * (1 - spread + .05f * luck) + give * dt * day; const float rh = W1 / F, rising = clamp(up[c] * 40 - div[c] * 3e4f, 0, 1.5f), heat = land * noonish * ramp(rh, .45f, .8f);
                 const float wetness = ramp(rh, .62f - .12f * rising - .1f * heat, 1.02f);
-                float fall = std::max(W1 - .97f * F, 0.f) * 3 * day + W1 * day * (K.pour * wetness * (.12f + rising + 1.3f * heat) * K.rate * std::max(1 - 1.15f * spent[c], .02f) * std::min(freely[c], 1.3f) + K.lift * rise * 34.56f * rh * rh * std::min(freely[c], 1.f));
+                float fall = std::max(W1 - .97f * F, 0.f) * 3 * day + W1 * day * (K.pour * wetness * (.12f + rising + 1.3f * heat) * K.rate * std::max(1 - 1.15f * spent[c], .02f) * std::min(freely[c], 1.3f) + K.lift * rise * 34.56f * ramp(rh, K.lcl, 1) * std::max(1 - spent[c], .1f) * std::min(freely[c], 1.f));
                 fall = std::min(fall * dt, .7f * W1); w[c] = W1 - fall; rain[c] = fall * 3600 / dt; spent[c] = clamp(spent[c] * (1 - dt / (7 * 3600.f)) + ramp(rain[c], .1f, 1.5f) * dt / (2.5f * 3600), 0, 1); fell[c] += (fall / dt * (float)DAY - fell[c]) * std::min(dt * day * .4f, 1.f);
             } }
     }

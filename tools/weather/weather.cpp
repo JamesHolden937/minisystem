@@ -1,4 +1,5 @@
 // weather bench IN                     ms a step on one thread, every level
+// weather rain IN LEVEL [DAYS] [knob=value ..]  rain at the space center and by latitude
 // weather run IN LEVEL DAYS STEP EVERY OUT [SKIP] [knob=value ..]   days of 86400 s; writes a picture (15 x uint8 planes, see put()) every EVERY s after SKIP days, means to OUT.mean
 #include "weather.h"
 #include <chrono>
@@ -10,6 +11,8 @@ using namespace wx;
 static double now() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 static bool load(Weather& w, const char* file, int level) {    // file and memory stay until the end
     FILE* f = fopen(file, "rb"); if (!f) return false; fseek(f, 0, SEEK_END); const size_t n = ftell(f); rewind(f); char* in = new char[n]; if (fread(in, 1, n, f) != n) return false; fclose(f); const size_t m = Weather::need(in); void* p = aligned_alloc(64, m); memset(p, 0, m); return w.open(in, n, p, level); }
+static bool knob(Knobs& K, const char* a) { char k[32]; float v; if (sscanf(a, "%31[^=]=%f", k, &v) != 2) return false; std::string s = k;
+    if (s == "ld") K.ld = v; else if (s == "warm") K.warm = v; else if (s == "drag") K.drag = v; else if (s == "high") K.high = v; else if (s == "hill") K.hill = v; else if (s == "latent") K.latent = v; else if (s == "pour") K.pour = v; else if (s == "rate") K.rate = v; else if (s == "wet") K.wet = v; else if (s == "clear") K.clear = v; else if (s == "deep") K.deep = v; else if (s == "lift") K.lift = v; else if (s == "lcl") K.lcl = v; else if (s == "misty") K.misty = v; else if (s == "burst") K.burst = v; else if (s == "gather") K.gather = v; else if (s == "line") K.line = v; else if (s == "arms") K.arms = v; else if (s == "cyclone") K.cyclone = v; else if (s == "crisp") K.crisp = v; else if (s == "even") K.even = v; else if (s == "swirl") K.swirl = v; else if (s.size() == 5 && s.compare(0, 4, "want") == 0 && s[4] >= '0' && s[4] < '6') K.want[s[4] - '0'] = v; else if (s == "broadly") K.broadly = v; else return false; return true; }
 int main(int n, char** a) {
     if (n < 3) return 2; std::string m = a[1];
     if (m == "bench") for (int lev = 1; lev <= 3; lev++) {
@@ -35,10 +38,23 @@ int main(int n, char** a) {
                 ga += q; du += q * (w.dust[c] > .3f) * (w.sand[c] > .3f); bg += q * (w.sand[c] > .3f); sn += q * (w.snow[c] > 5) * !sea; fl += q * w.bolts[c]; if (!sea) br[b] += q * w.base[c]; } }
         printf("mist by local hour, share of the area with thick mist, %%  (day of 9 hours: 0 = midnight, 2.25 = sunrise, 4.5 = noon, 6.75 = sunset)\n%14s", ""); for (int b = 0; b < 9; b++) printf("%4d-%d", b, b + 1); printf("\n"); for (int z = 0; z < 8; z++) { printf("%14s", name[z]); for (int b = 0; b < 9; b++) printf("%6.1f", 100 * thick[z][b] / std::max(g[z][b], 1e-9)); printf("\n"); }
         printf("%14s", "cloud base, m"); for (int b = 0; b < 9; b++) printf("%6.0f", br[b] / g[0][b]); printf("\ndust in %.1f %% of the deserts, snow lies on %.1f %% of the globe within 70 deg, %.2f flashes per 1000 km2 and hour\n", 100 * du / bg, 100 * sn / ga, fl / ga); }
+    if (m == "rain") {                                      // weather rain IN LEVEL [DAYS] [knob=value ..]: how often and how much it rains at the space center and elsewhere, after 10 days
+        Weather w; const int days = n > 4 ? atoi(a[4]) : 130; for (int i = 5; i < n; i++) if (!knob(w.K, a[i])) return 3; if (!load(w, a[2], atoi(a[3]))) return 1;
+        const int kj = (90.1 / 180) * w.H, ki = (180 - 74.56) / 360 * w.W; const float at[] = {.04f, .1f, .2f, .5f, 1};
+        const char* name[] = {"space center", "land 0-5", "sea 0-5", "land 5-15", "land 15-30", "land 30-60", "sea 30-60"};
+        double s[7][5] = {}, mm[7] = {}, g[7] = {}, wide[7] = {}, tone[7] = {}, tall[7] = {}, hr[9] = {}, hg[9] = {}, rh[7] = {}, up[7] = {}, dv[7] = {};
+        for (int k = 0; k < days * 96; k++) { w.step(900); if (k < 960) continue; const double t = w.time / SOLAR;
+            for (int j = 0; j < w.H; j++) { const double la = fabs(w.lat[j]) * 180 / PI; if (la > 60) continue; for (int i = 0; i < w.W; i++) { size_t c = (size_t)j * w.W + i; const bool sea = w.sea[c] > .5; const double q = w.cosl[j]; const float r = w.rain[c];
+                const float wd = ramp(r, .2f, 1.4f) * ramp(w.tone[c], .3f, .7f) * .75f;
+                auto add = [&](int z) { g[z] += q; mm[z] += q * r; for (int h = 0; h < 5; h++) s[z][h] += q * (r > at[h]); wide[z] += q * (wd > .05f); tone[z] += q * w.tone[c]; tall[z] += q * w.tall[c]; rh[z] += q * w.w[c] / w.full[c]; up[z] += q * w.up[c]; dv[z] += q * w.div[c]; };
+                if (abs(j - kj) <= 1 && abs(i - ki) <= 1 && !sea) { add(0); double h = (i + .5) / w.W + t; h -= floor(h); hr[(int)(h * 9)] += r > .1f; hg[(int)(h * 9)]++; }
+                if (la < 5) add(sea ? 2 : 1); else if (la < 15) { if (!sea) add(3); } else if (la < 30) { if (!sea) add(4); } else add(sea ? 6 : 5); } } }
+        printf("%14s%8s  share of time, %%, with rain over  %4s %5s %5s %5s %5s%8s%7s%7s%7s%9s%9s\n", "", "mm/yr", ".04", ".1", ".2", ".5", "1 mm/h", "wide", "rank", "towers", "humid", "up mm/s", "div e-6");
+        for (int z = 0; z < 7; z++) { printf("%14s%8.0f%36s", name[z], mm[z] / g[z] * 8760, ""); for (int h = 0; h < 5; h++) printf("%6.1f", 100 * s[z][h] / g[z]); printf("%8.1f%7.2f%7.2f%7.2f%9.2f%9.2f\n", 100 * wide[z] / g[z], tone[z] / g[z], tall[z] / g[z], rh[z] / g[z], 1000 * up[z] / g[z], 1e6 * dv[z] / g[z]); }
+        printf("space center by local hour, rain over .1 mm/h, %% (0 = midnight, 4.5 = noon of 9):"); for (int b = 0; b < 9; b++) printf("%6.1f", 100 * hr[b] / hg[b]); printf("\n"); }
     if (m == "run" && n >= 8) {
         Weather w; int skip = n > 8 ? atoi(a[8]) : 0;
-        for (int i = 9; i < n; i++) { char k[32]; float v; if (sscanf(a[i], "%31[^=]=%f", k, &v) != 2) return 3; std::string s = k; Knobs& K = w.K;
-            if (s == "ld") K.ld = v; else if (s == "warm") K.warm = v; else if (s == "drag") K.drag = v; else if (s == "high") K.high = v; else if (s == "hill") K.hill = v; else if (s == "latent") K.latent = v; else if (s == "pour") K.pour = v; else if (s == "rate") K.rate = v; else if (s == "wet") K.wet = v; else if (s == "clear") K.clear = v; else if (s == "deep") K.deep = v; else if (s == "lift") K.lift = v; else if (s == "misty") K.misty = v; else if (s == "gather") K.gather = v; else if (s == "line") K.line = v; else if (s == "arms") K.arms = v; else if (s == "cyclone") K.cyclone = v; else if (s == "crisp") K.crisp = v; else if (s == "even") K.even = v; else if (s == "swirl") K.swirl = v; else if (s.size() == 5 && s.compare(0, 4, "want") == 0 && s[4] >= '0' && s[4] < '6') K.want[s[4] - '0'] = v; else if (s == "broadly") K.broadly = v; else return 3; }
+        for (int i = 9; i < n; i++) if (!knob(w.K, a[i])) return 3;
         if (!load(w, a[2], atoi(a[3]))) return 1; double days = atof(a[4]); float dt = atof(a[5]), every = atof(a[6]); FILE* o = fopen(a[7], "wb"); long steps = (long)(days * DAY / dt), k = std::max(1L, (long)(every / dt)); std::vector<uint8_t> b(w.N); std::vector<double> mr(w.N), ml(w.N), mk(w.N), mu(w.N); long cnt = 0, resets = 0;
         for (long i = 0; i < steps; i++) {
             w.step(dt); if (w.calmed) resets++;

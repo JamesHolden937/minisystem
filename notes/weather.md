@@ -73,6 +73,10 @@ Days here are 86400 s.
 
 Air that has just rained rests for some hours (`spent`): without it the rain belt was one solid ribbon.
 
+**Rain in spells** (2027-01-01; "it is almost always raining at KSC"): it rained there (over .1 mm/h) 96 % of the time, 21 500 mm a year; equator land 42 %. Cause: the trade winds' meeting (`div`, fixed by longitude) and wind climbing a slope never let up.
+Now the meeting works only in westward waves (`burst`), and slopes rain only from air over 65 % humidity (`lcl`). After: 16 %, 1450 mm, mostly early afternoon (noon ninth 44 %, night under 1 %); equator land 5 %, 510 mm (climate.py 3873).
+Drawn cloud cover keeps its amount (it is a rank), but towers near the equator are far fewer (.19 to .03). Measure: `weather rain logs/weather/in_512.bin 3 130 [burst=..]`.
+
 ## On top of every level (`ground()`, `breeze()`; user: "what about mist in mornings? ... and anything else that you could add without pushing my CPU too hard")
 - **Mist on land:** the ground cools at night by the game's own day-night swing (`air.py`), less under cloud; mist forms once damp air has cooled enough and the wind is weak, burns off after sunrise. Thick mist on 10 % of the land at sunrise, 18 % of damp land,
   13 % at the space center, 0 by noon. Knob `misty`.
