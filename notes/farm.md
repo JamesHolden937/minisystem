@@ -7,6 +7,8 @@
 - `live0` is an old copy at TPR `Scale = Stock`, and `kscale0` a 2x Kerbin test: neither matches the live game.
 
 ## Traps
+- **`~/KSP-RT` when the farm refuses** (2027-01-01: after Retooled alpha.13 kscale1 wants 14 to 16.5 GB of GPU memory and is refused; no measured profile). It runs outside kspfarm at the live settings (4K, DLSS, 8.7 GB), save `LightLab`, 4K window on the desktop (user's OK for these tests). Its `MiniSystemWeather.cfg` is old (Dec 27): swap in the repo's and put it back. Load a save only after EVE is ready, or no clouds.
+- **Several agents, one game:** a `mkdir` lock in the scratchpad worked; it has no queue order, and holders must be told to release between runs.
 - **`kspfarm start` runs `farmSync.sh`, which updates the user's live Retooled.** With `/tmp` full (2026-12-31) the update failed and left the live game at stock 1.12.5 and the farm copied from it. Start test games with `KSP_NO_UPDATE=1`.
   Repair: `retooled-patch apply` with the patch in `~/.local/share/ksp-retooled/` and `TMPDIR` on disk, then `KSP_NO_UPDATE=1 farmSync.sh`.
 - `kspfarm start` first syncs with the live game and may **rebuild** instances: only what the recipe holds survives (old folder once in `~/kspfarm/.prev/`).

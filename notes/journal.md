@@ -3,6 +3,12 @@
 Moved out of `HANDOFF.md` on 2026-12-27, which holds only the current state. A new entry goes on top when its work is finished. "Not looked at by the user yet" was true when written.
 Up to 2026-12-20 (every earlier F, tilt and moon design, with its measurements): `git show cb448ec:HANDOFF.md`.
 
+## 2027-01-01: first flight in the live game: its findings fixed and installed
+- **Asked:** blue glowing snow in cloud, overexposed splotchy map view, splotchy mountains, pixelated clouds, constant rain at the space center, too green distant trees, tower curtains. Worked by one subagent each, briefed only on its own.
+- **Done:** all installed (commits `8f945b6`..`d6b7506`); detail in `lighting.md`, `ground.md`, `weather.md` ("Pixelation", "Rain in spells"), `kerbin.md` ("Leaf tint").
+- **The user's words worth keeping:** rock from far "just needs coherance", even ribs "so perfect it feels artificial"; clouds "only seemed super pixilated in those mega equatorial storm tower regions", worse with speed; "can't you interpolate instead of making everything the same?"
+- **Undo:** `backups/before-{map-eye,ground-c,weather-towers,trees}/`, `backups/2027-01-01-before-cloudAccum`.
+
 ## 2026-12-31 midday: Natural Ocean and Natural Weather tried in the test copy -- nothing installed
 - **Asked:** look at IshiakiZ's mods, above all ocean and weather, read the source, test them.
 - **Found:** serious work, not slop. The open sea is good; at our flat coasts the whole shelf turns to foam. The weather has nothing ours lacks but wind on craft, drops on the camera and forecast pages. All of it: `notes/waves.md`.

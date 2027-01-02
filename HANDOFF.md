@@ -6,9 +6,7 @@ Only the current state and the next step. Docs by topic: `CLAUDE.md`. Finished w
 Installed and not yet judged in the live game: map view exposure, blue snow under cloud, mountain rock from afar (option C), weather (KSC cloud/rain, tower curtains,
 heights per place), our own cloud accumulation (`tools/cloudAccum/`), tree colour B (picked by default). Undo: `backups/before-{map-eye,ground-c,weather-towers,trees}/`,
 `backups/2027-01-01-before-cloudAccum`. `logs/firstflight/` has the screenshots and comparisons.
-**Open:** upscaling x2 against x12 (`logs/firstflight/px/GpuSaver.cfg`, not installed); tower shape by height tried and not good enough (`tower_shape_by_height.patch`);
-Natural Light's "Deep sky" nebulae (`deep = True`, asked, unanswered); equator much drier than climate.py since 681fa29; `godraysStepCount` error in the cloud material, cause unchecked.
-**Talked about, not decided:** own cloud renderer (first: GPU time by part at 4K); replacing Parallax piece by piece.
+**Next:** the user's verdict from testing. Open points: `notes/open.md`, "From the first flight".
 
 ## Before that (2026-12-31)
 The user's plan: **finish Kerbin first, as proof of concept, then the other bodies.** Order: ground, then waves.

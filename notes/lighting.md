@@ -44,6 +44,9 @@ Same views off and on; pictures in `logs/lighting/tour/` (not in git), numbers i
 - **Measured**, exposure live, median of 255, old and new: storm 64 / 83, dusk storm 29 / 36, night pad 25 / 33, beach 179 / 179, mountains 59 / 60, orbit 120 / 127; craft on black not burnt (0.0 % white). No GPU cost.
 - Not checked: other planets, cockpit, a whole flight through the change of limit.
 
+- **Map view and tracking station at 1x** (2027-01-01, installed; "a lot of overexposure"): the limit came from the air at the *flight* camera, so a craft in the air let the map open to 6x and a small planet on black burnt white. The limit stays in the TUFX profile between scenes, so the space center sets 6x again. Not checked: other planets, editor, map at night or in storm. Pictures `logs/firstflight/eye_sheet.jpg`.
+- **Grey swirls in the sky** ("weird splotchy patterns"): Natural Light's procedural nebulae, `deep = True` in `GameData/Keystone/PluginData/NaturalLight.cfg` (`skyglow` strength, `skyseed` pattern), not the skybox. Faint at 1x. Left on; turning them off was offered.
+
 ## Tried and dropped: contact shadows, bounce light (commit 6e3212c)
 Own screen-space plugin on Deferred's G-buffer. Together they change the picture by under 1 of 255 (mountains 0.64 and 0.75, the same picture twice 0.26) for up to 1.3 ms. Deferred's reflection probe already carries the first bounce from the ground, and its occlusion darkens the corners. Seen at the pad, beach, mountains, wood in rain, orbit, night.
 

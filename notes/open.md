@@ -8,6 +8,14 @@ What is next stands in `HANDOFF.md`. Here is the rest: points that belong to no 
 - Weather heights, fog, the fix for weather standing still; the eye that opens in storms and at night, 2026-12-31.
 - The Mun's rocks at mesh level 12.
 
+## From the first flight (2027-01-01), installed, not judged
+- Map view exposure, blue snow under cloud, rock from afar (C), rain in spells, towers, cloud accumulation, tree tint B (picked for them; A and C offered).
+- To look at: orbit and map colours of the trees, single trees to canopy in flight; lightning, towers and map view with `cloudAccum`.
+- Unanswered: nebulae off? upscaling x2? narrower small towers?
+- Equator land far drier than climate.py (510 against 3873 mm).
+- `godraysStepCount` error from EVE's `UpdateShaderParams` (which we patch); cause not checked.
+- Ideas talked about: own cloud renderer (near raymarched, middle a panorama updated in slices, far flat; Blackrack already caches light and reprojects; first measure GPU time of distant cloud). Replacing Parallax: not a goal, piece by piece where it limits. Another render pipeline: would break about everything.
+
 ## The user's verdict is missing
 - Woods, sea ice, the space center's place, title screen and night side of Kerbin; the new Mun; the clouds of the other bodies.
 

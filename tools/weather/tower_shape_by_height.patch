@@ -1,0 +1,127 @@
+diff --git a/tools/weather/game/Weather.cs b/tools/weather/game/Weather.cs
+index 1d7730f..019a002 100644
+--- a/tools/weather/game/Weather.cs
++++ b/tools/weather/game/Weather.cs
+@@ -196,7 +196,7 @@ namespace MiniSystem
+                 ground = Tex(4096, 2048, TextureFormat.RGHalf, true); ground.SetPixelData(File.ReadAllBytes(Path.Combine(dir, "ground.bin")), 0); ground.Apply(true, true);
+                 sim = new WeatherThread(dir); for (int i = 0; i < 2; i++) { air[i] = Tex(sim.W, sim.H, TextureFormat.RGBAHalf, false); wind[i] = Tex(sim.W, sim.H, TextureFormat.RGBAHalf, false); }
+                 small = RT("small", 1024, 512, GraphicsFormat.R8G8B8A8_UNorm); smallRain = RT("small rain", 1024, 512, GraphicsFormat.R8G8B8A8_UNorm);
+-                Moment One(string n) => new Moment { Low = RT(n + " low", width, width / 2, GraphicsFormat.R8G8_UNorm), Towers = RT(n + " towers", 4096, 2048, GraphicsFormat.R8G8_UNorm), Air = RT(n + " air", 1024, 512, GraphicsFormat.R16G16B16A16_SFloat), Wind = RT(n + " wind", 1024, 512, GraphicsFormat.R16G16B16A16_SFloat) };
++                Moment One(string n) => new Moment { Low = RT(n + " low", width, width / 2, GraphicsFormat.R8G8_UNorm), Towers = RT(n + " towers", 4096, 2048, GraphicsFormat.R8G8B8A8_UNorm), Air = RT(n + " air", 1024, 512, GraphicsFormat.R16G16B16A16_SFloat), Wind = RT(n + " wind", 1024, 512, GraphicsFormat.R16G16B16A16_SFloat) };
+                 older = One("set 1"); newer = One("set 2"); coming = One("set 3"); map[0] = RT("low", width, width / 2, GraphicsFormat.R8G8_UNorm); map[1] = RT("towers", width, width / 2, GraphicsFormat.R8G8_UNorm); map[2] = RT("rain", 2048, 1024, GraphicsFormat.R8G8B8A8_UNorm); map[3] = RT("mist", 4096, 2048, GraphicsFormat.R8G8_UNorm); map[4] = RT("high", 4096, 2048, GraphicsFormat.R8G8_UNorm);
+                 RenderTexture Kinds(int i, RenderTexture like) { var t = RT("kinds", like.width, like.height, GraphicsFormat.R16_UNorm); t.filterMode = i == 1 || i == 2 ? FilterMode.Bilinear : FilterMode.Point; return t; } for (int i = 0; i < 3; i++) kind[i] = Kinds(i, map[i]); kind[5] = Kinds(5, map[4]); rise = Tex(sim.W, sim.H, TextureFormat.RGFloat, false);
+                 far[0] = Far3("far low", width, GraphicsFormat.R8G8B8A8_UNorm); far[1] = Far3("far towers", 4096, GraphicsFormat.R8G8B8A8_UNorm); far[2] = Far3("tops", 4096, GraphicsFormat.R8_UNorm); far[3] = Far3("far high", 4096, GraphicsFormat.R8G8B8A8_UNorm); tracks = new Tracks(sim.W, sim.H);
+@@ -442,7 +442,7 @@ namespace MiniSystem
+         {
+             var me = Me; if (me == null || !me.Ready || !me.volumes.TryGetValue(__instance, out int r)) return true; var a = r < 2 ? me.clouds : me.rains; cloudType = 0; __result = 0; if (a == null || r == 3 || r == 5) return false;
+             Vector3 d = __instance.CloudRotationMatrix.MultiplyPoint(worldPosition); float m = d.magnitude; if (planetRadiusCheck && m < me.body.Radius) return false; var z = Span(r, me.baseNow, me.topNow); float h = (m - (float)me.body.Radius - z.x) / (z.y - z.x); if (h > 1 || h < 0) return false;
+-            var c = Look(a, d / m); float cov = r == 0 || r == 2 ? c.x : c.z; cloudType = r == 0 || r == 2 ? c.y : r == 1 ? c.w : 0; __result = cov * Curves(__instance).GetPixelBilinear(cloudType, h).r * __instance.CurrentTimeFadeCoverage * __instance.CurrentTimeFadeDensity; return false;
++            var c = Look(a, d / m); float cov = r == 0 || r == 2 ? c.x : c.z; cloudType = r == 0 || r == 2 ? c.y : r == 1 ? .88f : 0; __result = cov * Curves(__instance).GetPixelBilinear(cloudType, h).r * __instance.CurrentTimeFadeCoverage * __instance.CurrentTimeFadeDensity; return false;
+         }
+ #if TUNE
+         readonly Dictionary<Material, Material> painted = new Dictionary<Material, Material>();        // the painted maps, for comparison: Weather.set on=0
+diff --git a/tools/weather/game/Weather.shader b/tools/weather/game/Weather.shader
+index 5a987bd..8903fdd 100644
+--- a/tools/weather/game/Weather.shader
++++ b/tools/weather/game/Weather.shader
+@@ -80,28 +80,28 @@ Shader "MiniSystem/Weather"
+         const float s = length(w.xy) + .1; const float2 up = -w.xy / s * 9e3; float4 a = float4(uvOf(g), 0, 0), b = float4(uvOf(drift(g, up)), 0, 0); float rise = tex2Dlod(_Ground, a).x - tex2Dlod(_Ground, b).x; a.w = 4; b.w = 4; rise -= tex2Dlod(_Ground, a).x - tex2Dlod(_Ground, b).x;
+         const float x = rise / 1100 * min(s / 7, 1.3) * _Look.z; return clamp(x > 0 ? x * ramp(w.z, .3, .75) : x, -.5, .5);
+     }
+-    // ---- towers: each its own, 2 hours from first to last. x: how much tower is here, y: how near its middle
+-    float2 towers(float3 g)
++    // ---- towers: each its own, 2 hours from first to last. x: how much tower is here, y: how near its middle, z: how grown the tower is here: one number all over a tower, and sliding into its neighbour's between two
++    float3 towers(float3 g)
+     {
+-        float2 best = 0; const uint2 list = cell(_TowerCells, g, 512);
++        float2 best = 0; float grown = 0, all = 0; const uint2 list = cell(_TowerCells, g, 512);
+         for (uint i = 0; i < list.y; i++)
+         {
+             // ragged, and drawn out downwind as an anvil is; the raggedness belongs to the tower and moves with it
+             const Tower c = _Towers[_TowerList[list.x + i]]; const float3 o = g - c.at; const float rad = c.size; if (dot(o, o) * R * R > 9 * rad * rad) continue;
+             float3 e, no; compass(c.at, e, no); float2 q = float2(dot(o, e), dot(o, no)) * R; const float4 h2 = c.h.yzwx; q += (float2(tile(6, q, h2).x, tile(6, q, h2.yzwx).x) - .5) * 1.5 * rad; const float bump = (tile(4, q * 1.7, h2).x - .5) * 4.5 + (tile(6, q * 3.1, h2.zwxy).x - .5) * 4.5;
+             float2 a = float2(dot(q, c.dir), dot(q, float2(-c.dir.y, c.dir.x))) / rad; if (a.x > 0) a.x *= .6; const float d2 = dot(a, a);
+-            const float x = c.there * c.life * exp(-1.5 * d2) * max(0, 1 + .42 * bump); if (x > best.x) best = float2(x, c.life * exp(-.693 * dot(q, q) / (rad * rad * _Shape.w * _Shape.w)) * max(0, 1 + .12 * bump));
++            const float near = exp(-1.5 * d2), grow = c.there * c.life, x = grow * near * max(0, 1 + .42 * bump); const float w = near * near * near * near; grown += w * grow * smoothstep(8e3, 15e3, c.size); all += w; if (x > best.x) best = float2(x, c.life * exp(-.693 * dot(q, q) / (rad * rad * _Shape.w * _Shape.w)) * max(0, 1 + .12 * bump));
+         }
+-        return best;
++        return float3(best, all > 1e-30 ? grown / all : 0);
+     }
+ 
+     // ---- this moment, from the last two sets ---------------------------------------------------------------------------------------------------------------------------------------------
+-    struct Here { float4 air, wind; float2 pattern, tower; float mist; };
++    struct Here { float4 air, wind; float2 pattern; float3 tower; float mist; };
+     float2 back(float3 g, float4 t[3]) { const float3 d = g.x * t[0].xyz + g.y * t[1].xyz + g.z * t[2].xyz; return float2(.5 + atan2(d.x, d.z) * .159154943, acos(clamp(d.y, -1, 1)) * .318309886); }
+     Here here(float3 g)
+     {
+         const float4 q = float4(uvOf(g), 0, 0); const float x = _Slide.z; const float2 u = lerp(tex2Dlod(_WindA, q).xy, tex2Dlod(_WindB, q).xy, x); const float3 a = drift(g, -u * _Slide.x), b = drift(g, u * _Slide.y); const float4 qa = float4(uvOf(a), 0, 0), qb = float4(uvOf(b), 0, 0), ma = float4(back(a, _TurnA), 0, 0), mb = float4(back(b, _TurnB), 0, 0);
+-        Here h; h.air = lerp(tex2Dlod(_AirA, qa), tex2Dlod(_AirB, qb), x); h.wind = lerp(tex2Dlod(_WindA, qa), tex2Dlod(_WindB, qb), x); h.wind.xy = u; h.pattern = lerp(tex2Dlod(_LowA, ma).xy, tex2Dlod(_LowB, mb).xy, x); h.tower = lerp(tex2Dlod(_TowersA, ma).xy, tex2Dlod(_TowersB, mb).xy, x); h.mist = lerp(tex2Dlod(_AirA, q).w, tex2Dlod(_AirB, q).w, x); return h;
++        Here h; h.air = lerp(tex2Dlod(_AirA, qa), tex2Dlod(_AirB, qb), x); h.wind = lerp(tex2Dlod(_WindA, qa), tex2Dlod(_WindB, qb), x); h.wind.xy = u; h.pattern = lerp(tex2Dlod(_LowA, ma).xy, tex2Dlod(_LowB, mb).xy, x); h.tower = lerp(tex2Dlod(_TowersA, ma).xyz, tex2Dlod(_TowersB, mb).xyz, x); h.mist = lerp(tex2Dlod(_AirA, q).w, tex2Dlod(_AirB, q).w, x); return h;
+     }
+     // how tall the pattern's clouds are, mean over some 4 texels: the kind map is not filtered, and neighbours of very different height are cliffs along its squares. Cover, which is filtered, and EVE's noise keep the detail
+     float tall(float3 g)
+@@ -125,11 +125,11 @@ Shader "MiniSystem/Weather"
+         const float storm = ramp(s, -.3, .6), k = lerp(.5, _Sky.z, storm), much = lerp(_Sky.y, sqrt(1 - _Sky.z * _Sky.z), storm), z = (k * s + much * bell(h.pattern.x) - .27 * (1 - storm) * _Sky.y) * _Look.y, cov = 1 - exp(-.45 * pow(max(z + .75, 0), 1.7));
+         return float2(cov * _Shape.z, lift(saturate(tall(g) * _Look.w + .3 * h.air.y * ramp(h.air.x, .3, .7))));
+     }
+-    // EVE's kinds: 1 a column from the low clouds to the top, 1/2 an anvil only, 0 thin trails. So a column has to be wide itself, or an anvil stands on a stalk; solid inside. EVE's noise carves only where cover is between some .05 and .7: so the kind changes at the foot of the wall and cover climbs slowly behind it, over some km. Ripples in the map itself would be flutes from bottom to top. The anvil frays into trails
++    // x: cover, y: how grown, which sets the height and with it the kind (code(), decode()). EVE's kinds: 1 a column from the low clouds to the top, 1/2 an anvil only, 0 thin trails. So a column has to be wide itself, or an anvil stands on a stalk; solid inside. EVE's noise carves only where cover is between some .05 and .7: so the kind changes at the foot of the wall and cover climbs slowly behind it, over some km. Ripples in the map itself would be flutes from bottom to top. The anvil frays into trails
+     float2 high(Here h)
+     {
+-        const float2 t = h.tower; if (t.x < .02) return 0; const float n = h.pattern.x - .5, column = saturate((t.y + n * .3 * (1 - .5 * t.y) - .08) / .8), wall = ramp(column, .02, .3), anvil = ramp(t.x + n * .6 * (1 - column), .1, .8);
+-        return float2(lerp(anvil * _Shape.x * (.5 + .8 * h.pattern.x), lerp(.35, _Shape.y, column), wall), lerp(.5 * ramp(anvil, .15, .8), 1, wall));
++        const float3 t = h.tower; const float grown = t.z; if (t.x < .02) return float2(0, grown); const float n = h.pattern.x - .5, column = saturate((t.y * lerp(.75, 1, grown) + n * .3 * (1 - .5 * t.y) - .08) / .8), wall = ramp(column, .02, .3), anvil = ramp(t.x + n * .6 * (1 - column), .1, .8);
++        return float2(lerp(anvil * _Shape.x * (.5 + .8 * h.pattern.x) * smoothstep(.25, .85, grown), lerp(.35, _Shape.y, column), wall), grown);       // a small or young tower is its column alone, and a thinner one
+     }
+     // high cloud, a layer of its own: sheets that spread from storms and fronts on the wind up there. Drawn out into fibres along the wind, which only cirrus does. x: cover, y: how thick
+     float2 cirrus(float3 g)
+@@ -140,7 +140,7 @@ Shader "MiniSystem/Weather"
+     // ---- light, for the view from afar -------------------------------------------------------------------------------------------------------------------------------------------------------
+     sampler2D _Tops; float4 _Sun; float4 _Light;           // how high the clouds reach, in units of 14 km; the Sun, geographic; shadow, relief, heights drawn so many times too high, veil
+     float lowTop(float2 c) { return ramp(c.x, .1, .7) * (1750 + 1700 + 4000 * c.y); }
+-    float towerTop(float2 c) { return saturate(c.x / _Shape.x) * (6500 + 7000 * saturate(c.y)); }
++    float towerTop(float2 c) { return saturate(c.x / _Shape.x) * (6500 + 7000 * saturate(c.y)); }       // from afar and for shadows
+     float top(float3 g, float lod) { return tex2Dlod(_Tops, float4(back(g, _Turn), 0, lod)).x * 14e3; }
+     // how bright a cloud top at height z looks: in the shadow of higher clouds towards the Sun, and leaning to or from it
+     float sunlit(float3 g, float z, float white)
+@@ -153,9 +153,10 @@ Shader "MiniSystem/Weather"
+     // ---- each cloud at the height of its own place. EVE has one height for a layer; what stands where is read from a table by the cloud's kind. So the kind map holds a number for base, top and shape together, and the
+     // table (pass "Table") has a column for each. Neighbouring numbers mean different clouds: there the kind map is not filtered. Layers: 0 low clouds, 1 towers, 2 rain, 5 high cloud
+     // Towers and rain are filtered: their number runs along one quantity that changes evenly, and EVE reads between two columns. Unfiltered, every texel of a changing number stood as a block from foot to top (curtains with straight
+-    // edges). Towers: the number is the top of the storms at that place; all have one shape (TOWER) and the base at the camera (_One, hidden in the low clouds). Rain: the number is the base there; rain and thunder are one density, and
+-    // snow has a second row, run the other way round so that the two meet in one base and not across all of them
+-    #define TOWER .88       // between edge (an anvil only: at .75 mushrooms on stalks) and core (a column: at 1 flat-walled drums)
++    // edges). Towers: the number is how high this one stands (the storms' top at that place, less for a small or young tower), and the shape follows from it: low ones nearly columns (KIND_LOW), high ones toward anvils (KIND_HIGH); the base is
++    // that at the camera (_One, hidden in the low clouds). Rain: the number is the base there; rain and thunder are one density, and snow has a second row, run the other way round so that the two meet in one base and not across all of them
++    #define KIND_LOW .98
++    #define KIND_HIGH .89
+     sampler2D _Rise;                                       // base of the clouds, tops of storms, m above the sea, 512 x 256
+     sampler2D _Curve, _Sums; float4 _Shell; float _Dense[12]; int _Layer; float4 _One;      // EVE's own table; its sums; the layer from, to (m), kinds, densest; density of each kind; base and top of towers and rain
+     int3 counts(int l) { return l == 0 ? int3(32, 64, 8) : l == 1 ? int3(1, 256, 1) : l == 2 ? int3(64, 2, 1) : int3(1, 128, 32); }       // steps of base, top, shape: 16384 at most. Neighbours a step apart stand like a cliff, so many steps for what is seen
+@@ -167,7 +168,7 @@ Shader "MiniSystem/Weather"
+     float code(int l, float shape, float3 g)
+     {
+         const int3 n = counts(l); const float2 z = tex2Dlod(_Rise, float4(uvOf(g), 0, 0)).xy;
+-        if (l == 1) return (saturate((z.y - 5000) / 6500) * (n.y - 1) + .5) / n.y;       // not rounded, here and for rain: EVE reads between two columns
++        if (l == 1) return (saturate((z.y - 5000) / 6500 * lerp(.6, 1, shape)) * (n.y - 1) + .5) / n.y;       // shape is how grown here (high())       // not rounded, here and for rain: EVE reads between two columns
+         if (l == 2) { const float at = clamp((z.x - 200) / 70, 0, n.x - 1); return ((shape > .75 ? n.x + at : n.x - 1 - at) + .5) / (n.x * n.y); }
+         const float a = clamp(round((z.x - 200) / (l == 0 ? 90 : 70)), 0, n.x - 1), b = clamp(round((z.y - 5000) * ((n.y - 1) / 6500.)), 0, n.y - 1), s = round(saturate(shape) * (n.z - 1));
+         // low clouds: base, shape (finer steps where most are: its square root), and the most significant digit is how fast the noise rolls here, by the wind. EVE's shader takes the kind's number as the share of the second of its two
+@@ -180,7 +181,7 @@ Shader "MiniSystem/Weather"
+         }
+         return (a + n.x * (b + n.y * s) + .5) / (n.x * n.y * n.z);
+     }
+-    float3 decode(int l, float x) { const int3 n = counts(l); const int k = min((int)(x * (n.x * n.y * n.z)), n.x * n.y * n.z - 1); if (l == 1) return float3(0, k, TOWER); if (l == 2) return k < n.x ? float3(n.x - 1 - k, 0, .375) : float3(k - n.x, 0, 1); if (l == 0) { const float c = (float)((k / n.x) % n.y) / (n.y - 1); return float3(k % n.x, 0, c * c); } return float3(k % n.x, (k / n.x) % n.y, (float)(k / (n.x * n.y)) / (n.z - 1)); }
++    float3 decode(int l, float x) { const int3 n = counts(l); const int k = min((int)(x * (n.x * n.y * n.z)), n.x * n.y * n.z - 1); if (l == 1) return float3(0, k, lerp(KIND_LOW, KIND_HIGH, smoothstep(9500, 11300, 5000 + k * (6500. / (n.y - 1))))); if (l == 2) return k < n.x ? float3(n.x - 1 - k, 0, .375) : float3(k - n.x, 0, 1); if (l == 0) { const float c = (float)((k / n.x) % n.y) / (n.y - 1); return float3(k % n.x, 0, c * c); } return float3(k % n.x, (k / n.x) % n.y, (float)(k / (n.x * n.y)) / (n.z - 1)); }
+     struct Map { float4 a : SV_Target0; float4 b : SV_Target1; };
+     Map both(float4 a, int l, float3 g) { Map o; o.a = a; o.b = code(l, a.y, g); return o; }
+     ENDCG
+@@ -197,7 +198,7 @@ Shader "MiniSystem/Weather"
+             ENDCG }
+         Pass { Name "Tower pattern" CGPROGRAM
+             #pragma fragment frag
+-            float4 frag(float4 pos : SV_Position) : SV_Target { return float4(saturate(towers(place(pos))), 0, 1); }
++            float4 frag(float4 pos : SV_Position) : SV_Target { return float4(saturate(towers(place(pos))), 1); }
+             ENDCG }
+         Pass { Name "Low" CGPROGRAM
+             #pragma fragment frag
